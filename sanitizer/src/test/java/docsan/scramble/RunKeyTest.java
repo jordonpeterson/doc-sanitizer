@@ -32,6 +32,14 @@ public class RunKeyTest {
     }
 
     @Test
+    public void reusableMacIsTheSameFunction() {
+        RunKey k = RunKey.fromSeed(b("one"));
+        javax.crypto.Mac m = k.newMac();
+        Check.bytesEq(k.mac(b("probe")), m.doFinal(b("probe")), "first use");
+        Check.bytesEq(k.mac(b("again")), m.doFinal(b("again")), "reused");
+    }
+
+    @Test
     public void neverPrintsTheKey() {
         RunKey k = RunKey.fromSeed(b("one"));
         Check.eq("RunKey[seeded=true]", k.toString(), "toString");

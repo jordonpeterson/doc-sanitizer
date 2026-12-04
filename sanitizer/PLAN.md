@@ -127,7 +127,7 @@ public final class ScrambleEngine {
     public String ident(Idents.Shape shape, String original);     // rsid, GUID, hex id: regenerated in the same shape
     public String dateTime(String isoOrSerial, DateShift.Form f); // shifted by the run offset
     public String constant(String preferred);                     // text the tool introduces; re-drawn if it is an input token
-    public void restrictTo(Set<Charset> legacy);                  // pools limited to characters every listed charset can encode
+    public void restrictTo(Set<Charset> legacy);                  // a character's pool limited to what every listed charset that can encode the character can encode; unfiltered if that leaves fewer than 2 (comment changed in M1-2 review; signature unchanged)
 }
 
 // leak
@@ -316,12 +316,12 @@ Handlers therefore have one mode. They do not collect.
 **Chosen.** `out = F(key, unit)`, memoised for the run in one `ScrambleEngine` shared by every handler at every nesting level.
 
 - **Draw.** A byte stream `HMAC-SHA-256(key, UTF-8(unit) ‖ 0x00 ‖ attempt ‖ counter)`. Each letter takes two bytes modulo its pool size (3c); each digit likewise within its digit block. Marks and everything else are copied.
-- **Re-draw** (increment `attempt`) when the result: equals the unit (units of 2 or more characters); contains a token in `OriginalTokens`; is already the output of another unit, compared after NFC and case folding; or is one of `http https ftp file mailto` (L-05 searches every text layer for `scheme://host`, `gate/evaluate.py` `_URL`). After 200 attempts the last draw stands and a counter in the report increases.
+- **Re-draw** (increment `attempt`) when the result: equals the unit (units of 2 or more characters); contains a token in `OriginalTokens`; is already the output of another unit, compared after NFC and case folding; or is one of `http https ftp file mailto` (L-05 searches every text layer for `scheme://host`, `gate/evaluate.py` `_URL`). After 200 attempts (changed in the M1-2 review): for units of 4 or more letters, self-equality and collision with another unit's output are never accepted — the output space is walked in keyed order and, if nothing is free, the run ends with exit 70; a remaining input-token or deny-list hit keeps the best draw and is counted, so the self-check (2.8) ends the run with exit 7. Pair-script letters are re-drawn one position at a time. The counter is internal; the report schema has no field for it.
 - **Injective.** The used-output set makes different units map to different outputs wherever the pool allows (D-04 checks units of four or more letters). Because the comparison is case-folded, scrambled member names almost never collide, even on a case-insensitive file system; `MemberNames` still checks the complete set of output names and re-draws a colliding name, and links follow through `RenameMap` (3i).
 - **Deterministic.** With a seed the key is fixed and traversal is single-threaded in input order, so memo and used-set evolve identically (D-01). Without a seed the key is fresh (D-02).
 - **Not a substitution.** The stream is seeded by the whole unit, so a letter maps differently in different units (L-09).
 - **Numbers.** A digit run keeps its length; a leading zero stays zero and a leading non-zero digit stays non-zero (CONTRACT 1.7); a single `0` stays `0` (D13). `number(lexeme)` scrambles the mantissa's digit runs and keeps sign, separators and the whole exponent.
-- **Encodings.** After pass 1 the engine is restricted to characters encodable in every legacy charset seen in the run, so the same unit can map to the same output in a Shift_JIS member and a UTF-8 member (F7).
+- **Encodings.** After pass 1 the engine is restricted by the legacy charsets seen in the run: a character's pool keeps only characters encodable in every one of those charsets that can encode the character itself (a charset that cannot encode it cannot hold it, so it does not restrict it). The same unit then maps to the same output in a Shift_JIS member and a UTF-8 member (F7). If the filtered pool is too small (fewer than 2) while the unfiltered one is not, the unfiltered pool is used, so a restriction never leaves a letter unscrambled; a legacy encoder then refuses the result (3f). Measured: one letter under windows-1252 (U+02C6), three under EUC-KR (U+02D0, U+207F, U+2113), one under Big5 (U+30FE).
 
 **Rejected.** A mapping per part (breaks D-03). Format-preserving encryption (reversible with the key; `docs/format-notes.md` rules it out). Deriving the output without a memo (re-draws would then depend on call order).
 
@@ -358,7 +358,7 @@ Always iterate by code point, never by `char`. `Character.UnicodeScript` is the 
 - keeps the UTF-8 length of every character, so a scrambled text file has the same byte length and offsets;
 - keeps accented letters accented (`é` becomes another Latin-1 letter), which keeps font coverage and legacy encodability.
 
-If a block pool has fewer than 8 members the pool widens to the whole script word; fewer than 2 and the character stays (CONTRACT 1.7, the `µ` case). Pools are filtered by `CharsetEncoder.canEncode` for legacy runs (3b).
+If a block pool has fewer than 8 members the pool widens to the whole script word; fewer than 2 and the character stays (CONTRACT 1.7, the `µ` case). Pools are filtered by `CharsetEncoder.canEncode` for legacy runs, per character as in 3b.
 
 **Tokens.** `Units` reproduces `gate/uni.py` `units` and `tokens`: letter runs with following marks, digit runs, pair tokens for the eight pair scripts, words from 3 letters, digits from 6, hex-letter words from 6. `contract/tokenization-vectors.json` (24 vectors) is the test.
 
@@ -480,7 +480,7 @@ Steps 7 and 8 separate two files that look alike to any validity test: both are 
 
 Other legacy encodings (GB18030, EUC-KR, ISO-8859-x, other Windows code pages) are in the JDK **[spike 4]** but are not told apart from windows-1252 by this procedure. Section 7 covers the consequence.
 
-**Unpaired surrogates** in UTF-16 are opaque items. **Line endings** are never interpreted. **Legacy output**: a replacement must be encodable (3b).
+**Unpaired surrogates** in UTF-16 are opaque items. **Line endings** are never interpreted. **Legacy output**: a replacement must be encodable (3b). Every legacy encoder (here and in M6 HTML) encodes with `CodingErrorAction.REPORT`, never the JDK's `?` substitution, and a character the target charset cannot encode fails the run with a defined exit code and no output (3b's unfiltered fallback can produce one).
 
 **Proved by.** V-05 and S-04 on `txt/T02-*` (four files), `txt/T03-*` (two), `txt/T04`, `txt/T05-*` (three), `html/H15-*` (three).
 
@@ -784,7 +784,7 @@ all of the above → M7-1 → M8-1
 |---|---|---|---|---|---|
 | **M1-1** Unicode classes and tokenizer | `Uni` (category, name word, block, digit base, mask), `Units` (units, tokens) per 3c. `VectorsTest` passes on all 24 vectors. | `docsan/text` | none | 127 | M0-1 |
 | **M1-2** Scramble engine | `RunKey`, `Pools`, `ScrambleEngine` per 3b and 3c: draw, re-draw rules, memo, used set, numbers, identifiers, constants, charset restriction; `UserLists` (D7); `DateShift`. | `docsan/scramble` | none | 127 | M1-1 |
-| **M1-3** Encodings | `EncodingDetector`, `TextCodec`, `ByteText` per 3f, with exact round trip. | `docsan/text` | none | 127 | M1-1 |
+| **M1-3** Encodings | `EncodingDetector`, `TextCodec`, `ByteText` per 3f, with exact round trip. Legacy encoding uses `CodingErrorAction.REPORT`; an unencodable character is refused (defined exit code, no output), with a test. | `docsan/text` | none | 127 | M1-1 |
 | **M1-4** Layer walker and self-check | `LayerWalker` for a single file (text, UTF-16, references, percent, backslash, base64, printable runs in binary); `OriginalTokens`; `SelfLeakCheck`; exit 7 path and its report block. | `docsan/leak` | none | 127 | M1-1, M1-3 interface |
 | **M1-5** Text handler, end to end | `TxtHandler`; `HandlerRegistry`; `RunController` steps 5–7; report part for a single file. | `docsan/txt`, `container`, `cli` | all 19 `txt/*` | 108 | M1-2, M1-3, M1-4 |
 

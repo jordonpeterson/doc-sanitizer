@@ -105,7 +105,12 @@ public enum LogCode {
     /** Step 9: {@code out<ext>} appeared in the output directory during the run; it was left alone. */
     MOVE_TARGET_EXISTS(7007),
     /** The run's temporary directory could not be created. */
-    TEMP_DIR_FAILED(7008);
+    TEMP_DIR_FAILED(7008),
+    /**
+     * The scramble engine found no output for a unit that must be injective (four or more letters, CONTRACT 1.7),
+     * or for an identifier: its whole output space is taken. Number: the unit's length in code points.
+     */
+    SCRAMBLE_SPACE_EXHAUSTED(7009);
 
     private final int number;
 
