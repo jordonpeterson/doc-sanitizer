@@ -13,4 +13,4 @@ Neither is one of the six formats, yet the fixture expects exit 0, the PNG is ch
 
 **Proposed change.** Add to CONTRACT 1.3: "Inside an archive, a member may also be an image (replaced by a placeholder, C6) or well-formed XML (every text node and attribute value scrambled; references to sibling members follow their new names). Such files are not supported as top-level inputs." The plan assumes this.
 
-**For information.** Real Word "Web Page" exports also contain `themedata.thmx` (an Office theme package, not one of the supported types) and `editdata.mso` (binary). Under this proposal both are unknown members, so those exports are refused with exit 6 unless `--unknown-members omit` is given.
+**For information.** Real Word "Web Page" exports also contain `themedata.thmx` (an Office theme package, not one of the supported types) and `editdata.mso` (binary). Under this proposal both are unknown members, so those exports are refused with exit 6 unless `--unknown-members omit` is given. See 012 for the owner's decision to make `omit` the default.
