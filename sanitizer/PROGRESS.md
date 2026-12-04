@@ -23,3 +23,12 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Deferred: a check-to-write race on the report's parent directory needs a concurrent local attacker; not addressed.
 - Assumed (beyond D13, builder's readings, for the owner to confirm): `$TMPDIR` inside `--output-dir` is exit 2; a single-dash argument is positional (exit 2); list files capped at 16 MiB; size units B, KiB–TiB, KB–TB; time units ms/s/m/h, bare number = seconds; a usage report is skipped (stderr `E0221`) when no safe path exists; a symlinked `--report` is refused (exit 2); failure reports carry `"output": null` and no `parts`; `config.hash` is SHA-256 over canonical settings (no paths, no key).
 - Waiting on owner: nothing.
+
+### M0-2 Detection, run controller, atomic output — `381a80f`
+
+- Fixtures turned green: `t3/legacy.doc`, `t3/unsupported.pdf`, `t3/unsupported.rtf`, `t3/empty.docx`, `t3/extension-mismatch.txt`, and early `t3/corrupt-truncated.docx`, `t3/corrupt-invalid-xml.docx`. Baseline expected 127, actual 125 (two closed early; the invalid-XML one only because the fixture is a broken zip, `gate-issues/013`; real XML refusal is still M3-2's job).
+- Check: `PASS 5/5`; `make verify` passes; 105 unit tests.
+- Review findings fixed (3 rounds): unbounded memory on a huge zip directory and on a long OLE directory chain (exit 70 instead of a contract code); OLE "encrypted" decided by a byte search (now from the OLE directory: `EncryptionInfo` + `EncryptedPackage` streams); a replacing rename fallback when hard-linking the output failed (removed).
+- Deferred: the success report is written just before the output is linked, so a SIGKILL in that window leaves an OK report and no output; in a zip, an XML member with a single attribute or comment over 4 MiB is detected as `txt` (scrambled as text, nothing kept).
+- Assumed: refusal reports use `detected_type` `unsupported`/`encrypted`/`corrupt`, `unknown` when a limit stops detection; a missing extension is never a mismatch; any leading `<!doctype` makes the input HTML (CONTRACT 1.2 read literally); detection reads at most 16 MiB of a package part (exit 8 beyond); the output is placed by hard link, so a filesystem without hard links (FAT, some network mounts) can never receive output (exit 70) — goes with D8; output file gets the process's default permissions.
+- Waiting on owner: `gate-issues/013` (invalid-XML fixture is a broken zip).
