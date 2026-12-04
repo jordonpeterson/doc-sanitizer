@@ -1,0 +1,25 @@
+#!/bin/sh
+# docsan launcher (CONTRACT 1.1). Starts the built jar directly; never invokes Gradle.
+# Works from any working directory. Temporary files go under $TMPDIR only.
+set -u
+self=$0
+if command -v readlink >/dev/null 2>&1 && resolved=$(readlink -f -- "$0" 2>/dev/null) && [ -n "$resolved" ]; then
+    self=$resolved
+fi
+here=$(CDPATH= cd -- "$(dirname -- "$self")" && pwd -P) || exit 70
+jar="$here/../build/libs/docsan.jar"
+if [ ! -f "$jar" ]; then
+    echo "docsan: E0001" >&2      # not built: run sanitizer/build.sh
+    exit 70
+fi
+if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    java="$JAVA_HOME/bin/java"
+else
+    java=java
+fi
+tmp=${TMPDIR:-/tmp}
+# -XX:-UsePerfData: no hsperfdata directory under /tmp. -XX:ErrorFile: a crash log goes to $TMPDIR, not the
+# working directory. -XX:+DisableAttachMechanism: no attach files in the working directory.
+exec "$java" -Djava.io.tmpdir="$tmp" -Djava.awt.headless=true -Xmx1g \
+    -XX:-UsePerfData -XX:ErrorFile="$tmp/docsan-hs-err-%p.log" -XX:+DisableAttachMechanism \
+    -cp "$jar" docsan.cli.Main "$@"
