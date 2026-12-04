@@ -1,9 +1,9 @@
 package docsan.scramble;
 
+import docsan.text.TextCodec;
 import docsan.text.Uni;
 
 import java.nio.charset.Charset;
-import java.nio.charset.CharsetEncoder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -68,7 +68,8 @@ final class Pools {
 
     private static final ConcurrentHashMap<String, int[]> BLOCK_POOLS = new ConcurrentHashMap<>();
 
-    private final List<CharsetEncoder> encoders;
+    /** One per restricting charset; "can hold" is {@link TextCodec.Strict#canHold}, the encoder's own test. */
+    private final List<TextCodec.Strict> encoders;
     /** base pool, then mask of applicable encoders, to the filtered pool */
     private final Map<int[], Map<Integer, Pool>> filtered = new IdentityHashMap<>();
     private final Map<Integer, Pool> letterCache = new HashMap<>();
@@ -77,8 +78,8 @@ final class Pools {
 
     /** Pools restricted by the charsets in {@code restrict} (empty: no restriction). */
     Pools(Set<Charset> restrict) {
-        List<CharsetEncoder> e = new ArrayList<>();
-        restrict.stream().sorted().forEach(cs -> e.add(cs.newEncoder()));
+        List<TextCodec.Strict> e = new ArrayList<>();
+        restrict.stream().sorted().forEach(cs -> e.add(new TextCodec.Strict(cs)));
         if (e.size() > 30) {
             throw new IllegalArgumentException("too many charsets");
         }
@@ -130,13 +131,16 @@ final class Pools {
         return p;
     }
 
-    /** Bit i set when encoder i can encode {@code cp}. */
+    /**
+     * Bit i set when charset i can hold {@code cp}: it encodes strictly and decodes back to the same code point
+     * (changed in the M1-3 review: {@code canEncode} accepts one-way mappings such as U+3094 in windows-31j, which
+     * the text encoder then refuses).
+     */
     private int applicable(int cp) {
         int mask = 0;
         if (!encoders.isEmpty()) {
-            String s = new String(Character.toChars(cp));
             for (int i = 0; i < encoders.size(); i++) {
-                if (encoders.get(i).canEncode(s)) {
+                if (encoders.get(i).canHold(cp)) {
                     mask |= 1 << i;
                 }
             }

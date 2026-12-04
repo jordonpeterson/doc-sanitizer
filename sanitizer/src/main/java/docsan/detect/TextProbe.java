@@ -1,6 +1,7 @@
 package docsan.detect;
 
 import docsan.core.Blob;
+import docsan.text.EncodingDetector;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,14 +12,15 @@ import java.util.Locale;
 /**
  * Text or not, and which kind (PLAN.md 2.4, last two rows; CONTRACT 1.2 "HTML vs txt"). This is detection only:
  * the encoding a handler decodes with is {@code EncodingDetector}'s business (M1-3). Here a byte-order mark, or
- * UTF-16 recognized by where its zero bytes sit (3f step 3), selects UTF-16; everything else is read as an
+ * UTF-16 recognized by where its zero bytes sit (3f step 3, the very rule of
+ * {@link EncodingDetector#utf16WithoutBom}), selects UTF-16; everything else is read as an
  * ASCII-compatible encoding, which is all the markup tests below need.
  */
 final class TextProbe {
     /** Bytes looked at for the HTML, MIME and XML prefixes. */
     static final int HEAD = 4096;
-    /** Bytes looked at to recognize UTF-16 without a byte-order mark. */
-    static final int UTF16_SAMPLE = 64 * 1024;
+    /** Bytes looked at to recognize UTF-16 without a byte-order mark: the same sample as {@link EncodingDetector}. */
+    static final int UTF16_SAMPLE = EncodingDetector.UTF16_SAMPLE;
 
     enum Family { UTF8_BOM, UTF16LE_BOM, UTF16BE_BOM, UTF16LE, UTF16BE, ASCII }
 
@@ -36,25 +38,12 @@ final class TextProbe {
         if (h.length >= 2 && (h[0] & 0xFF) == 0xFE && (h[1] & 0xFF) == 0xFF) {
             return Family.UTF16BE_BOM;
         }
-        if (b.length() % 2 == 0 && h.length >= 2) {
-            int pairs = h.length / 2;
-            int even = 0;
-            int odd = 0;
-            for (int i = 0; i + 1 < h.length; i += 2) {
-                if (h[i] == 0) {
-                    even++;
-                }
-                if (h[i + 1] == 0) {
-                    odd++;
-                }
-            }
-            // Zero bytes on one side only, and on a good share of it: the high bytes of Latin text in UTF-16.
-            if (odd * 4 >= pairs && even * 8 <= odd) {
-                return Family.UTF16LE;
-            }
-            if (even * 4 >= pairs && odd * 8 <= even) {
-                return Family.UTF16BE;
-            }
+        java.nio.charset.Charset wide = EncodingDetector.utf16WithoutBom(h, b.length());
+        if (StandardCharsets.UTF_16LE.equals(wide)) {
+            return Family.UTF16LE;
+        }
+        if (StandardCharsets.UTF_16BE.equals(wide)) {
+            return Family.UTF16BE;
         }
         return Family.ASCII;
     }

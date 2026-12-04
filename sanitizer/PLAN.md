@@ -358,7 +358,7 @@ Always iterate by code point, never by `char`. `Character.UnicodeScript` is the 
 - keeps the UTF-8 length of every character, so a scrambled text file has the same byte length and offsets;
 - keeps accented letters accented (`é` becomes another Latin-1 letter), which keeps font coverage and legacy encodability.
 
-If a block pool has fewer than 8 members the pool widens to the whole script word; fewer than 2 and the character stays (CONTRACT 1.7, the `µ` case). Pools are filtered by `CharsetEncoder.canEncode` for legacy runs, per character as in 3b.
+If a block pool has fewer than 8 members the pool widens to the whole script word; fewer than 2 and the character stays (CONTRACT 1.7, the `µ` case). Pools are filtered for legacy runs by `TextCodec.Strict.canHold` (strict encode, then decode back to the same character; `CharsetEncoder.canEncode` until the M1-3 review), per character as in 3b.
 
 **Tokens.** `Units` reproduces `gate/uni.py` `units` and `tokens`: letter runs with following marks, digit runs, pair tokens for the eight pair scripts, words from 3 letters, digits from 6, hex-letter words from 6. `contract/tokenization-vectors.json` (24 vectors) is the test.
 
@@ -471,8 +471,10 @@ No dependency is requested. The JDK has no HTML5 parser, and a tree is not neede
 2. HTML only: a `charset` declaration in the first 4096 bytes, mapped to a JDK charset. A declared UTF-16 without a BOM is ignored.
 3. UTF-16 without a BOM: even length, and NUL bytes concentrated at odd offsets (little-endian) or even offsets (big-endian). This must come before UTF-8: `txt/T02-utf16le-nobom` is also valid UTF-8, because every byte is below 0x80.
 4. Strict UTF-8 decode succeeds.
-5. Damaged UTF-8: bytes inside valid multi-byte sequences outnumber the other bytes of 0x80 and above. The others become opaque items.
-6. Shift_JIS: the strict `Shift_JIS` decoder accepts the whole file and at least one two-byte character is present (`txt/T03-shift-jis`: 2 of its 29 high bytes form valid UTF-8 by accident, so step 5 does not take it).
+5. Shift_JIS: the strict `Shift_JIS` decoder accepts the whole file and at least one two-byte character is present.
+6. Damaged UTF-8: bytes inside valid multi-byte sequences outnumber the other bytes of 0x80 and above. The others become opaque items.
+
+Steps 5 and 6 were swapped in the M1-3 review. Shift_JIS pairs often form valid UTF-8 by accident (a half-width katakana byte before a lead byte, a level-2 kanji before a lead byte), and a run of hiragana such as `なにぬねの` is valid UTF-8 almost throughout. Read as damaged UTF-8, the rest of the Japanese was kept as opaque bytes (`txt/T03-shift-jis` under about 1 seed in 2000; 1-9% of random Japanese strings). No ratio between valid and other bytes separates the two safely. The cost of the new order is fidelity, not a leak: damaged UTF-8 that also decodes strictly as Shift_JIS (measured: about 7% of 20-word French texts with one stray byte between A1 and DF; none with 0xFF or a lone 0x80/0xA0) is read and scrambled as Shift_JIS, so its UTF-8 reading changes class.
 7. windows-1252, when at least one high byte that is a letter in windows-1252 touches another letter, that is, sits inside a word (`txt/T03-windows-1252`: 8 such bytes). The five bytes windows-1252 leaves undefined decode as unmappable **[spike 4]** and become opaque items.
 8. Otherwise ASCII with stray bytes: read as UTF-8, every byte of 0x80 and above an opaque item (`txt/T04`: 4 high bytes, none inside a word, none in a valid sequence).
 
@@ -480,7 +482,14 @@ Steps 7 and 8 separate two files that look alike to any validity test: both are 
 
 Other legacy encodings (GB18030, EUC-KR, ISO-8859-x, other Windows code pages) are in the JDK **[spike 4]** but are not told apart from windows-1252 by this procedure. Section 7 covers the consequence.
 
-**Unpaired surrogates** in UTF-16 are opaque items. **Line endings** are never interpreted. **Legacy output**: a replacement must be encodable (3b). Every legacy encoder (here and in M6 HTML) encodes with `CodingErrorAction.REPORT`, never the JDK's `?` substitution, and a character the target charset cannot encode fails the run with a defined exit code and no output (3b's unfiltered fallback can produce one).
+**Words hidden in kept bytes** (added in the M1-3 review, widened in its second round). Bytes a reading cannot scramble are copied: opaque bytes under UTF-8 (F10), and non-letters under a guessed legacy reading. A word of another single-byte code page pasted into the text, or a page that declares UTF-8 and is not, could then come out byte for byte. `TextCodec.decode` refuses such a text with exit 3 (risk R4's fallback, log `E0313`):
+
+- UTF-8 forms (steps 1, 2 with a UTF-8 declaration, 6, 8): an opaque byte touches a letter; or a run of consecutive non-ASCII items (opaque or decoded) holds an opaque byte and spans 3 bytes or more. Every letter of these code pages is a high byte, so a word written only with them is such a run. Decoded items count because letter pairs form valid UTF-8 by accident, often a non-letter the scrambler keeps (windows-1251 `Від` is `C2 B3 ED`: `³` and an opaque byte). Round 1 counted only opaque bytes that are letters in windows-1252 touching a letter, and `Від`, `Мёд`, `ВІН` passed.
+- Guessed legacy readings (steps 5 and 7): a run of kept items spanning 3 bytes or more with a high byte in it. Kept: a high non-letter, a letter forming a unit alone (it may map to itself), and under windows-1252 any high item (a letter with no alternative, `ª`, `µ`, stays). Under Shift_JIS a run made only of two-byte characters is let through, because Japanese punctuation pairs (`。」`) are such runs. Residue: a word made only of two-byte Shift_JIS symbols, which needs letters at 0x81 or 0x83 (of the code pages tried only windows-1251 `Ѓ`, `ѓ`) and a whole file that decodes strictly as Shift_JIS.
+
+Not caught, and not catchable: a word whose bytes are themselves valid UTF-8 is UTF-8 text. Genuine damage (a stray byte beside space or punctuation, a sequence cut to two bytes) is not refused; a cut three-byte prefix next to non-ASCII text is. Measured on 14 code pages (windows-1250 to 1258, KOI8-R/U, ISO-8859-2/5/7), 560,000 random 3- to 6-letter words in UTF-8 prose: none copied apart from the valid-UTF-8 ones (about 0.1%). The cost is availability: most UTF-8 files with a pasted Latin-1 word, and windows-1252 files with three adjacent high bytes (`“…”`), are refused. The gate misses the Cyrillic case (`gate-issues/014`).
+
+**Unpaired surrogates** in UTF-16 are opaque items. **Line endings** are never interpreted. **Legacy output**: a replacement must be encodable (3b). Every legacy encoder (here and in M6 HTML) encodes with `CodingErrorAction.REPORT`, never the JDK's `?` substitution, and a character the target charset cannot encode fails the run with exit 70 and no output (3b's unfiltered fallback can produce one). "Can encode" has one definition, shared by the encoder and the pools (`TextCodec.Strict.canHold`): encodes strictly and decodes back to the same character. `CharsetEncoder.canEncode` alone accepts one-way mappings (U+3094 in windows-31j reads back as U+30F4), which refused about half of all hiragana pages declaring `shift_jis` (M1-3 review).
 
 **Proved by.** V-05 and S-04 on `txt/T02-*` (four files), `txt/T03-*` (two), `txt/T04`, `txt/T05-*` (three), `html/H15-*` (three).
 
