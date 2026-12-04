@@ -1,0 +1,1099 @@
+{
+ "description": "Test vectors for CONTRACT section 1.7: checkable tokens, scramble units, and the per-character mask that scrambling must preserve. Generated from gate/uni.py; the gate's self-test fails if they drift.",
+ "min_word": 3,
+ "min_digit_run": 6,
+ "min_hex_word": 6,
+ "vectors": [
+  {
+   "text": "Quarterly validation protocol",
+   "tokens": [
+    "protocol",
+    "quarterly",
+    "validation"
+   ],
+   "units": [
+    [
+     "Quarterly",
+     "word"
+    ],
+    [
+     "validation",
+     "word"
+    ],
+    [
+     "protocol",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "ab abc ABC Abc",
+   "tokens": [],
+   "units": [
+    [
+     "ab",
+     "word"
+    ],
+    [
+     "abc",
+     "word"
+    ],
+    [
+     "ABC",
+     "word"
+    ],
+    [
+     "Abc",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Lu:LATIN>",
+    "<Lu:LATIN>",
+    "<Lu:LATIN>",
+    " ",
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "x1 y22 z333 4444 55555 666666 7777777",
+   "tokens": [
+    "666666",
+    "7777777"
+   ],
+   "units": [
+    [
+     "x",
+     "word"
+    ],
+    [
+     "1",
+     "digits"
+    ],
+    [
+     "y",
+     "word"
+    ],
+    [
+     "22",
+     "digits"
+    ],
+    [
+     "z",
+     "word"
+    ],
+    [
+     "333",
+     "digits"
+    ],
+    [
+     "4444",
+     "digits"
+    ],
+    [
+     "55555",
+     "digits"
+    ],
+    [
+     "666666",
+     "digits"
+    ],
+    [
+     "7777777",
+     "digits"
+    ]
+   ],
+   "mask": [
+    "<Ll:LATIN>",
+    "<Nd:30>",
+    " ",
+    "<Ll:LATIN>",
+    "<Nd:30>",
+    "<Nd:30>",
+    " ",
+    "<Ll:LATIN>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    " ",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    " ",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    " ",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    " ",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>"
+   ]
+  },
+  {
+   "text": "ID-00012345/rev.7",
+   "tokens": [
+    "00012345",
+    "rev"
+   ],
+   "units": [
+    [
+     "ID",
+     "word"
+    ],
+    [
+     "00012345",
+     "digits"
+    ],
+    [
+     "rev",
+     "word"
+    ],
+    [
+     "7",
+     "digits"
+    ]
+   ],
+   "mask": [
+    "<Lu:LATIN>",
+    "<Lu:LATIN>",
+    "-",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    "/",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    ".",
+    "<Nd:30>"
+   ]
+  },
+  {
+   "text": "bad cab face decade facade deadbeef 00A1CBE3",
+   "tokens": [
+    "deadbeef",
+    "decade",
+    "facade"
+   ],
+   "units": [
+    [
+     "bad",
+     "word"
+    ],
+    [
+     "cab",
+     "word"
+    ],
+    [
+     "face",
+     "word"
+    ],
+    [
+     "decade",
+     "word"
+    ],
+    [
+     "facade",
+     "word"
+    ],
+    [
+     "deadbeef",
+     "word"
+    ],
+    [
+     "00",
+     "digits"
+    ],
+    [
+     "A",
+     "word"
+    ],
+    [
+     "1",
+     "digits"
+    ],
+    [
+     "CBE",
+     "word"
+    ],
+    [
+     "3",
+     "digits"
+    ]
+   ],
+   "mask": [
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Lu:LATIN>",
+    "<Nd:30>",
+    "<Lu:LATIN>",
+    "<Lu:LATIN>",
+    "<Lu:LATIN>",
+    "<Nd:30>"
+   ]
+  },
+  {
+   "text": "user@example.invalid https://example.invalid/a/b?c=1",
+   "tokens": [
+    "example",
+    "https",
+    "invalid",
+    "user"
+   ],
+   "units": [
+    [
+     "user",
+     "word"
+    ],
+    [
+     "example",
+     "word"
+    ],
+    [
+     "invalid",
+     "word"
+    ],
+    [
+     "https",
+     "word"
+    ],
+    [
+     "example",
+     "word"
+    ],
+    [
+     "invalid",
+     "word"
+    ],
+    [
+     "a",
+     "word"
+    ],
+    [
+     "b",
+     "word"
+    ],
+    [
+     "c",
+     "word"
+    ],
+    [
+     "1",
+     "digits"
+    ]
+   ],
+   "mask": [
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "@",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    ".",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    ":",
+    "/",
+    "/",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    ".",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "/",
+    "<Ll:LATIN>",
+    "/",
+    "<Ll:LATIN>",
+    "?",
+    "<Ll:LATIN>",
+    "=",
+    "<Nd:30>"
+   ]
+  },
+  {
+   "text": "C:\\Users\\jdoe\\Documents\\Report_final(2).docx",
+   "tokens": [
+    "documents",
+    "docx",
+    "final",
+    "jdoe",
+    "report",
+    "users"
+   ],
+   "units": [
+    [
+     "C",
+     "word"
+    ],
+    [
+     "Users",
+     "word"
+    ],
+    [
+     "jdoe",
+     "word"
+    ],
+    [
+     "Documents",
+     "word"
+    ],
+    [
+     "Report",
+     "word"
+    ],
+    [
+     "final",
+     "word"
+    ],
+    [
+     "2",
+     "digits"
+    ],
+    [
+     "docx",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lu:LATIN>",
+    ":",
+    "\\",
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\\",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\\",
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\\",
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "_",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "(",
+    "<Nd:30>",
+    ")",
+    ".",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "M\u00fcller R\u00e9sum\u00e9 na\u00efve fa\u00e7ade",
+   "tokens": [
+    "fa\u00e7ade",
+    "m\u00fcller",
+    "na\u00efve",
+    "r\u00e9sum\u00e9"
+   ],
+   "units": [
+    [
+     "M\u00fcller",
+     "word"
+    ],
+    [
+     "R\u00e9sum\u00e9",
+     "word"
+    ],
+    [
+     "na\u00efve",
+     "word"
+    ],
+    [
+     "fa\u00e7ade",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "Re\u0301sume\u0301 nai\u0308ve",
+   "tokens": [
+    "na\u00efve",
+    "r\u00e9sum\u00e9"
+   ],
+   "units": [
+    [
+     "Re\u0301sume\u0301",
+     "word"
+    ],
+    [
+     "nai\u0308ve",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "\u0301",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\u0301",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\u0308",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "\u041f\u0440\u0438\u0432\u0435\u0442 \u03ba\u03cc\u03c3\u03bc\u03b5",
+   "tokens": [
+    "\u03ba\u03cc\u03c3\u03bc\u03b5",
+    "\u043f\u0440\u0438\u0432\u0435\u0442"
+   ],
+   "units": [
+    [
+     "\u041f\u0440\u0438\u0432\u0435\u0442",
+     "word"
+    ],
+    [
+     "\u03ba\u03cc\u03c3\u03bc\u03b5",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lu:CYRILLIC>",
+    "<Ll:CYRILLIC>",
+    "<Ll:CYRILLIC>",
+    "<Ll:CYRILLIC>",
+    "<Ll:CYRILLIC>",
+    "<Ll:CYRILLIC>",
+    " ",
+    "<Ll:GREEK>",
+    "<Ll:GREEK>",
+    "<Ll:GREEK>",
+    "<Ll:GREEK>",
+    "<Ll:GREEK>"
+   ]
+  },
+  {
+   "text": "\u6771\u4eac\u90fd\u5e02",
+   "tokens": [
+    "\u4eac\u90fd",
+    "\u6771\u4eac",
+    "\u90fd\u5e02"
+   ],
+   "units": [
+    [
+     "\u6771\u4eac\u90fd\u5e02",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lo:CJK>",
+    "<Lo:CJK>",
+    "<Lo:CJK>",
+    "<Lo:CJK>"
+   ]
+  },
+  {
+   "text": "\u3053\u3093\u306b\u3061\u306f",
+   "tokens": [
+    "\u3053\u3093",
+    "\u3061\u306f",
+    "\u306b\u3061",
+    "\u3093\u306b"
+   ],
+   "units": [
+    [
+     "\u3053\u3093\u306b\u3061\u306f",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lo:HIRAGANA>",
+    "<Lo:HIRAGANA>",
+    "<Lo:HIRAGANA>",
+    "<Lo:HIRAGANA>",
+    "<Lo:HIRAGANA>"
+   ]
+  },
+  {
+   "text": "ABC\u6771\u4eacdef\u90fd",
+   "tokens": [
+    "\u6771\u4eac"
+   ],
+   "units": [
+    [
+     "ABC\u6771\u4eacdef\u90fd",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lu:LATIN>",
+    "<Lu:LATIN>",
+    "<Lu:LATIN>",
+    "<Lo:CJK>",
+    "<Lo:CJK>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Lo:CJK>"
+   ]
+  },
+  {
+   "text": "\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627",
+   "tokens": [
+    "\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627"
+   ],
+   "units": [
+    [
+     "\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lo:ARABIC>",
+    "\u064e",
+    "<Lo:ARABIC>",
+    "\u0652",
+    "<Lo:ARABIC>",
+    "\u064e",
+    "<Lo:ARABIC>",
+    "\u064b",
+    "<Lo:ARABIC>"
+   ]
+  },
+  {
+   "text": "\u05e9\u05dc\u05d5\u05dd",
+   "tokens": [
+    "\u05e9\u05dc\u05d5\u05dd"
+   ],
+   "units": [
+    [
+     "\u05e9\u05dc\u05d5\u05dd",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Lo:HEBREW>",
+    "<Lo:HEBREW>",
+    "<Lo:HEBREW>",
+    "<Lo:HEBREW>"
+   ]
+  },
+  {
+   "text": "\uff26\uff35\uff2c\uff2c\uff57\uff49\uff44\uff54\uff48\uff00\uff11\uff12\uff13\uff14\uff15\uff16",
+   "tokens": [
+    "\uff11\uff12\uff13\uff14\uff15\uff16",
+    "\uff46\uff55\uff4c\uff4c\uff57\uff49\uff44\uff54\uff48"
+   ],
+   "units": [
+    [
+     "\uff26\uff35\uff2c\uff2c\uff57\uff49\uff44\uff54\uff48",
+     "word"
+    ],
+    [
+     "\uff11\uff12\uff13\uff14\uff15\uff16",
+     "digits"
+    ]
+   ],
+   "mask": [
+    "<Lu:FULLWIDTH>",
+    "<Lu:FULLWIDTH>",
+    "<Lu:FULLWIDTH>",
+    "<Lu:FULLWIDTH>",
+    "<Ll:FULLWIDTH>",
+    "<Ll:FULLWIDTH>",
+    "<Ll:FULLWIDTH>",
+    "<Ll:FULLWIDTH>",
+    "<Ll:FULLWIDTH>",
+    "\uff00",
+    "<Nd:FF10>",
+    "<Nd:FF10>",
+    "<Nd:FF10>",
+    "<Nd:FF10>",
+    "<Nd:FF10>",
+    "<Nd:FF10>"
+   ]
+  },
+  {
+   "text": "p\u0430ssw\u043erd",
+   "tokens": [
+    "p\u0430ssw\u043erd"
+   ],
+   "units": [
+    [
+     "p\u0430ssw\u043erd",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Ll:LATIN>",
+    "<Ll:CYRILLIC>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:CYRILLIC>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "37\u00b0C \u00b15 \u00b5g \u2265 2\u2122",
+   "tokens": [],
+   "units": [
+    [
+     "37",
+     "digits"
+    ],
+    [
+     "C",
+     "word"
+    ],
+    [
+     "5",
+     "digits"
+    ],
+    [
+     "\u00b5g",
+     "word"
+    ],
+    [
+     "2",
+     "digits"
+    ]
+   ],
+   "mask": [
+    "<Nd:30>",
+    "<Nd:30>",
+    "\u00b0",
+    "<Lu:LATIN>",
+    " ",
+    "\u00b1",
+    "<Nd:30>",
+    " ",
+    "<Ll:MICRO>",
+    "<Ll:LATIN>",
+    " ",
+    "\u2265",
+    " ",
+    "<Nd:30>",
+    "\u2122"
+   ]
+  },
+  {
+   "text": "\ud83d\udc69\u200d\ud83d\udd2c lab",
+   "tokens": [
+    "lab"
+   ],
+   "units": [
+    [
+     "lab",
+     "word"
+    ]
+   ],
+   "mask": [
+    "\ud83d\udc69",
+    "\u200d",
+    "\ud83d\udd2c",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "tab\tsep\u00a0nbsp\u200bzw",
+   "tokens": [
+    "nbsp",
+    "sep",
+    "tab"
+   ],
+   "units": [
+    [
+     "tab",
+     "word"
+    ],
+    [
+     "sep",
+     "word"
+    ],
+    [
+     "nbsp",
+     "word"
+    ],
+    [
+     "zw",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\t",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\u00a0",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "\u200b",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "snake_case camelCaseWord kebab-case",
+   "tokens": [
+    "camelcaseword",
+    "case",
+    "kebab",
+    "snake"
+   ],
+   "units": [
+    [
+     "snake",
+     "word"
+    ],
+    [
+     "case",
+     "word"
+    ],
+    [
+     "camelCaseWord",
+     "word"
+    ],
+    [
+     "kebab",
+     "word"
+    ],
+    [
+     "case",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "_",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Lu:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    " ",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "-",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>",
+    "<Ll:LATIN>"
+   ]
+  },
+  {
+   "text": "1,234,567.89 -0.5 1e10 0x1F",
+   "tokens": [],
+   "units": [
+    [
+     "1",
+     "digits"
+    ],
+    [
+     "234",
+     "digits"
+    ],
+    [
+     "567",
+     "digits"
+    ],
+    [
+     "89",
+     "digits"
+    ],
+    [
+     "0",
+     "digits"
+    ],
+    [
+     "5",
+     "digits"
+    ],
+    [
+     "1",
+     "digits"
+    ],
+    [
+     "e",
+     "word"
+    ],
+    [
+     "10",
+     "digits"
+    ],
+    [
+     "0",
+     "digits"
+    ],
+    [
+     "x",
+     "word"
+    ],
+    [
+     "1",
+     "digits"
+    ],
+    [
+     "F",
+     "word"
+    ]
+   ],
+   "mask": [
+    "<Nd:30>",
+    ",",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    ",",
+    "<Nd:30>",
+    "<Nd:30>",
+    "<Nd:30>",
+    ".",
+    "<Nd:30>",
+    "<Nd:30>",
+    " ",
+    "-",
+    "<Nd:30>",
+    ".",
+    "<Nd:30>",
+    " ",
+    "<Nd:30>",
+    "<Ll:LATIN>",
+    "<Nd:30>",
+    "<Nd:30>",
+    " ",
+    "<Nd:30>",
+    "<Ll:LATIN>",
+    "<Nd:30>",
+    "<Lu:LATIN>"
+   ]
+  },
+  {
+   "text": "\u0661\u0662\u0663\u0664\u0665\u0666\u0667",
+   "tokens": [
+    "\u0661\u0662\u0663\u0664\u0665\u0666\u0667"
+   ],
+   "units": [
+    [
+     "\u0661\u0662\u0663\u0664\u0665\u0666\u0667",
+     "digits"
+    ]
+   ],
+   "mask": [
+    "<Nd:660>",
+    "<Nd:660>",
+    "<Nd:660>",
+    "<Nd:660>",
+    "<Nd:660>",
+    "<Nd:660>",
+    "<Nd:660>"
+   ]
+  },
+  {
+   "text": "",
+   "tokens": [],
+   "units": [],
+   "mask": []
+  }
+ ]
+}

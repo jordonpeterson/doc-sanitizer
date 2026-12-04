@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Deliberately bad reference sanitizer.
+
+Copies the input to the output unchanged and writes a schema-valid report
+that claims success.  Every leak check must fail on it: this is the cheapest
+proof that the checks can fail (design doc section 3).  It is not a starting
+point for the real sanitizer, which lives in sanitizer/ and is not Python.
+"""
+import argparse
+import hashlib
+import io
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+TYPES = {".docx": "docx", ".docm": "docm", ".xlsx": "xlsx", ".xlsm": "xlsm", ".pptx": "pptx",
+         ".html": "html", ".htm": "html", ".txt": "txt", ".zip": "zip"}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input", required=True)
+    ap.add_argument("--output-dir", required=True)
+    ap.add_argument("--report", required=True)
+    ap.add_argument("--seed-file")
+    args, _ = ap.parse_known_args()
+    src = Path(args.input)
+    data = src.read_bytes()
+    name = "out" + src.suffix
+    (Path(args.output_dir) / name).write_bytes(data)
+    parts = [{"index": 0, "path": name, "handler": "leaky.copy", "action": "kept"}]
+    if data[:2] == b"PK":
+        try:
+            names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+            parts = [{"index": i, "path": n, "handler": "leaky.copy", "action": "kept"} for i, n in enumerate(names)]
+        except zipfile.BadZipFile:
+            pass
+    digest = hashlib.sha256(data).hexdigest()
+    report = {
+        "contract_version": "1.0",
+        "tool": {"name": "leaky-reference", "version": "1"},
+        "config": {"hash": "sha256:" + "0" * 64, "seeded": args.seed_file is not None},
+        "input": {"sha256": digest, "bytes": len(data), "detected_type": TYPES.get(src.suffix.lower(), "unknown"),
+                  "extension_mismatch": False},
+        "output": {"sha256": digest, "bytes": len(data), "relative_path": name},
+        "status": "OK", "exit_code": 0, "parts": parts, "renames": {},
+        "surviving_allowlisted_strings": [], "warnings": [],
+        "self_leak_check": {"original_tokens": 0, "survivors": 0},
+        "timing": {"duration_ms": 0},
+    }
+    Path(args.report).write_text(json.dumps(report), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

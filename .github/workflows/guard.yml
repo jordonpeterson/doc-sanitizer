@@ -1,0 +1,46 @@
+name: guard
+
+# Runs from the base branch and never executes code from the pull request:
+# it only compares file lists and baseline entries.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the pull request head (data only)
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "pull/$PR/head:refs/remotes/pr/head"
+
+      - name: Pipeline files change only in pull requests labelled pipeline-change
+        env:
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          changed=$(git diff --name-only "HEAD...refs/remotes/pr/head")
+          protected=$(printf '%s\n' "$changed" | grep -E '^(gate/|fixtures/|contract/|reference/|docs/|\.github/|Makefile$|gate\.toml$|AGENTS\.md$|CLAUDE\.md$)' || true)
+          if [ -n "$protected" ] && ! printf '%s' "$LABELS" | grep -q '"pipeline-change"'; then
+            echo "::error::This pull request changes the test pipeline. The builder may only change sanitizer/, baseline.json (shrinking), MILESTONES.md and gate-issues/."
+            printf '%s\n' "$protected"
+            exit 1
+          fi
+          echo "ok: no pipeline files changed, or the pull request is labelled pipeline-change"
+
+      - name: The baseline may only shrink
+        run: |
+          if git cat-file -e refs/remotes/pr/head:baseline.json 2>/dev/null; then
+            git show refs/remotes/pr/head:baseline.json > "$RUNNER_TEMP/new-baseline.json"
+          else
+            echo '{"version": 1, "entries": []}' > "$RUNNER_TEMP/new-baseline.json"
+          fi
+          python3 -m gate baseline check --old baseline.json --new "$RUNNER_TEMP/new-baseline.json"

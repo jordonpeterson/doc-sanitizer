@@ -1,0 +1,666 @@
+{
+ "version": 1,
+ "comment": "Known failures. May only shrink. '*' covers every check/location of a fixture that has no output yet.",
+ "entries": [
+  {
+   "check": "*",
+   "fixture": "docx/D01-body.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D02-header-footer-notes.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D03-comments-people.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D04-text-boxes.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D05-tracked-changes.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D06-fields.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D07-content-controls.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D08-alt-text-media.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D09-bookmarks.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D10-glossary.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D11-hyperlinks.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D12-rsids.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D13-properties.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D14-embedded-workbook.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D15-custom-xml.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D17-attached-template.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D18-hidden-text.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D19-split-runs.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D20-numbering-styles.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D21-altchunk.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D22-vba.docm",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D23-doc-variables.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/D24-mail-merge.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "docx/all.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H01-text-nodes.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H02-title-meta.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H03-attributes.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H04-url-attributes.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H05-comments.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H06-script.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H07-json-ld.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H08-style.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H09-svg.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H10-data-uri.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H11-hidden.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H12-forms.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H13-office-html.htm",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H14-char-refs.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H15-utf16le-bom.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H15-utf8-bom.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H15-windows-1252.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H17-head-links.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H18-iframe-srcdoc.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H19-cdata-pi.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/H20-id-class-name.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "html/all.html",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P01-slide-text.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P02-master-layout.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P03-notes.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P04-comments.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P07-alt-text.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P08-sections-custom-shows.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P09-tags.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P10-media.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P11-hidden-slide.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P12-hyperlinks.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P13-embedded-workbook.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P14-properties.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/P15-table-group.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "pptx/all.pptx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/corrupt-invalid-xml.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/corrupt-truncated.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/empty.docx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/extension-mismatch.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/legacy.doc",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/unsupported.pdf",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/unsupported.rtf",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-bomb-ratio.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-case-collision.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-duplicate-names.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-encrypted-member.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-symlink.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-too-deep.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-unknown-member.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-unsafe-absolute.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-unsafe-backslash.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-unsafe-dotdot.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "t3/zip-unsafe-drive-letter.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T01-words-numbers.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T02-utf16be-bom.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T02-utf16le-bom.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T02-utf16le-nobom.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T02-utf8-bom.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T03-shift-jis.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T03-windows-1252.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T04-invalid-utf8.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T05-cr.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T05-crlf.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T05-mixed-no-trailing-newline.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T06-whitespace-controls.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T07-scripts.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T08-lookalikes.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T09-encoded-blobs.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T10-csv-json-log.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T11-empty.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T11-long-line.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "txt/T11-whitespace-only.txt",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X01-shared-strings.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X02-unreferenced-strings.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X03-rich-text.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X04-phonetic.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X05-inline-strings.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X06-numbers.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X07-formula-literals.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X08-cached-results.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X09-sheet-names.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X10-comments.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X11-data-validation.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X12-conditional-format.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X13-header-footer.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X14-defined-names.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X15-tables.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X16-autofilter.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X17-pivot-cache.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X19-external-links.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X20-connections.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X21-hidden.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X22-vba.xlsm",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X23-properties.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X24-printer-settings.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X25-image.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X26-styles.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/X28-hyperlinks.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "xlsx/all.xlsx",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z01-member-names.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z02-comments.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z03-extra-fields.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z04-timestamps.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z05-orphan-local-entry.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z08-nested-two-levels.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z11-web-page-export.zip",
+   "location": "*"
+  },
+  {
+   "check": "*",
+   "fixture": "zip/Z13-trailing-data.zip",
+   "location": "*"
+  }
+ ]
+}

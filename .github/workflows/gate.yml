@@ -1,0 +1,80 @@
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A pull request must not grade itself: unless it is labelled as a
+      # pipeline change, test its sanitizer with the base branch's pipeline.
+      - name: Use the base branch's pipeline
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'pipeline-change')
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          for path in gate fixtures contract reference Makefile gate.toml; do
+            if git cat-file -e "origin/$BASE:$path" 2>/dev/null; then
+              rm -rf "$path"
+              git checkout "origin/$BASE" -- "$path"
+            fi
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gate dependencies
+        run: make setup
+
+      - name: LibreOffice (render check)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress
+
+      - name: Allow network-less namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - uses: actions/setup-java@v4
+        if: hashFiles('sanitizer/build.sh') != ''
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Gate self-test (committed seed)
+        run: make selftest
+
+      - name: Gate self-test (random seed)
+        run: python3 -m gate selftest --fresh-seed --quick
+
+      - name: Build the sanitizer
+        run: make build
+
+      - name: Gate
+        run: make gate-ci
+
+      - name: Gate on freshly seeded fixtures
+        run: python3 -m gate run --fresh-seed --require-tools --json .gate/last-run-fresh.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-results
+          path: .gate/last-run*.json
+          if-no-files-found: ignore
+          include-hidden-files: true

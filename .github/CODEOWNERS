@@ -1,0 +1,13 @@
+# Everything that grades the sanitizer belongs to the pipeline owner.
+# With "Require review from Code Owners" on main, the builder cannot merge a change to these.
+/gate/          @jordonpeterson
+/fixtures/      @jordonpeterson
+/contract/      @jordonpeterson
+/reference/     @jordonpeterson
+/docs/          @jordonpeterson
+/.github/       @jordonpeterson
+/Makefile       @jordonpeterson
+/gate.toml      @jordonpeterson
+/AGENTS.md      @jordonpeterson
+/CLAUDE.md      @jordonpeterson
+/baseline.json  @jordonpeterson

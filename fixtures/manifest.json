@@ -1,0 +1,8089 @@
+{
+ "generator_version": 1,
+ "seed": "doc-sanitizer-fixtures-v1",
+ "fixtures": [
+  {
+   "id": "txt/T01-words-numbers.txt",
+   "path": "t1/txt/T01-words-numbers.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "8ec15f5df13b2ab9f94bbbf61e9c994afd1fdba46f4a2157162c7afea8d6143c",
+   "bytes": 580,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T01"
+   ],
+   "canaries": [
+    {
+     "loc": "T01",
+     "site": "email.host",
+     "value": "zqcanary-pyrttn.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "T01",
+     "site": "word",
+     "value": "ZQTABQCQRP32",
+     "kind": "canary"
+    },
+    {
+     "loc": "T01",
+     "site": "email.local",
+     "value": "ZQTABOTNS2WN",
+     "kind": "canary"
+    },
+    {
+     "loc": "T01",
+     "site": "url.host",
+     "value": "zqcanary-ym4wom.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "T01",
+     "site": "url.path",
+     "value": "ZQTABQDVMGVM",
+     "kind": "canary"
+    },
+    {
+     "loc": "T01",
+     "site": "url.query",
+     "value": "975291573",
+     "kind": "number"
+    },
+    {
+     "loc": "T01",
+     "site": "number",
+     "value": "974616215",
+     "kind": "number"
+    },
+    {
+     "loc": "T01",
+     "site": "date",
+     "value": "2031-10-08",
+     "kind": "fixed"
+    }
+   ]
+  },
+  {
+   "id": "txt/T02-utf8-bom.txt",
+   "path": "t1/txt/T02-utf8-bom.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "ef2c903373d0691923331e71cd349509e94dcf94e5075dadf541b03134744b40",
+   "bytes": 96,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8-sig",
+   "note": "",
+   "locations": [
+    "T02"
+   ],
+   "canaries": [
+    {
+     "loc": "T02",
+     "site": "word",
+     "value": "ZQTAC6EYVQUR",
+     "kind": "canary"
+    },
+    {
+     "loc": "T02",
+     "site": "cyrillic",
+     "value": "ЫЧТКПМХЬ",
+     "kind": "script:cyrillic"
+    }
+   ]
+  },
+  {
+   "id": "txt/T02-utf16le-bom.txt",
+   "path": "t1/txt/T02-utf16le-bom.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "39c9cb5d97000b4835be0b3086b007d62d42912176d5b39657c9c19f00a2e0ae",
+   "bytes": 178,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-16-le-bom",
+   "note": "",
+   "locations": [
+    "T02"
+   ],
+   "canaries": [
+    {
+     "loc": "T02",
+     "site": "word",
+     "value": "ZQTACQACG4DV",
+     "kind": "canary"
+    },
+    {
+     "loc": "T02",
+     "site": "cyrillic",
+     "value": "ЕРЩИЭЮМУ",
+     "kind": "script:cyrillic"
+    }
+   ]
+  },
+  {
+   "id": "txt/T02-utf16be-bom.txt",
+   "path": "t1/txt/T02-utf16be-bom.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "10585fd10441958e29a9d97d94d86e5e895a06d9e0daf105143775aa636bd870",
+   "bytes": 178,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-16-be-bom",
+   "note": "",
+   "locations": [
+    "T02"
+   ],
+   "canaries": [
+    {
+     "loc": "T02",
+     "site": "word",
+     "value": "ZQTAC5CVBC2P",
+     "kind": "canary"
+    },
+    {
+     "loc": "T02",
+     "site": "cyrillic",
+     "value": "ЫЬБЖЙТОС",
+     "kind": "script:cyrillic"
+    }
+   ]
+  },
+  {
+   "id": "txt/T02-utf16le-nobom.txt",
+   "path": "t1/txt/T02-utf16le-nobom.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "f4be4583c003be7d6518894adcf282062e87a4346702f732e02d222a1c7bf599",
+   "bytes": 188,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-16-le",
+   "note": "",
+   "locations": [
+    "T02"
+   ],
+   "canaries": [
+    {
+     "loc": "T02",
+     "site": "word",
+     "value": "ZQTACUHDHML2",
+     "kind": "canary"
+    },
+    {
+     "loc": "T02",
+     "site": "cyrillic",
+     "value": "ХЛШЩГУУМ",
+     "kind": "script:cyrillic"
+    }
+   ]
+  },
+  {
+   "id": "txt/T03-windows-1252.txt",
+   "path": "t1/txt/T03-windows-1252.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "3f50057d4a90b1ab3231eb702639cf31ffeb9949af5d45239de4e3ea8bb279a7",
+   "bytes": 99,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "cp1252",
+   "note": "",
+   "locations": [
+    "T03"
+   ],
+   "canaries": [
+    {
+     "loc": "T03",
+     "site": "word",
+     "value": "ZQTADXGAWGTL",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T03-shift-jis.txt",
+   "path": "t1/txt/T03-shift-jis.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "10119e4c5d501dd53e3dcbd7445c133ca0f736123ae690e030c197965ea8b4e4",
+   "bytes": 81,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "shift_jis",
+   "note": "",
+   "locations": [
+    "T03"
+   ],
+   "canaries": [
+    {
+     "loc": "T03",
+     "site": "han",
+     "value": "亂乙仕且丑享",
+     "kind": "script:han"
+    },
+    {
+     "loc": "T03",
+     "site": "hiragana",
+     "value": "たぃうはぇぜ",
+     "kind": "script:hiragana"
+    },
+    {
+     "loc": "T03",
+     "site": "katakana",
+     "value": "ゼペゼマキツ",
+     "kind": "script:katakana"
+    },
+    {
+     "loc": "T03",
+     "site": "latin",
+     "value": "ZQTADCATMVQF",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T04-invalid-utf8.txt",
+   "path": "t1/txt/T04-invalid-utf8.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "3f13a8f4a6b0c414eb2fb3e1b71e7c341c5d658b258e9c3bb20a47c6eb0df3f9",
+   "bytes": 91,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T04"
+   ],
+   "canaries": [
+    {
+     "loc": "T04",
+     "site": "before",
+     "value": "ZQTAETHA4SQY",
+     "kind": "canary"
+    },
+    {
+     "loc": "T04",
+     "site": "between",
+     "value": "ZQTAE4GM6BGT",
+     "kind": "canary"
+    },
+    {
+     "loc": "T04",
+     "site": "after",
+     "value": "ZQTAECDTNVGA",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T05-crlf.txt",
+   "path": "t1/txt/T05-crlf.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "f33cae3b32f19378909465c45ae708a67398eb3713e5d5e5f01ced44a1e865d3",
+   "bytes": 136,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T05"
+   ],
+   "canaries": [
+    {
+     "loc": "T05",
+     "site": "line1",
+     "value": "ZQTAFLLWDSXZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "T05",
+     "site": "line2",
+     "value": "ZQTAF5M4FIAT",
+     "kind": "canary"
+    },
+    {
+     "loc": "T05",
+     "site": "last",
+     "value": "ZQTAFMABEUPV",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T05-cr.txt",
+   "path": "t1/txt/T05-cr.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "294211d4b687625ec65f5cf9ccb1ce858b615af900e0fcdf158f82709853597e",
+   "bytes": 130,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T05"
+   ],
+   "canaries": [
+    {
+     "loc": "T05",
+     "site": "line1",
+     "value": "ZQTAFR4BDO77",
+     "kind": "canary"
+    },
+    {
+     "loc": "T05",
+     "site": "line2",
+     "value": "ZQTAFI4SFJRW",
+     "kind": "canary"
+    },
+    {
+     "loc": "T05",
+     "site": "last",
+     "value": "ZQTAF7OUYTQ5",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T05-mixed-no-trailing-newline.txt",
+   "path": "t1/txt/T05-mixed-no-trailing-newline.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "c16b3c6e7edae9485a33e7df623a44fed2b3e4bbe13b6b3b434fad63efa620aa",
+   "bytes": 131,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T05"
+   ],
+   "canaries": [
+    {
+     "loc": "T05",
+     "site": "line1",
+     "value": "ZQTAF3PVHLSE",
+     "kind": "canary"
+    },
+    {
+     "loc": "T05",
+     "site": "line2",
+     "value": "ZQTAFTAHPGVF",
+     "kind": "canary"
+    },
+    {
+     "loc": "T05",
+     "site": "last",
+     "value": "ZQTAF5OARC32",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T06-whitespace-controls.txt",
+   "path": "t1/txt/T06-whitespace-controls.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "948246b5fc9a10653c8dd2e77ca5b53ea3c6191bcb0388a1b753b9ee538f936a",
+   "bytes": 217,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T06"
+   ],
+   "canaries": [
+    {
+     "loc": "T06",
+     "site": "tab",
+     "value": "ZQTAGVGRPV6Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "T06",
+     "site": "nbsp",
+     "value": "ZQTAGOZYX7OF",
+     "kind": "canary"
+    },
+    {
+     "loc": "T06",
+     "site": "zwsp",
+     "value": "ZQTAGRDRWP7L",
+     "kind": "canary"
+    },
+    {
+     "loc": "T06",
+     "site": "shy",
+     "value": "ZQTAGDK7WINZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "T06",
+     "site": "bidi",
+     "value": "ZQTAGVODKXQZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "T06",
+     "site": "formfeed",
+     "value": "ZQTAG3JT6RYA",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T07-scripts.txt",
+   "path": "t1/txt/T07-scripts.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "b39d1a8dbf9e767a2983597730a4a813668889a82010c6023de93fdd562dd9d6",
+   "bytes": 288,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T07"
+   ],
+   "canaries": [
+    {
+     "loc": "T07",
+     "site": "cyrillic",
+     "value": "ЗЗАБЖШЦР",
+     "kind": "script:cyrillic"
+    },
+    {
+     "loc": "T07",
+     "site": "greek",
+     "value": "ΤΝΔΡΘΑΚΚ",
+     "kind": "script:greek"
+    },
+    {
+     "loc": "T07",
+     "site": "han",
+     "value": "丰乐丢乩个付亻亄",
+     "kind": "script:han"
+    },
+    {
+     "loc": "T07",
+     "site": "hiragana",
+     "value": "ばぷぽゐつひゃう",
+     "kind": "script:hiragana"
+    },
+    {
+     "loc": "T07",
+     "site": "katakana",
+     "value": "ロホバチアェザラ",
+     "kind": "script:katakana"
+    },
+    {
+     "loc": "T07",
+     "site": "hangul",
+     "value": "곣걐걟곣겭곪곚겐",
+     "kind": "script:hangul"
+    },
+    {
+     "loc": "T07",
+     "site": "arabic",
+     "value": "ىصسضحصوف",
+     "kind": "script:arabic"
+    },
+    {
+     "loc": "T07",
+     "site": "hebrew",
+     "value": "טרגננפמת",
+     "kind": "script:hebrew"
+    },
+    {
+     "loc": "T07",
+     "site": "latin",
+     "value": "ZQTAHKCY7URL",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T08-lookalikes.txt",
+   "path": "t1/txt/T08-lookalikes.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "f0dca321357838a504cda6d1df7cfa56ef491d331a40693b413bae397206db30",
+   "bytes": 111,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T08"
+   ],
+   "canaries": [
+    {
+     "loc": "T08",
+     "site": "latin",
+     "value": "ZQTAIDU2FZCV",
+     "kind": "canary"
+    },
+    {
+     "loc": "T08",
+     "site": "mixed",
+     "value": "ZQTAIаNоRTHеWIND",
+     "kind": "fixed"
+    }
+   ]
+  },
+  {
+   "id": "txt/T09-encoded-blobs.txt",
+   "path": "t1/txt/T09-encoded-blobs.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "449851d8e51db9dabd0d47ff45b0e58a149c6683ef63e1e7f4cb607fa776f0fb",
+   "bytes": 178,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T09"
+   ],
+   "canaries": [
+    {
+     "loc": "T09",
+     "site": "base64",
+     "value": "ZQTAJLN4JOFV",
+     "kind": "canary"
+    },
+    {
+     "loc": "T09",
+     "site": "hex",
+     "value": "ZQTAJMKBE6B7",
+     "kind": "canary"
+    },
+    {
+     "loc": "T09",
+     "site": "base64-utf16",
+     "value": "ZQTAJ6LVGGSB",
+     "kind": "canary"
+    },
+    {
+     "loc": "T09",
+     "site": "percent",
+     "value": "ZQTAJ37ZNIQ5",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T10-csv-json-log.txt",
+   "path": "t1/txt/T10-csv-json-log.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "3359c584ff4bfe3e150823e63b86a304e1834447232158bf9016badc70d27a2a",
+   "bytes": 313,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T10"
+   ],
+   "canaries": [
+    {
+     "loc": "T10",
+     "site": "csv.id",
+     "value": "979428393",
+     "kind": "number"
+    },
+    {
+     "loc": "T10",
+     "site": "csv.quoted",
+     "value": "ZQTBAIOXJMPO",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "csv.doubled-quote",
+     "value": "ZQTBA54FV5GT",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "csv.plain",
+     "value": "ZQTBASMAFMQ4",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "csv.embedded-newline",
+     "value": "ZQTBAMUW3HDY",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "tsv",
+     "value": "ZQTBAZKVNEFL",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "tsv.number",
+     "value": "971295971",
+     "kind": "number"
+    },
+    {
+     "loc": "T10",
+     "site": "json.value",
+     "value": "ZQTBA3COTN4E",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "json.key",
+     "value": "ZQTBARAIEZOB",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "log.timestamp",
+     "value": "2031-02-08T19:18:52Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "T10",
+     "site": "log.user",
+     "value": "ZQTBAOQTT2D6",
+     "kind": "canary"
+    },
+    {
+     "loc": "T10",
+     "site": "log.path",
+     "value": "ZQTBABFGMV6I",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T11-long-line.txt",
+   "path": "t1/txt/T11-long-line.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "c6122d5e066392a607f38a38f12d9ed6675977e622008a36d889b024bf9a467e",
+   "bytes": 412013,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "T11"
+   ],
+   "canaries": [
+    {
+     "loc": "T11",
+     "site": "end-of-long-line",
+     "value": "ZQTBBGONIAAH",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "txt/T11-empty.txt",
+   "path": "t1/txt/T11-empty.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [],
+   "canaries": []
+  },
+  {
+   "id": "txt/T11-whitespace-only.txt",
+   "path": "t1/txt/T11-whitespace-only.txt",
+   "tier": "T1",
+   "format": "txt",
+   "sha256": "ae9d4b7f69b2fa85c95f545d1e56754bb6ccee068a937f23252d16ebba1bdf0b",
+   "bytes": 9,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [],
+   "canaries": []
+  },
+  {
+   "id": "html/H01-text-nodes.html",
+   "path": "t1/html/H01-text-nodes.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "87a0aa2c11ee2f24964f34834d548c7c2dc7c8f041677f3747f25067a5c0521a",
+   "bytes": 436,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H01"
+   ],
+   "canaries": [
+    {
+     "loc": "H01",
+     "site": "split-inline",
+     "value": "ZQHAB7GDKMYH",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "paragraph",
+     "value": "ZQHABZBE6OPK",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "list-item",
+     "value": "ZQHABE4JNW63",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "number",
+     "value": "979058928",
+     "kind": "number"
+    },
+    {
+     "loc": "H01",
+     "site": "table-cell",
+     "value": "ZQHABLCQD2KV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "pre",
+     "value": "ZQHABIUOBIY4",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H02-title-meta.html",
+   "path": "t1/html/H02-title-meta.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "b7f9b43b9c2ed306ea5ff7f09deddec357c17fa817122cbaf63188f51baf1631",
+   "bytes": 465,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H02"
+   ],
+   "canaries": [
+    {
+     "loc": "H02",
+     "site": "title",
+     "value": "ZQHACHPPFN7I",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-description",
+     "value": "ZQHACJ3JMNIA",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-author",
+     "value": "ZQHACOAP7E5P",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-keywords",
+     "value": "ZQHACWMVAQSL",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-og",
+     "value": "ZQHACKVKLA2A",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "refresh.host",
+     "value": "zqcanary-zmzqk2.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H02",
+     "site": "refresh.path",
+     "value": "ZQHACJMUWRBD",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H03-attributes.html",
+   "path": "t1/html/H03-attributes.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "ff7b47d0834ad3b6c161ad187819daa4dde173609a8bea15ea4635c5e91e2ba3",
+   "bytes": 486,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H03"
+   ],
+   "canaries": [
+    {
+     "loc": "H03",
+     "site": "alt",
+     "value": "ZQHADN7PLELI",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "title",
+     "value": "ZQHADBPVFZ4S",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "placeholder",
+     "value": "ZQHADM2VBMSN",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "value",
+     "value": "ZQHADDRMXJCV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "aria-label",
+     "value": "ZQHAD7PFRN5B",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "data-attr",
+     "value": "ZQHADC4QYYUF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "data-number",
+     "value": "971731677",
+     "kind": "number"
+    },
+    {
+     "loc": "H03",
+     "site": "aria-description",
+     "value": "ZQHADI3GAQJV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "label",
+     "value": "ZQHAD74OBVQC",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "abbr-title",
+     "value": "ZQHADX6MIXTG",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H04-url-attributes.html",
+   "path": "t1/html/H04-url-attributes.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "a01f82df38011b334bce30bdc491c9463c969402c762dc904300a3014f4051be",
+   "bytes": 1010,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H04"
+   ],
+   "canaries": [
+    {
+     "loc": "H04",
+     "site": "href.host",
+     "value": "zqcanary-zpp3mc.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "href.path",
+     "value": "ZQHAEPLG2S55",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "src.host",
+     "value": "zqcanary-tsybde.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "src.path",
+     "value": "ZQHAESVSPYZN",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset1.host",
+     "value": "zqcanary-zyj7kk.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset1.path",
+     "value": "ZQHAE6HRDLXP",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset2.host",
+     "value": "zqcanary-sv2hwf.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset2.path",
+     "value": "ZQHAEAM4PK3Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "action.host",
+     "value": "zqcanary-why3bb.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "action.path",
+     "value": "ZQHAEAIKTLPT",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "formaction.host",
+     "value": "zqcanary-jdlk54.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "formaction.path",
+     "value": "ZQHAE6X2IS2X",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "poster.host",
+     "value": "zqcanary-zhbizq.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "poster.path",
+     "value": "ZQHAEQC7QCMD",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "video-src.host",
+     "value": "zqcanary-izyjts.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "video-src.path",
+     "value": "ZQHAESD3OUAG",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "cite.host",
+     "value": "zqcanary-7yknmh.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "cite.path",
+     "value": "ZQHAE3QMP5OF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "background.host",
+     "value": "zqcanary-pyazli.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "background.path",
+     "value": "ZQHAEWDFDTW6",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "mailto.local",
+     "value": "ZQHAEZYCXBNM",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "mailto.host",
+     "value": "zqcanary-uz3d32.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "unc.server",
+     "value": "ZQHAEPD2XVHT",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "unc.file",
+     "value": "ZQHAE3EEEOT4",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H05-comments.html",
+   "path": "t1/html/H05-comments.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "66cf9bd90a7bd1392717ad12183ca7914d337647a26af078470b7841dea90e5a",
+   "bytes": 370,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H05"
+   ],
+   "canaries": [
+    {
+     "loc": "H05",
+     "site": "head-comment",
+     "value": "ZQHAFA7WFSYZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H05",
+     "site": "body-comment",
+     "value": "ZQHAF7FLSSGO",
+     "kind": "canary"
+    },
+    {
+     "loc": "H05",
+     "site": "conditional-author",
+     "value": "ZQHAFJRQXO6C",
+     "kind": "canary"
+    },
+    {
+     "loc": "H05",
+     "site": "conditional-company",
+     "value": "ZQHAFFB6MLO6",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H06-script.html",
+   "path": "t1/html/H06-script.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "c60c2e5a6823c345d5e1ff43512cd71781d50c597c33a720bb56037e6d84c30b",
+   "bytes": 478,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H06"
+   ],
+   "canaries": [
+    {
+     "loc": "H06",
+     "site": "js-hex-escape",
+     "value": "ZQHAGT56UDKF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "script-string",
+     "value": "ZQHAGOZXOQ3N",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "script-comment",
+     "value": "ZQHAGB6462BK",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "script-number",
+     "value": "977139461",
+     "kind": "number"
+    },
+    {
+     "loc": "H06",
+     "site": "onclick",
+     "value": "ZQHAGZB72RF7",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "javascript-url",
+     "value": "ZQHAGH4UGYBM",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "onerror",
+     "value": "ZQHAGWBSY4WJ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H07-json-ld.html",
+   "path": "t1/html/H07-json-ld.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "69deab6e5b1c3107dd7171573c5f41a6894c37c3834b56d7766effbcdc613283",
+   "bytes": 465,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H07"
+   ],
+   "canaries": [
+    {
+     "loc": "H07",
+     "site": "json-unicode-escape",
+     "value": "ZQHAH22KUULI",
+     "kind": "canary"
+    },
+    {
+     "loc": "H07",
+     "site": "name",
+     "value": "ZQHAH3O2VYBI",
+     "kind": "canary"
+    },
+    {
+     "loc": "H07",
+     "site": "url.host",
+     "value": "zqcanary-25x3um.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H07",
+     "site": "url.path",
+     "value": "ZQHAH5QLMEBA",
+     "kind": "canary"
+    },
+    {
+     "loc": "H07",
+     "site": "number",
+     "value": "970355223",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "id": "html/H08-style.html",
+   "path": "t1/html/H08-style.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "d9d907d65f8778727d985b7848f7d0321fd2a36f6529c8340599183dd4124b4b",
+   "bytes": 613,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H08"
+   ],
+   "canaries": [
+    {
+     "loc": "H08",
+     "site": "css-escape",
+     "value": "ZQHAI25XELUJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "content",
+     "value": "ZQHAISH4WJYE",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "style-url.host",
+     "value": "zqcanary-ntskn6.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H08",
+     "site": "style-url.path",
+     "value": "ZQHAIEPVGPQF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "css-comment",
+     "value": "ZQHAI4I4ZCRE",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "import.host",
+     "value": "zqcanary-ewp7kw.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H08",
+     "site": "import.path",
+     "value": "ZQHAISKK26VL",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "inline-url.host",
+     "value": "zqcanary-zgb3lh.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H08",
+     "site": "inline-url.path",
+     "value": "ZQHAISK4TZMI",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H09-svg.html",
+   "path": "t1/html/H09-svg.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "62a2d1dc983cd714866bd80d7bdc92b37965c07a7fb4c52c1e7f13819b82411b",
+   "bytes": 566,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H09"
+   ],
+   "canaries": [
+    {
+     "loc": "H09",
+     "site": "tspan-split",
+     "value": "ZQHAJOVRIQ4B",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-title",
+     "value": "ZQHAJ7YSMJ6V",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-desc",
+     "value": "ZQHAJFBBZKNQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-text",
+     "value": "ZQHAJL2UPD6C",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "xlink.host",
+     "value": "zqcanary-jdd63e.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H09",
+     "site": "xlink.path",
+     "value": "ZQHAJHRN4BE7",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-metadata",
+     "value": "ZQHAJ4FNL43J",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H10-data-uri.html",
+   "path": "t1/html/H10-data-uri.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "cf57593a103731dc1e46248cb1836c9cc93c8ffd518c3e5ca359a4a14021f415",
+   "bytes": 841,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H10"
+   ],
+   "canaries": [
+    {
+     "loc": "H10",
+     "site": "png-in-data-uri",
+     "value": "ZQHBAUP34WAB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "base64-json",
+     "value": "ZQHBAL6CQYPT",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "percent-html",
+     "value": "ZQHBAIFCONGB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "base64-text",
+     "value": "ZQHBAKAYHA6Y",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "base64-utf16",
+     "value": "ZQHBAYKKWYIT",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H11-hidden.html",
+   "path": "t1/html/H11-hidden.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "ebb8a6af984590bb6575963082a708ffb8f1befdd26f38d7e2959832e5ca23b9",
+   "bytes": 402,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H11"
+   ],
+   "canaries": [
+    {
+     "loc": "H11",
+     "site": "hidden-attr",
+     "value": "ZQHBBD7R6C7E",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "display-none",
+     "value": "ZQHBBMLLPHNX",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "template",
+     "value": "ZQHBBE54HZHW",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "noscript",
+     "value": "ZQHBB5XUK6MO",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "visibility-hidden",
+     "value": "ZQHBBL3CO2OQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "summary",
+     "value": "ZQHBBPSUPMRT",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "details",
+     "value": "ZQHBBLUCPGEM",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H12-forms.html",
+   "path": "t1/html/H12-forms.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "27c466f40358f652dd3dd4f091ca55b2a77862c2989d09b986c5ce38f068a60e",
+   "bytes": 478,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H12"
+   ],
+   "canaries": [
+    {
+     "loc": "H12",
+     "site": "hidden-input",
+     "value": "ZQHBCBSRM6PQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "text-input",
+     "value": "ZQHBC4U4ESH4",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "option-value",
+     "value": "ZQHBCFA4CDJC",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "option-text",
+     "value": "ZQHBC77M6S7M",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "textarea",
+     "value": "ZQHBCZO6HUEX",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "datalist",
+     "value": "ZQHBCDJNNZI2",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "output",
+     "value": "ZQHBCE7Y3QF6",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H14-char-refs.html",
+   "path": "t1/html/H14-char-refs.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "8601bd39319bfd31fcac5bfcbd07ed0e8c1f937b4bc5d0dd73a40765bcefdb6d",
+   "bytes": 402,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H14"
+   ],
+   "canaries": [
+    {
+     "loc": "H14",
+     "site": "decimal-refs",
+     "value": "ZQHBEFCEOMHB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H14",
+     "site": "hex-refs",
+     "value": "ZQHBERWHIQVQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H14",
+     "site": "attr-refs",
+     "value": "ZQHBEVJUEETC",
+     "kind": "canary"
+    },
+    {
+     "loc": "H14",
+     "site": "named-refs",
+     "value": "ZQHBEW6QZQNP",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H17-head-links.html",
+   "path": "t1/html/H17-head-links.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "b8cc91d2deddef548818650cc3012f63bd3e57b7f3599f36ea9027fc85104733",
+   "bytes": 531,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H17"
+   ],
+   "canaries": [
+    {
+     "loc": "H17",
+     "site": "base.host",
+     "value": "zqcanary-q7wc3s.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "base.path",
+     "value": "ZQHBHBNWW2VB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "canonical.host",
+     "value": "zqcanary-wdsejc.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "canonical.path",
+     "value": "ZQHBH7FUCL52",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "alternate.host",
+     "value": "zqcanary-no4xsn.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "alternate.path",
+     "value": "ZQHBHLNDJY6S",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "icon.host",
+     "value": "zqcanary-iik5mx.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "icon.path",
+     "value": "ZQHBHUD6ALJB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "stylesheet.host",
+     "value": "zqcanary-mzfieh.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "stylesheet.path",
+     "value": "ZQHBHNRESDAP",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H18-iframe-srcdoc.html",
+   "path": "t1/html/H18-iframe-srcdoc.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "9eadfb5d574b4054b5ed5c72042e2f4ce63a8d61f345375f401a1d8dca9c1458",
+   "bytes": 342,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H18"
+   ],
+   "canaries": [
+    {
+     "loc": "H18",
+     "site": "srcdoc-text",
+     "value": "ZQHBI4Y7ZO6R",
+     "kind": "canary"
+    },
+    {
+     "loc": "H18",
+     "site": "srcdoc-script",
+     "value": "ZQHBIT24MQHF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H18",
+     "site": "iframe-src.host",
+     "value": "zqcanary-7fjuh7.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H18",
+     "site": "iframe-src.path",
+     "value": "ZQHBIWCAJQT5",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H19-cdata-pi.html",
+   "path": "t1/html/H19-cdata-pi.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "8cd5536f2d3cf32d55900133b4a58955224908c3b8e18eaacb4aa8eb18580d8c",
+   "bytes": 311,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H19"
+   ],
+   "canaries": [
+    {
+     "loc": "H19",
+     "site": "cdata",
+     "value": "ZQHBJZJYF4J6",
+     "kind": "canary"
+    },
+    {
+     "loc": "H19",
+     "site": "processing-instruction",
+     "value": "ZQHBJNBARQHQ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H20-id-class-name.html",
+   "path": "t1/html/H20-id-class-name.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "61489c9bc698e069e74c11b8f0d850eea4e3b4be2d010ce4510e06e0d37f2d9d",
+   "bytes": 440,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H20"
+   ],
+   "canaries": [
+    {
+     "loc": "H20",
+     "site": "id",
+     "value": "ZQHCAEP2B43X",
+     "kind": "canary"
+    },
+    {
+     "loc": "H20",
+     "site": "class",
+     "value": "ZQHCAHCUQBHH",
+     "kind": "canary"
+    },
+    {
+     "loc": "H20",
+     "site": "name",
+     "value": "ZQHCAN4JIXOR",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H13-office-html.htm",
+   "path": "t1/html/H13-office-html.htm",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "24ad16591e149ca840fb5e9779ba21df465e7d8405c7af71025ec757799a75d7",
+   "bytes": 1256,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "synthetic; not a real Office export",
+   "locations": [
+    "H13"
+   ],
+   "canaries": [
+    {
+     "loc": "H13",
+     "site": "file-list",
+     "value": "ZQHBDMNZWGWY",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "title",
+     "value": "ZQHBDTPJPOFB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "xml-island-author",
+     "value": "ZQHBDVWFPRY4",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "xml-island-last-author",
+     "value": "ZQHBD7EV3P2Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "xml-island-company",
+     "value": "ZQHBDBN6A5VS",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "mso-style-name",
+     "value": "ZQHBD3LQ3GJU",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "mso-paragraph",
+     "value": "ZQHBDXVMRF57",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "vml-textbox",
+     "value": "ZQHBDU23GWAZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "mso-bookmark",
+     "value": "ZQHBDQ4B5EQS",
+     "kind": "canary"
+    },
+    {
+     "loc": "H13",
+     "site": "mso-hide",
+     "value": "ZQHBDQIEF5DV",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H15-utf8-bom.html",
+   "path": "t1/html/H15-utf8-bom.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "8d6dd642368f2100e6f1390cd27ce784c1ef6f38c9e20fb44f2726de8e8558bd",
+   "bytes": 226,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8-sig",
+   "note": "",
+   "locations": [
+    "H15"
+   ],
+   "canaries": [
+    {
+     "loc": "H15",
+     "site": "paragraph",
+     "value": "ZQHBF7QYHTKB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H15",
+     "site": "attribute",
+     "value": "ZQHBFWXWZQZ3",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H15-windows-1252.html",
+   "path": "t1/html/H15-windows-1252.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "a74e0a5e6b02aecaa059eda2360f4b7ee7f404398528ea649c759c30352ae49c",
+   "bytes": 229,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "cp1252",
+   "note": "",
+   "locations": [
+    "H15"
+   ],
+   "canaries": [
+    {
+     "loc": "H15",
+     "site": "paragraph",
+     "value": "ZQHBFLI7HXY6",
+     "kind": "canary"
+    },
+    {
+     "loc": "H15",
+     "site": "attribute",
+     "value": "ZQHBFAIN6BPZ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/H15-utf16le-bom.html",
+   "path": "t1/html/H15-utf16le-bom.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "155fdf592cf56f25da401525a2bda79202329a9208f6e1de0d920ae67853578c",
+   "bytes": 438,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-16-le-bom",
+   "note": "",
+   "locations": [
+    "H15"
+   ],
+   "canaries": [
+    {
+     "loc": "H15",
+     "site": "paragraph",
+     "value": "ZQHBF6DMLZ3C",
+     "kind": "canary"
+    },
+    {
+     "loc": "H15",
+     "site": "attribute",
+     "value": "ZQHBFCPCM4XI",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "html/all.html",
+   "path": "t1/html/all.html",
+   "tier": "T1",
+   "format": "html",
+   "sha256": "f558369b5bd36dbbedfad7cbf252256d55754f4c8c88a8abe6edc73e85df713e",
+   "bytes": 6588,
+   "expect_exit": [
+    0
+   ],
+   "encoding": "utf-8",
+   "note": "",
+   "locations": [
+    "H01",
+    "H02",
+    "H03",
+    "H04",
+    "H05",
+    "H06",
+    "H07",
+    "H08",
+    "H09",
+    "H10",
+    "H11",
+    "H12",
+    "H14",
+    "H17",
+    "H18",
+    "H19",
+    "H20"
+   ],
+   "canaries": [
+    {
+     "loc": "H01",
+     "site": "split-inline",
+     "value": "ZQHABQPPDAXZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "paragraph",
+     "value": "ZQHABKNGGHKF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "list-item",
+     "value": "ZQHAB7GNTZHW",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "number",
+     "value": "972052804",
+     "kind": "number"
+    },
+    {
+     "loc": "H01",
+     "site": "table-cell",
+     "value": "ZQHABLRE77L2",
+     "kind": "canary"
+    },
+    {
+     "loc": "H01",
+     "site": "pre",
+     "value": "ZQHABERWYN23",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "title",
+     "value": "ZQHACRULQOYY",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-description",
+     "value": "ZQHACHULZZCM",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-author",
+     "value": "ZQHACZKCJWPF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-keywords",
+     "value": "ZQHAC5NPXCNR",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "meta-og",
+     "value": "ZQHACFHGNTPT",
+     "kind": "canary"
+    },
+    {
+     "loc": "H02",
+     "site": "refresh.host",
+     "value": "zqcanary-jhj67s.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H02",
+     "site": "refresh.path",
+     "value": "ZQHACIKSVBDP",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "alt",
+     "value": "ZQHADECVHBND",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "title",
+     "value": "ZQHADNR4GPOQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "placeholder",
+     "value": "ZQHAD2SC2TTB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "value",
+     "value": "ZQHADQD5O66N",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "aria-label",
+     "value": "ZQHADPXIGLDV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "data-attr",
+     "value": "ZQHADV7SVQIG",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "data-number",
+     "value": "974809023",
+     "kind": "number"
+    },
+    {
+     "loc": "H03",
+     "site": "aria-description",
+     "value": "ZQHADW5XKARY",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "label",
+     "value": "ZQHADJJTR3HL",
+     "kind": "canary"
+    },
+    {
+     "loc": "H03",
+     "site": "abbr-title",
+     "value": "ZQHADZDDMJX6",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "href.host",
+     "value": "zqcanary-7m5wsz.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "href.path",
+     "value": "ZQHAE3RG524Z",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "src.host",
+     "value": "zqcanary-qoek55.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "src.path",
+     "value": "ZQHAEEU47L6Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset1.host",
+     "value": "zqcanary-xlmb2g.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset1.path",
+     "value": "ZQHAEO6A3TZH",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset2.host",
+     "value": "zqcanary-ue7kor.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "srcset2.path",
+     "value": "ZQHAEYQXD24M",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "action.host",
+     "value": "zqcanary-uuptf7.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "action.path",
+     "value": "ZQHAEIZS7YYW",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "formaction.host",
+     "value": "zqcanary-cu4a3s.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "formaction.path",
+     "value": "ZQHAEAK6XY7K",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "poster.host",
+     "value": "zqcanary-wnfau5.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "poster.path",
+     "value": "ZQHAEAER2PI2",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "video-src.host",
+     "value": "zqcanary-3rujb6.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "video-src.path",
+     "value": "ZQHAE3OZDPZB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "cite.host",
+     "value": "zqcanary-qgh4gk.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "cite.path",
+     "value": "ZQHAEFKARNAB",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "background.host",
+     "value": "zqcanary-s4o2r7.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "background.path",
+     "value": "ZQHAEKO4VHCG",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "mailto.local",
+     "value": "ZQHAECAEY6N5",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "mailto.host",
+     "value": "zqcanary-llsja2.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H04",
+     "site": "unc.server",
+     "value": "ZQHAE7YMNYZV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H04",
+     "site": "unc.file",
+     "value": "ZQHAEX7M4EXN",
+     "kind": "canary"
+    },
+    {
+     "loc": "H05",
+     "site": "head-comment",
+     "value": "ZQHAF2MLJE6R",
+     "kind": "canary"
+    },
+    {
+     "loc": "H05",
+     "site": "body-comment",
+     "value": "ZQHAFFLWXIRL",
+     "kind": "canary"
+    },
+    {
+     "loc": "H05",
+     "site": "conditional-author",
+     "value": "ZQHAFSK7VHBN",
+     "kind": "canary"
+    },
+    {
+     "loc": "H05",
+     "site": "conditional-company",
+     "value": "ZQHAFNGLW6OV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "js-hex-escape",
+     "value": "ZQHAGOXU6FTF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "script-string",
+     "value": "ZQHAGAC4YZUZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "script-comment",
+     "value": "ZQHAGOONZT2F",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "script-number",
+     "value": "976024424",
+     "kind": "number"
+    },
+    {
+     "loc": "H06",
+     "site": "onclick",
+     "value": "ZQHAGTA2GEGT",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "javascript-url",
+     "value": "ZQHAGGWN7IHN",
+     "kind": "canary"
+    },
+    {
+     "loc": "H06",
+     "site": "onerror",
+     "value": "ZQHAGFPFZF6L",
+     "kind": "canary"
+    },
+    {
+     "loc": "H07",
+     "site": "json-unicode-escape",
+     "value": "ZQHAH6NSWDIV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H07",
+     "site": "name",
+     "value": "ZQHAHQF4VLMU",
+     "kind": "canary"
+    },
+    {
+     "loc": "H07",
+     "site": "url.host",
+     "value": "zqcanary-esvznv.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H07",
+     "site": "url.path",
+     "value": "ZQHAHGGWSIJ4",
+     "kind": "canary"
+    },
+    {
+     "loc": "H07",
+     "site": "number",
+     "value": "975287795",
+     "kind": "number"
+    },
+    {
+     "loc": "H08",
+     "site": "css-escape",
+     "value": "ZQHAITOR3WHC",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "content",
+     "value": "ZQHAIQBHNO2F",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "style-url.host",
+     "value": "zqcanary-fshko7.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H08",
+     "site": "style-url.path",
+     "value": "ZQHAIXXQS72B",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "css-comment",
+     "value": "ZQHAIB6ENUGC",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "import.host",
+     "value": "zqcanary-l7pfzd.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H08",
+     "site": "import.path",
+     "value": "ZQHAIT5MQPYL",
+     "kind": "canary"
+    },
+    {
+     "loc": "H08",
+     "site": "inline-url.host",
+     "value": "zqcanary-7o6sxb.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H08",
+     "site": "inline-url.path",
+     "value": "ZQHAIP4EGHOC",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "tspan-split",
+     "value": "ZQHAJAPYOVIL",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-title",
+     "value": "ZQHAJMSPN4KZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-desc",
+     "value": "ZQHAJ3N7Y3NA",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-text",
+     "value": "ZQHAJQ7YSF6V",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "xlink.host",
+     "value": "zqcanary-zuotjb.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H09",
+     "site": "xlink.path",
+     "value": "ZQHAJ766TIP6",
+     "kind": "canary"
+    },
+    {
+     "loc": "H09",
+     "site": "svg-metadata",
+     "value": "ZQHAJE3LAGNW",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "png-in-data-uri",
+     "value": "ZQHBADSMSZUR",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "base64-json",
+     "value": "ZQHBAUGJIA3X",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "percent-html",
+     "value": "ZQHBAZ64HKPE",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "base64-text",
+     "value": "ZQHBATO5DGUM",
+     "kind": "canary"
+    },
+    {
+     "loc": "H10",
+     "site": "base64-utf16",
+     "value": "ZQHBAM5THOSU",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "hidden-attr",
+     "value": "ZQHBBUO34R5Z",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "display-none",
+     "value": "ZQHBBWXEYJLP",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "template",
+     "value": "ZQHBBLCUPIS4",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "noscript",
+     "value": "ZQHBB534WUO6",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "visibility-hidden",
+     "value": "ZQHBBTKDDE2T",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "summary",
+     "value": "ZQHBB6444BUZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H11",
+     "site": "details",
+     "value": "ZQHBBFL3CN3H",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "hidden-input",
+     "value": "ZQHBCOIYZCWS",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "text-input",
+     "value": "ZQHBC6QTR2A7",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "option-value",
+     "value": "ZQHBCK6R76FO",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "option-text",
+     "value": "ZQHBC6F3L3ZQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "textarea",
+     "value": "ZQHBCTACRCE7",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "datalist",
+     "value": "ZQHBCWDELSVC",
+     "kind": "canary"
+    },
+    {
+     "loc": "H12",
+     "site": "output",
+     "value": "ZQHBCSJWVTO2",
+     "kind": "canary"
+    },
+    {
+     "loc": "H14",
+     "site": "decimal-refs",
+     "value": "ZQHBEOZI4CIK",
+     "kind": "canary"
+    },
+    {
+     "loc": "H14",
+     "site": "hex-refs",
+     "value": "ZQHBE6GZKAC6",
+     "kind": "canary"
+    },
+    {
+     "loc": "H14",
+     "site": "attr-refs",
+     "value": "ZQHBEJRSBEJP",
+     "kind": "canary"
+    },
+    {
+     "loc": "H14",
+     "site": "named-refs",
+     "value": "ZQHBE4GRPS3E",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "base.host",
+     "value": "zqcanary-tdhqqx.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "base.path",
+     "value": "ZQHBHD4KZXTE",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "canonical.host",
+     "value": "zqcanary-2chcjm.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "canonical.path",
+     "value": "ZQHBHU2HAQDA",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "alternate.host",
+     "value": "zqcanary-7xsgqo.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "alternate.path",
+     "value": "ZQHBHCACWTEJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "icon.host",
+     "value": "zqcanary-frgzej.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "icon.path",
+     "value": "ZQHBH24MQALV",
+     "kind": "canary"
+    },
+    {
+     "loc": "H17",
+     "site": "stylesheet.host",
+     "value": "zqcanary-mvtw5k.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H17",
+     "site": "stylesheet.path",
+     "value": "ZQHBH6ISCMLJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "H18",
+     "site": "srcdoc-text",
+     "value": "ZQHBIQTHIXVX",
+     "kind": "canary"
+    },
+    {
+     "loc": "H18",
+     "site": "srcdoc-script",
+     "value": "ZQHBIYN5EA65",
+     "kind": "canary"
+    },
+    {
+     "loc": "H18",
+     "site": "iframe-src.host",
+     "value": "zqcanary-yuo2sw.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "H18",
+     "site": "iframe-src.path",
+     "value": "ZQHBIFBM2O3O",
+     "kind": "canary"
+    },
+    {
+     "loc": "H19",
+     "site": "cdata",
+     "value": "ZQHBJYQGLFNF",
+     "kind": "canary"
+    },
+    {
+     "loc": "H19",
+     "site": "processing-instruction",
+     "value": "ZQHBJ6YMM3QT",
+     "kind": "canary"
+    },
+    {
+     "loc": "H20",
+     "site": "id",
+     "value": "ZQHCAAZ3EQOI",
+     "kind": "canary"
+    },
+    {
+     "loc": "H20",
+     "site": "class",
+     "value": "ZQHCACJKY2ZS",
+     "kind": "canary"
+    },
+    {
+     "loc": "H20",
+     "site": "name",
+     "value": "ZQHCAQ7LQW6Q",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D01-body.docx",
+   "path": "t1/docx/D01-body.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "a0c802b4c40a66a14da2d2721fb2ef48b0eda8be8347306d2caf319c3cbbbbe6",
+   "bytes": 3682,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D01"
+   ],
+   "canaries": [
+    {
+     "loc": "D01",
+     "site": "paragraph",
+     "value": "ZQDABSO357MQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D01",
+     "site": "table-cell",
+     "value": "ZQDABWKVCPSF",
+     "kind": "canary"
+    },
+    {
+     "loc": "D01",
+     "site": "table-number",
+     "value": "975784560",
+     "kind": "number"
+    },
+    {
+     "loc": "D01",
+     "site": "date",
+     "value": "2031-01-09",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D01",
+     "site": "number",
+     "value": "971285873",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "id": "docx/D02-header-footer-notes.docx",
+   "path": "t1/docx/D02-header-footer-notes.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "0d33915a7f5be5bd5889bbee23158ef4792d706036da84da8e3b29f110e77507",
+   "bytes": 4770,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D02"
+   ],
+   "canaries": [
+    {
+     "loc": "D02",
+     "site": "header",
+     "value": "ZQDACSPDAIGA",
+     "kind": "canary"
+    },
+    {
+     "loc": "D02",
+     "site": "footer",
+     "value": "ZQDACLL7S3FV",
+     "kind": "canary"
+    },
+    {
+     "loc": "D02",
+     "site": "footnote",
+     "value": "ZQDACO6ZJQMY",
+     "kind": "canary"
+    },
+    {
+     "loc": "D02",
+     "site": "endnote",
+     "value": "ZQDACDFPVA7Z",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D03-comments-people.docx",
+   "path": "t1/docx/D03-comments-people.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "ce61b54c31037d1d0aa14c86b36837c343a4ec589d73c5e11fc418fcc28e82bb",
+   "bytes": 4052,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D03"
+   ],
+   "canaries": [
+    {
+     "loc": "D03",
+     "site": "author",
+     "value": "ZQDADKLHDS77",
+     "kind": "canary"
+    },
+    {
+     "loc": "D03",
+     "site": "date",
+     "value": "2031-10-22T09:25:23Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D03",
+     "site": "comment-text",
+     "value": "ZQDADDKV5UHJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D03",
+     "site": "user-id",
+     "value": "ZQDADTGH4KRG",
+     "kind": "canary"
+    },
+    {
+     "loc": "D03",
+     "site": "user-host",
+     "value": "zqcanary-uwjqrx.invalid",
+     "kind": "host"
+    }
+   ]
+  },
+  {
+   "id": "docx/D04-text-boxes.docx",
+   "path": "t1/docx/D04-text-boxes.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "01f28a1317a8e33072009d5d4e743c7761850e927eb2ad189524c8734eae8fbf",
+   "bytes": 3820,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D04"
+   ],
+   "canaries": [
+    {
+     "loc": "D04",
+     "site": "drawingml-choice",
+     "value": "ZQDAEWA4Z57X",
+     "kind": "canary"
+    },
+    {
+     "loc": "D04",
+     "site": "vml-fallback",
+     "value": "ZQDAEC7PXBKC",
+     "kind": "canary"
+    },
+    {
+     "loc": "D04",
+     "site": "vml-legacy",
+     "value": "ZQDAEQTWIIE5",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D05-tracked-changes.docx",
+   "path": "t1/docx/D05-tracked-changes.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "1e06f230c73140f5bf2d1fa771e1fc3b29fd1430b94c26fbb8676fc04f9d425f",
+   "bytes": 3391,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D05"
+   ],
+   "canaries": [
+    {
+     "loc": "D05",
+     "site": "date",
+     "value": "2031-03-17T05:57:02Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D05",
+     "site": "del-author",
+     "value": "ZQDAFDJSABXH",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "ins-author",
+     "value": "ZQDAFJ3IYAF2",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "format-author",
+     "value": "ZQDAFLFTNGT2",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "deleted-text",
+     "value": "ZQDAFCJ534P7",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "inserted-text",
+     "value": "ZQDAFJVXRUMX",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D06-fields.docx",
+   "path": "t1/docx/D06-fields.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "e0d8477506cbe93155e30594bef86239e052f309b33708c4d82fbe8f9213aa2d",
+   "bytes": 3556,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D06"
+   ],
+   "canaries": [
+    {
+     "loc": "D06",
+     "site": "fldsimple-instr",
+     "value": "ZQDAGEBLVMNQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "fldsimple-result",
+     "value": "ZQDAGZMIV54N",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "filename-user",
+     "value": "ZQDAGHJPQ7AA",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "filename-file",
+     "value": "ZQDAG5DCIIRV",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-host",
+     "value": "zqcanary-gbyex4.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-path",
+     "value": "ZQDAGN5UUKN3",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-tooltip",
+     "value": "ZQDAGY2QD27Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-result",
+     "value": "ZQDAG4YLKKW3",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "includetext-server",
+     "value": "ZQDAGEFWVNQD",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "includetext-file",
+     "value": "ZQDAGH6IQXJP",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "author-result",
+     "value": "ZQDAG7LHNZCL",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D07-content-controls.docx",
+   "path": "t1/docx/D07-content-controls.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "67817816ee73c3aeea381979887b529f5bc8e388773a9a09a6e2c17625716af8",
+   "bytes": 3495,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D07"
+   ],
+   "canaries": [
+    {
+     "loc": "D07",
+     "site": "binding-namespace",
+     "value": "ZQDAH2OKOSLQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "alias",
+     "value": "ZQDAHRE3UIRQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "tag",
+     "value": "ZQDAHUT7QTQM",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "binding-xpath",
+     "value": "ZQDAH4QXLALM",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "list-display",
+     "value": "ZQDAHPRORR25",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "list-value",
+     "value": "ZQDAHO73ATUC",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "placeholder-text",
+     "value": "ZQDAHYB3UO4F",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D08-alt-text-media.docx",
+   "path": "t1/docx/D08-alt-text-media.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "a17514307da7f8b8759109396dbf4294138d3de195bff8c5ac29e03e5e956113",
+   "bytes": 3956,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D08"
+   ],
+   "canaries": [
+    {
+     "loc": "D08",
+     "site": "media-name",
+     "value": "ZQDAIBCK45JD",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "png-author",
+     "value": "ZQDAIPHL4BYK",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "png-comment",
+     "value": "ZQDAIJB4FM2F",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "docpr-name",
+     "value": "ZQDAIYW76JMU",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "docpr-descr",
+     "value": "ZQDAIUW3IATU",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "docpr-title",
+     "value": "ZQDAI2GESVIH",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "pic-name",
+     "value": "ZQDAIFKSNW5V",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "pic-descr",
+     "value": "ZQDAIZP4BMMR",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D09-bookmarks.docx",
+   "path": "t1/docx/D09-bookmarks.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "c31f6e24028094cc4735fdb48f75b0802cb84413a48a912bb8244de786ea4b71",
+   "bytes": 3412,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D09"
+   ],
+   "canaries": [
+    {
+     "loc": "D09",
+     "site": "bookmark-name",
+     "value": "ZQDAJ2DUE2GK",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D10-glossary.docx",
+   "path": "t1/docx/D10-glossary.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "9a8c3df9a0a549c514f86c8c209389fad5067909b6867a94d27a6f1863726958",
+   "bytes": 3701,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D10"
+   ],
+   "canaries": [
+    {
+     "loc": "D10",
+     "site": "docpart-name",
+     "value": "ZQDBAE47TEX2",
+     "kind": "canary"
+    },
+    {
+     "loc": "D10",
+     "site": "category",
+     "value": "ZQDBAFEKHQ4T",
+     "kind": "canary"
+    },
+    {
+     "loc": "D10",
+     "site": "docpart-body",
+     "value": "ZQDBAH43UFKO",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D11-hyperlinks.docx",
+   "path": "t1/docx/D11-hyperlinks.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "0f09cf3ad4ac474ccab86e89870a3a67930cd6b11fdbaae9960e5025ac7b16dc",
+   "bytes": 3464,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D11"
+   ],
+   "canaries": [
+    {
+     "loc": "D11",
+     "site": "target.host",
+     "value": "zqcanary-ijjwnw.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D11",
+     "site": "target.path",
+     "value": "ZQDBB4E5CTNN",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "tooltip",
+     "value": "ZQDBB2GBBR34",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "display-text",
+     "value": "ZQDBBRJWP3JR",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "unc.server",
+     "value": "ZQDBBCKF67VR",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "unc.file",
+     "value": "ZQDBBLHTTXJG",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "mailto-local",
+     "value": "ZQDBB3UANPNG",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "mailto-host",
+     "value": "zqcanary-aaoqgy.invalid",
+     "kind": "host"
+    }
+   ]
+  },
+  {
+   "id": "docx/D12-rsids.docx",
+   "path": "t1/docx/D12-rsids.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "412d8d9664d969df5fabb5c8ba59b2b0a34a0f8c110b0f05092f22d94bf37d7f",
+   "bytes": 3327,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D12"
+   ],
+   "canaries": [
+    {
+     "loc": "D12",
+     "site": "rsid-root",
+     "value": "00D674CD",
+     "kind": "hex"
+    },
+    {
+     "loc": "D12",
+     "site": "rsid-paragraph",
+     "value": "0086833E",
+     "kind": "hex"
+    },
+    {
+     "loc": "D12",
+     "site": "rsid-run",
+     "value": "00DAABBF",
+     "kind": "hex"
+    }
+   ]
+  },
+  {
+   "id": "docx/D13-properties.docx",
+   "path": "t1/docx/D13-properties.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "83691fb535cefa22723cf39e8f5eeaa58a5646e81c26ae07159255c7b967b945",
+   "bytes": 4292,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D13"
+   ],
+   "canaries": [
+    {
+     "loc": "D13",
+     "site": "core.creator",
+     "value": "ZQDBDAMZJUEW",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.lastModifiedBy",
+     "value": "ZQDBDIDBFUYN",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.title",
+     "value": "ZQDBD3R7HJ4H",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.subject",
+     "value": "ZQDBDAYMHVIY",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.keywords",
+     "value": "ZQDBDKWNLHKZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.description",
+     "value": "ZQDBDKC2E5KB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.category",
+     "value": "ZQDBDZN74U3A",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.created",
+     "value": "2031-05-03T18:06:43Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D13",
+     "site": "app.company",
+     "value": "ZQDBD2UTASIL",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "app.manager",
+     "value": "ZQDBD4GESJ7Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "app.template",
+     "value": "ZQDBDJBZ7HLE",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "app.hyperlinkBase.host",
+     "value": "zqcanary-zwgeen.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D13",
+     "site": "app.hyperlinkBase.path",
+     "value": "ZQDBD42PKAQP",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "custom.name",
+     "value": "ZQDBDOXNMS44",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "custom.value",
+     "value": "ZQDBDDZFS6TU",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "custom.number",
+     "value": "971174538",
+     "kind": "number"
+    },
+    {
+     "loc": "D13",
+     "site": "thumbnail.comment",
+     "value": "ZQDBDQRIF4JD",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D14-embedded-workbook.docx",
+   "path": "t1/docx/D14-embedded-workbook.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "3e4cb084e48e74540bf9da70f69138d1cfc2dc5e23ec81f5e8b00db498354331",
+   "bytes": 6836,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D14"
+   ],
+   "canaries": [
+    {
+     "loc": "D14",
+     "site": "embedding-name",
+     "value": "ZQDBEOSO7LKT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D14",
+     "site": "embedded.shared-string",
+     "value": "ZQDBE4EROH2R",
+     "kind": "canary"
+    },
+    {
+     "loc": "D14",
+     "site": "embedded.inline-string",
+     "value": "ZQDBE3YTZ57M",
+     "kind": "canary"
+    },
+    {
+     "loc": "D14",
+     "site": "embedded.number",
+     "value": "970421071",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "id": "docx/D15-custom-xml.docx",
+   "path": "t1/docx/D15-custom-xml.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "e652f7d5a4e10162f59a8257a37e0f482a72dc8d32d94acb05684dec79da8394",
+   "bytes": 4424,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D15"
+   ],
+   "canaries": [
+    {
+     "loc": "D15",
+     "site": "store-guid",
+     "value": "{7A51C0DE-0D15-4BEE-9F2A-C0FFEE51D15A}",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D15",
+     "site": "element-name",
+     "value": "ZQDBFQ6BRHPI",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "document-number",
+     "value": "ZQDBFA3XLKUN",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "owner-name",
+     "value": "ZQDBFAXRSXQT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "account-id",
+     "value": "976199442",
+     "kind": "number"
+    },
+    {
+     "loc": "D15",
+     "site": "doc-url.host",
+     "value": "zqcanary-pvfkzn.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D15",
+     "site": "doc-url.path",
+     "value": "ZQDBFHLHXLN2",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "doc-id",
+     "value": "ZQDBFMLNBGRO",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "schema-uri",
+     "value": "ZQDBF4HGT25F",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D17-attached-template.docx",
+   "path": "t1/docx/D17-attached-template.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "07d95ef2bc8ac7ab535a81effae7f5c9900220af389f8bf36bb67044134cdb56",
+   "bytes": 3602,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D17"
+   ],
+   "canaries": [
+    {
+     "loc": "D17",
+     "site": "template.server",
+     "value": "ZQDBHNZF4C2X",
+     "kind": "canary"
+    },
+    {
+     "loc": "D17",
+     "site": "template.file",
+     "value": "ZQDBH434YSCT",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D18-hidden-text.docx",
+   "path": "t1/docx/D18-hidden-text.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "d08d3bd62424e4e66d2f4398169b14823f35722e0df2e6de93d1ff3bba274a8c",
+   "bytes": 3322,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D18"
+   ],
+   "canaries": [
+    {
+     "loc": "D18",
+     "site": "vanish",
+     "value": "ZQDBIRA3VHIF",
+     "kind": "canary"
+    },
+    {
+     "loc": "D18",
+     "site": "white-on-white",
+     "value": "ZQDBIB4ONHUI",
+     "kind": "canary"
+    },
+    {
+     "loc": "D18",
+     "site": "tiny-font",
+     "value": "ZQDBIL6A2BYR",
+     "kind": "canary"
+    },
+    {
+     "loc": "D18",
+     "site": "web-hidden",
+     "value": "ZQDBIVYVRWWU",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D19-split-runs.docx",
+   "path": "t1/docx/D19-split-runs.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "409788769479ea0a3e3cd1de7820c5b2b44e1ab1f86844f237271fbfcd134f88",
+   "bytes": 3312,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D19"
+   ],
+   "canaries": [
+    {
+     "loc": "D19",
+     "site": "three-runs",
+     "value": "ZQDBJNACP22I",
+     "kind": "canary"
+    },
+    {
+     "loc": "D19",
+     "site": "proof-error-split",
+     "value": "ZQDBJWZWF6LJ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D20-numbering-styles.docx",
+   "path": "t1/docx/D20-numbering-styles.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "80b5408792338d47ddbf0f91db5d031d20a62d5e2d0eab3a1c568cdb8361e995",
+   "bytes": 3758,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D20"
+   ],
+   "canaries": [
+    {
+     "loc": "D20",
+     "site": "level-text",
+     "value": "ZQDCA6TN7MLC",
+     "kind": "canary"
+    },
+    {
+     "loc": "D20",
+     "site": "style-name",
+     "value": "ZQDCAGOYXVZ7",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D21-altchunk.docx",
+   "path": "t1/docx/D21-altchunk.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "432abc85ea15448d2e2565c138d7b0b9e572c7c6e9cedb77718c2afc1eeded7b",
+   "bytes": 3470,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D21"
+   ],
+   "canaries": [
+    {
+     "loc": "D21",
+     "site": "chunk-title",
+     "value": "ZQDCBISQO2BC",
+     "kind": "canary"
+    },
+    {
+     "loc": "D21",
+     "site": "chunk-text",
+     "value": "ZQDCB7X7O47N",
+     "kind": "canary"
+    },
+    {
+     "loc": "D21",
+     "site": "chunk-comment",
+     "value": "ZQDCBLGHMQLO",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D22-vba.docm",
+   "path": "t1/docx/D22-vba.docm",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "aeab73a0b0f4a2c637c53ba7fbd934c2b8d68ec18c123ac686bf05f9c6c0bf1c",
+   "bytes": 3479,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D22"
+   ],
+   "canaries": [
+    {
+     "loc": "D22",
+     "site": "vba.ascii",
+     "value": "ZQDCC73S6ARL",
+     "kind": "canary"
+    },
+    {
+     "loc": "D22",
+     "site": "vba.utf16",
+     "value": "ZQDCCDTSQ7AH",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D23-doc-variables.docx",
+   "path": "t1/docx/D23-doc-variables.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "3dc25564cfa442f43dc8efb9785096215fbcf36fb4692b01cc6be825de881f74",
+   "bytes": 3260,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D23"
+   ],
+   "canaries": [
+    {
+     "loc": "D23",
+     "site": "var-name",
+     "value": "ZQDCD4VQJAGB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D23",
+     "site": "var-value",
+     "value": "ZQDCDU6FSJEH",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/D24-mail-merge.docx",
+   "path": "t1/docx/D24-mail-merge.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "612cd1867c7e6c0bd2252b57e861831b599ce203ee0e220e7b54befa1412dc01",
+   "bytes": 3766,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D24"
+   ],
+   "canaries": [
+    {
+     "loc": "D24",
+     "site": "data-source.server",
+     "value": "ZQDCEYXWNCNT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "data-source.file",
+     "value": "ZQDCEKHHYR5Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "connect-user",
+     "value": "ZQDCEBBGE4JD",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "connect-path",
+     "value": "ZQDCESZ4WNRN",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "query-table",
+     "value": "ZQDCEP4R667J",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "docx/all.docx",
+   "path": "t1/docx/all.docx",
+   "tier": "T1",
+   "format": "docx",
+   "sha256": "2d0c90e154e2f3cc752d6eb3a75e0c8999ef9eb3c4278c422d69f0ffcb4341f1",
+   "bytes": 16316,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D06",
+    "D07",
+    "D08",
+    "D09",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15",
+    "D17",
+    "D18",
+    "D19",
+    "D20",
+    "D21",
+    "D23",
+    "D24"
+   ],
+   "canaries": [
+    {
+     "loc": "D01",
+     "site": "paragraph",
+     "value": "ZQDABNBO3QL7",
+     "kind": "canary"
+    },
+    {
+     "loc": "D01",
+     "site": "table-cell",
+     "value": "ZQDABA276ZRO",
+     "kind": "canary"
+    },
+    {
+     "loc": "D01",
+     "site": "table-number",
+     "value": "979416031",
+     "kind": "number"
+    },
+    {
+     "loc": "D01",
+     "site": "date",
+     "value": "2031-07-16",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D01",
+     "site": "number",
+     "value": "972532925",
+     "kind": "number"
+    },
+    {
+     "loc": "D02",
+     "site": "header",
+     "value": "ZQDACNQ2ALUE",
+     "kind": "canary"
+    },
+    {
+     "loc": "D02",
+     "site": "footer",
+     "value": "ZQDACLNK7BVF",
+     "kind": "canary"
+    },
+    {
+     "loc": "D02",
+     "site": "footnote",
+     "value": "ZQDACNN62HCJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D02",
+     "site": "endnote",
+     "value": "ZQDAC2MLB7UT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D03",
+     "site": "author",
+     "value": "ZQDADIEHGNOD",
+     "kind": "canary"
+    },
+    {
+     "loc": "D03",
+     "site": "date",
+     "value": "2031-02-21T14:32:10Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D03",
+     "site": "comment-text",
+     "value": "ZQDADFULTT4V",
+     "kind": "canary"
+    },
+    {
+     "loc": "D03",
+     "site": "user-id",
+     "value": "ZQDADDZZNU4B",
+     "kind": "canary"
+    },
+    {
+     "loc": "D03",
+     "site": "user-host",
+     "value": "zqcanary-tbrgyh.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D04",
+     "site": "drawingml-choice",
+     "value": "ZQDAELJ3M54E",
+     "kind": "canary"
+    },
+    {
+     "loc": "D04",
+     "site": "vml-fallback",
+     "value": "ZQDAE4EO7E7A",
+     "kind": "canary"
+    },
+    {
+     "loc": "D04",
+     "site": "vml-legacy",
+     "value": "ZQDAEPQISTMI",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "date",
+     "value": "2031-07-02T23:23:26Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D05",
+     "site": "del-author",
+     "value": "ZQDAFB3F5JBZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "ins-author",
+     "value": "ZQDAFDSCYIIQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "format-author",
+     "value": "ZQDAFNJWQAN2",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "deleted-text",
+     "value": "ZQDAFAORZBWA",
+     "kind": "canary"
+    },
+    {
+     "loc": "D05",
+     "site": "inserted-text",
+     "value": "ZQDAFNYPY2H6",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "fldsimple-instr",
+     "value": "ZQDAGUYNRRUB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "fldsimple-result",
+     "value": "ZQDAGG5EOM7S",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "filename-user",
+     "value": "ZQDAGF74TOXK",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "filename-file",
+     "value": "ZQDAGHJXRD6L",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-host",
+     "value": "zqcanary-wobnls.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-path",
+     "value": "ZQDAG7PPXL6P",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-tooltip",
+     "value": "ZQDAG2665265",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "hyperlink-result",
+     "value": "ZQDAGRDHD6TB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "includetext-server",
+     "value": "ZQDAGDKLX5EC",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "includetext-file",
+     "value": "ZQDAGNCZSHK5",
+     "kind": "canary"
+    },
+    {
+     "loc": "D06",
+     "site": "author-result",
+     "value": "ZQDAGKIL3MXN",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "binding-namespace",
+     "value": "ZQDAHVUPL5RE",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "alias",
+     "value": "ZQDAHL7TMDJI",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "tag",
+     "value": "ZQDAH5BJTOQL",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "binding-xpath",
+     "value": "ZQDAHKC6JX4Z",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "list-display",
+     "value": "ZQDAH2WTGL3C",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "list-value",
+     "value": "ZQDAHWCRGLVC",
+     "kind": "canary"
+    },
+    {
+     "loc": "D07",
+     "site": "placeholder-text",
+     "value": "ZQDAHKBMYOL3",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "media-name",
+     "value": "ZQDAIMQA3ZPT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "png-author",
+     "value": "ZQDAI6VKCYBM",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "png-comment",
+     "value": "ZQDAIED6BSXD",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "docpr-name",
+     "value": "ZQDAIU64KOUO",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "docpr-descr",
+     "value": "ZQDAIHVVMDNB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "docpr-title",
+     "value": "ZQDAIEUF3CO4",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "pic-name",
+     "value": "ZQDAIMFOVUSO",
+     "kind": "canary"
+    },
+    {
+     "loc": "D08",
+     "site": "pic-descr",
+     "value": "ZQDAIS5DQDAZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D09",
+     "site": "bookmark-name",
+     "value": "ZQDAJFEFANJZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D10",
+     "site": "docpart-name",
+     "value": "ZQDBADDNWPMR",
+     "kind": "canary"
+    },
+    {
+     "loc": "D10",
+     "site": "category",
+     "value": "ZQDBAXP5GHQN",
+     "kind": "canary"
+    },
+    {
+     "loc": "D10",
+     "site": "docpart-body",
+     "value": "ZQDBAL24MGUU",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "target.host",
+     "value": "zqcanary-3dvmyq.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D11",
+     "site": "target.path",
+     "value": "ZQDBBG55LDXT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "tooltip",
+     "value": "ZQDBBURAPV5U",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "display-text",
+     "value": "ZQDBBVIAETQS",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "unc.server",
+     "value": "ZQDBBSXEIZXT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "unc.file",
+     "value": "ZQDBBGH4QQCZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "mailto-local",
+     "value": "ZQDBBD54SNT4",
+     "kind": "canary"
+    },
+    {
+     "loc": "D11",
+     "site": "mailto-host",
+     "value": "zqcanary-qcarzi.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D12",
+     "site": "rsid-root",
+     "value": "0072CD06",
+     "kind": "hex"
+    },
+    {
+     "loc": "D12",
+     "site": "rsid-paragraph",
+     "value": "00A58464",
+     "kind": "hex"
+    },
+    {
+     "loc": "D12",
+     "site": "rsid-run",
+     "value": "0020BCC7",
+     "kind": "hex"
+    },
+    {
+     "loc": "D14",
+     "site": "embedding-name",
+     "value": "ZQDBEX2THFYZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D14",
+     "site": "embedded.shared-string",
+     "value": "ZQDBELDCS4YH",
+     "kind": "canary"
+    },
+    {
+     "loc": "D14",
+     "site": "embedded.inline-string",
+     "value": "ZQDBEXNYSUTG",
+     "kind": "canary"
+    },
+    {
+     "loc": "D14",
+     "site": "embedded.number",
+     "value": "976220824",
+     "kind": "number"
+    },
+    {
+     "loc": "D15",
+     "site": "store-guid",
+     "value": "{7A51C0DE-0D15-4BEE-9F2A-C0FFEE51D15A}",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D15",
+     "site": "element-name",
+     "value": "ZQDBFXPC2Y2G",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "document-number",
+     "value": "ZQDBFX3OM5ID",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "owner-name",
+     "value": "ZQDBFDTSPNDZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "account-id",
+     "value": "970320279",
+     "kind": "number"
+    },
+    {
+     "loc": "D15",
+     "site": "doc-url.host",
+     "value": "zqcanary-2m4bcm.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D15",
+     "site": "doc-url.path",
+     "value": "ZQDBF24SU7Q5",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "doc-id",
+     "value": "ZQDBFAHFGV7Y",
+     "kind": "canary"
+    },
+    {
+     "loc": "D15",
+     "site": "schema-uri",
+     "value": "ZQDBFINU6FOM",
+     "kind": "canary"
+    },
+    {
+     "loc": "D17",
+     "site": "template.server",
+     "value": "ZQDBHMUDBZM5",
+     "kind": "canary"
+    },
+    {
+     "loc": "D17",
+     "site": "template.file",
+     "value": "ZQDBHKTGAEID",
+     "kind": "canary"
+    },
+    {
+     "loc": "D18",
+     "site": "vanish",
+     "value": "ZQDBIR332ZRA",
+     "kind": "canary"
+    },
+    {
+     "loc": "D18",
+     "site": "white-on-white",
+     "value": "ZQDBIAG4JXYP",
+     "kind": "canary"
+    },
+    {
+     "loc": "D18",
+     "site": "tiny-font",
+     "value": "ZQDBIJ7DZKMP",
+     "kind": "canary"
+    },
+    {
+     "loc": "D18",
+     "site": "web-hidden",
+     "value": "ZQDBIXDNHFFN",
+     "kind": "canary"
+    },
+    {
+     "loc": "D19",
+     "site": "three-runs",
+     "value": "ZQDBJ2SWRXBB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D19",
+     "site": "proof-error-split",
+     "value": "ZQDBJCGEWVJW",
+     "kind": "canary"
+    },
+    {
+     "loc": "D20",
+     "site": "level-text",
+     "value": "ZQDCARPOO6LT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D20",
+     "site": "style-name",
+     "value": "ZQDCAU3NM6OC",
+     "kind": "canary"
+    },
+    {
+     "loc": "D21",
+     "site": "chunk-title",
+     "value": "ZQDCBSSW6WYV",
+     "kind": "canary"
+    },
+    {
+     "loc": "D21",
+     "site": "chunk-text",
+     "value": "ZQDCBKD6NZVV",
+     "kind": "canary"
+    },
+    {
+     "loc": "D21",
+     "site": "chunk-comment",
+     "value": "ZQDCBO7523LZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D23",
+     "site": "var-name",
+     "value": "ZQDCDTOY4EQ2",
+     "kind": "canary"
+    },
+    {
+     "loc": "D23",
+     "site": "var-value",
+     "value": "ZQDCDFAJWJZX",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "data-source.server",
+     "value": "ZQDCEAPMPOPZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "data-source.file",
+     "value": "ZQDCEFMZXJXT",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "connect-user",
+     "value": "ZQDCETQJKQH7",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "connect-path",
+     "value": "ZQDCEATDH2OX",
+     "kind": "canary"
+    },
+    {
+     "loc": "D24",
+     "site": "query-table",
+     "value": "ZQDCETOJHPJ3",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.creator",
+     "value": "ZQDBDLGSFWES",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.lastModifiedBy",
+     "value": "ZQDBDXMKFU2Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.title",
+     "value": "ZQDBDMHPOSPB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.subject",
+     "value": "ZQDBD5FU76Z4",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.keywords",
+     "value": "ZQDBD7ZK5DTF",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.description",
+     "value": "ZQDBDJCYF2M6",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.category",
+     "value": "ZQDBDCA5QUOB",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "core.created",
+     "value": "2031-04-01T08:03:02Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "D13",
+     "site": "app.company",
+     "value": "ZQDBDQH4VEQM",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "app.manager",
+     "value": "ZQDBDLBBBRXG",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "app.template",
+     "value": "ZQDBDHG47SAK",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "app.hyperlinkBase.host",
+     "value": "zqcanary-mj5p2p.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "D13",
+     "site": "app.hyperlinkBase.path",
+     "value": "ZQDBDD54H3WE",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "custom.name",
+     "value": "ZQDBDLAGKQWR",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "custom.value",
+     "value": "ZQDBDYYYTWUV",
+     "kind": "canary"
+    },
+    {
+     "loc": "D13",
+     "site": "custom.number",
+     "value": "971516818",
+     "kind": "number"
+    },
+    {
+     "loc": "D13",
+     "site": "thumbnail.comment",
+     "value": "ZQDBDKNIQZ5V",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X01-shared-strings.xlsx",
+   "path": "t1/xlsx/X01-shared-strings.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "2b669a8f6ab445757dd968c73c1d7ee8aab4d45bcc2eb73a31a43843f9ce0693",
+   "bytes": 3513,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X01"
+   ],
+   "canaries": [
+    {
+     "loc": "X01",
+     "site": "shared-string",
+     "value": "ZQXAB3XAK6TO",
+     "kind": "canary"
+    },
+    {
+     "loc": "X01",
+     "site": "shared-string-2",
+     "value": "ZQXABJEABPNL",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X02-unreferenced-strings.xlsx",
+   "path": "t1/xlsx/X02-unreferenced-strings.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "731fd25223aea877836369cfab1b174938f3671dda97e34c47629c09fddd9d57",
+   "bytes": 3502,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X02"
+   ],
+   "canaries": [
+    {
+     "loc": "X02",
+     "site": "unreferenced",
+     "value": "ZQXACXGDREWN",
+     "kind": "canary"
+    },
+    {
+     "loc": "X02",
+     "site": "unreferenced-2",
+     "value": "ZQXACH6GJNIL",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X03-rich-text.xlsx",
+   "path": "t1/xlsx/X03-rich-text.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "e173a6f5c6e56a2c05623acda0ee852b7682a431bfcaab15998ea063414d52a3",
+   "bytes": 3522,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X03"
+   ],
+   "canaries": [
+    {
+     "loc": "X03",
+     "site": "rich-text-split",
+     "value": "ZQXADCG7MMVX",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X04-phonetic.xlsx",
+   "path": "t1/xlsx/X04-phonetic.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "f3b9d83632ba016badd78daf3dc792910c30d29bc3088267b29a6daf011f9349",
+   "bytes": 3557,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X04"
+   ],
+   "canaries": [
+    {
+     "loc": "X04",
+     "site": "base-text",
+     "value": "亩丳乘仭",
+     "kind": "script:han"
+    },
+    {
+     "loc": "X04",
+     "site": "phonetic",
+     "value": "ォヨヱヮホエ",
+     "kind": "script:katakana"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X05-inline-strings.xlsx",
+   "path": "t1/xlsx/X05-inline-strings.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "1c54e375c7e914b62e6b998dcba5bb2f392e49274da12d3c6eb9e9d4391d7166",
+   "bytes": 3543,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X05"
+   ],
+   "canaries": [
+    {
+     "loc": "X05",
+     "site": "inline",
+     "value": "ZQXAF67RGAZS",
+     "kind": "canary"
+    },
+    {
+     "loc": "X05",
+     "site": "inline-rich-split",
+     "value": "ZQXAFCS75DXP",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X06-numbers.xlsx",
+   "path": "t1/xlsx/X06-numbers.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "60d62dfad44d0636ed06374d869ff7161f240a7aa6b922884cc4f2bff8424ae6",
+   "bytes": 3516,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X06"
+   ],
+   "canaries": [
+    {
+     "loc": "X06",
+     "site": "integer",
+     "value": "973907495",
+     "kind": "number"
+    },
+    {
+     "loc": "X06",
+     "site": "decimal",
+     "value": "974600896",
+     "kind": "number"
+    },
+    {
+     "loc": "X06",
+     "site": "negative",
+     "value": "970944966",
+     "kind": "number"
+    },
+    {
+     "loc": "X06",
+     "site": "date-serial",
+     "value": "48047.56742",
+     "kind": "fixed"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X07-formula-literals.xlsx",
+   "path": "t1/xlsx/X07-formula-literals.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "8cff22d41292a31541ff20b0ebe1c59ccd4f3a821b0abc7163cc7fb43103eba9",
+   "bytes": 3574,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X07"
+   ],
+   "canaries": [
+    {
+     "loc": "X07",
+     "site": "formula-literal",
+     "value": "ZQXAHJWE6M5R",
+     "kind": "canary"
+    },
+    {
+     "loc": "X07",
+     "site": "criteria-literal",
+     "value": "ZQXAHI3R4KUV",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X08-cached-results.xlsx",
+   "path": "t1/xlsx/X08-cached-results.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "70e576135dd421e00fe044bf6c78eeea0551889440a3da9501f328000990c587",
+   "bytes": 3530,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X08"
+   ],
+   "canaries": [
+    {
+     "loc": "X08",
+     "site": "cached-string",
+     "value": "ZQXAIVPGEI2Y",
+     "kind": "canary"
+    },
+    {
+     "loc": "X08",
+     "site": "cached-number",
+     "value": "974896685",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X09-sheet-names.xlsx",
+   "path": "t1/xlsx/X09-sheet-names.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "c876f439e8132bfaba4109d77a69b2d03a0c25d3e402912be1d516cac518b627",
+   "bytes": 4007,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X09"
+   ],
+   "canaries": [
+    {
+     "loc": "X09",
+     "site": "sheet-name",
+     "value": "ZQXAJAG7CWDJ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X10-comments.xlsx",
+   "path": "t1/xlsx/X10-comments.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "d3c24c8dbc0affbe91e211bf075d0096bbbb0ed239f1766c6e7f1ca54008b4d2",
+   "bytes": 5694,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X10"
+   ],
+   "canaries": [
+    {
+     "loc": "X10",
+     "site": "comment-author",
+     "value": "ZQXBABPKDAOM",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "comment-text",
+     "value": "ZQXBA3QR5PIR",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-guid",
+     "value": "{7A51C0DE-0A10-4BEE-9F2A-C0FFEE51A10A}",
+     "kind": "fixed"
+    },
+    {
+     "loc": "X10",
+     "site": "thread-date",
+     "value": "2031-09-21T15:12:54Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "X10",
+     "site": "threaded-text",
+     "value": "ZQXBABW4DZGW",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-name",
+     "value": "ZQXBAIHJIPYI",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-user",
+     "value": "ZQXBAPO36LUW",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-host",
+     "value": "zqcanary-mgu4pb.invalid",
+     "kind": "host"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X11-data-validation.xlsx",
+   "path": "t1/xlsx/X11-data-validation.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "2bcb4f39da7893a6fbd19c273f2171f281257259cf1c0ef77a737faa777f559c",
+   "bytes": 3620,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X11"
+   ],
+   "canaries": [
+    {
+     "loc": "X11",
+     "site": "list-item-1",
+     "value": "ZQXBB3Q6QVYI",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "list-item-2",
+     "value": "ZQXBBL6SEXG6",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "prompt-title",
+     "value": "ZQXBBPPZLQCW",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "prompt",
+     "value": "ZQXBBNICAYRC",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "error-title",
+     "value": "ZQXBBTE2ACAV",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "error",
+     "value": "ZQXBBYQC22DD",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X12-conditional-format.xlsx",
+   "path": "t1/xlsx/X12-conditional-format.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "28e3a7419d42b2c6c1ef5e4a3800d8adf2093642704db042c376b73a77f598de",
+   "bytes": 3618,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X12"
+   ],
+   "canaries": [
+    {
+     "loc": "X12",
+     "site": "contains-text",
+     "value": "ZQXBCSJRIC5W",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X13-header-footer.xlsx",
+   "path": "t1/xlsx/X13-header-footer.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "2d83a4eb56657bb163113cdbbcf0c4e4a1443a5d71e553c9ab2420c49944f033",
+   "bytes": 3542,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X13"
+   ],
+   "canaries": [
+    {
+     "loc": "X13",
+     "site": "header-left",
+     "value": "ZQXBD7FZOI2R",
+     "kind": "canary"
+    },
+    {
+     "loc": "X13",
+     "site": "header-right",
+     "value": "ZQXBDK3AU54W",
+     "kind": "canary"
+    },
+    {
+     "loc": "X13",
+     "site": "footer-center",
+     "value": "ZQXBDZAYXZV2",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X14-defined-names.xlsx",
+   "path": "t1/xlsx/X14-defined-names.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "b6fad734b5df73201ebfb8f67a53303b50e17b689d81ecaacf5ad5eb4c7772d3",
+   "bytes": 3592,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X14"
+   ],
+   "canaries": [
+    {
+     "loc": "X14",
+     "site": "defined-name",
+     "value": "ZQXBEVV2WLU6",
+     "kind": "canary"
+    },
+    {
+     "loc": "X14",
+     "site": "name-comment",
+     "value": "ZQXBES42WNN5",
+     "kind": "canary"
+    },
+    {
+     "loc": "X14",
+     "site": "hidden-name",
+     "value": "ZQXBEYHY6UDR",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X15-tables.xlsx",
+   "path": "t1/xlsx/X15-tables.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "c4802cc6cc6ee8e6bb8b0a976749703818d7d18f2f621bb574c974f397fc101f",
+   "bytes": 4759,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X15"
+   ],
+   "canaries": [
+    {
+     "loc": "X15",
+     "site": "table-name",
+     "value": "ZQXBFMXJZ2IN",
+     "kind": "canary"
+    },
+    {
+     "loc": "X15",
+     "site": "column-1",
+     "value": "ZQXBFBFFT5YZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X15",
+     "site": "column-2",
+     "value": "ZQXBFK3NJNQ6",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X16-autofilter.xlsx",
+   "path": "t1/xlsx/X16-autofilter.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "5ebe7309a1d113b80545e38cfe0d195602e8297736d67a66758adbdd757a538f",
+   "bytes": 3623,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X16"
+   ],
+   "canaries": [
+    {
+     "loc": "X16",
+     "site": "filter-value",
+     "value": "ZQXBGCXQTOYJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X16",
+     "site": "custom-filter",
+     "value": "977300635",
+     "kind": "number"
+    },
+    {
+     "loc": "X16",
+     "site": "sort-list",
+     "value": "ZQXBGCL3IPPV",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X17-pivot-cache.xlsx",
+   "path": "t1/xlsx/X17-pivot-cache.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "4f904fec8f146539a1c1b44cc06ec25f27f34c83787c8c2df5ddd428ee413b69",
+   "bytes": 4843,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X17"
+   ],
+   "canaries": [
+    {
+     "loc": "X17",
+     "site": "refreshed-by",
+     "value": "ZQXBHYSDCXP5",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "field-name",
+     "value": "ZQXBHFW5FUVO",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "shared-item",
+     "value": "ZQXBHQX5PWDU",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "field-name-2",
+     "value": "ZQXBHKMZD35S",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "record-number",
+     "value": "970899750",
+     "kind": "number"
+    },
+    {
+     "loc": "X17",
+     "site": "record-string",
+     "value": "ZQXBHOVLBZWG",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X19-external-links.xlsx",
+   "path": "t1/xlsx/X19-external-links.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "c143212b81649038ec9e0bc8a1260f2630811aa0dbe5323883e76da7ba93cab3",
+   "bytes": 4390,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X19"
+   ],
+   "canaries": [
+    {
+     "loc": "X19",
+     "site": "sheet-name",
+     "value": "ZQXBJZABGJGZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "defined-name",
+     "value": "ZQXBJBK2OIFK",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "cached-cell",
+     "value": "ZQXBJIRH2YZV",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "cached-number",
+     "value": "976111924",
+     "kind": "number"
+    },
+    {
+     "loc": "X19",
+     "site": "path.server",
+     "value": "ZQXBJUA2AFFC",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "path.file",
+     "value": "ZQXBJY77UWLV",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X20-connections.xlsx",
+   "path": "t1/xlsx/X20-connections.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "c7fbfd6ffe80c33e9e73c11975f5ea8d932433f2dbcf49c0e2fe4a21686f70d9",
+   "bytes": 4430,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X20"
+   ],
+   "canaries": [
+    {
+     "loc": "X20",
+     "site": "password",
+     "value": "ZQXCANI6AGNI",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "user",
+     "value": "ZQXCA2GRAEOF",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "database",
+     "value": "ZQXCAAF73Y6X",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "server",
+     "value": "ZQXCAGMHEWAV",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "connection-name",
+     "value": "ZQXCANZH5J7U",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "description",
+     "value": "ZQXCANYXUBL6",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "table",
+     "value": "ZQXCAH7X4M7G",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "web-query.host",
+     "value": "zqcanary-dv2lyq.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "X20",
+     "site": "web-query.path",
+     "value": "ZQXCAYYKCRCR",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "power-query-server",
+     "value": "ZQXCAPZSHUVM",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "power-query-database",
+     "value": "ZQXCAYDZ2LGB",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X21-hidden.xlsx",
+   "path": "t1/xlsx/X21-hidden.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "90bc8c409868168fda85f36e436f921579016deb01602ac85230eab212be09e0",
+   "bytes": 4425,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X21"
+   ],
+   "canaries": [
+    {
+     "loc": "X21",
+     "site": "hidden-sheet-name",
+     "value": "ZQXCBCSHYRY7",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "hidden-sheet-cell",
+     "value": "ZQXCBDK7GMJK",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "very-hidden-sheet-name",
+     "value": "ZQXCBFUTQ4B4",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "very-hidden-sheet-cell",
+     "value": "ZQXCBOQIQRFP",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "hidden-row",
+     "value": "ZQXCBOAR7F5D",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "hidden-column",
+     "value": "ZQXCBFYKBWZ2",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X22-vba.xlsm",
+   "path": "t1/xlsx/X22-vba.xlsm",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "a05b3ae710dfb76074d2a443cd7d4d36e139cc05828a2cbcf32d724bc6b8ab80",
+   "bytes": 3724,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X22"
+   ],
+   "canaries": [
+    {
+     "loc": "X22",
+     "site": "vba.ascii",
+     "value": "ZQXCCVWHG4PH",
+     "kind": "canary"
+    },
+    {
+     "loc": "X22",
+     "site": "vba.utf16",
+     "value": "ZQXCCE6NS5OQ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X23-properties.xlsx",
+   "path": "t1/xlsx/X23-properties.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "025d980c7231ef81946f341a3bb89164b12e0c4fa50bdcc37d37ad00e47560ee",
+   "bytes": 4807,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X23"
+   ],
+   "canaries": [
+    {
+     "loc": "X23",
+     "site": "customxml-number",
+     "value": "ZQXCDMMXSBNU",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "customxml-owner",
+     "value": "ZQXCDRBV3PBX",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.creator",
+     "value": "ZQXCD6JMMQ2O",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.lastModifiedBy",
+     "value": "ZQXCDML3MAQT",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.title",
+     "value": "ZQXCDVUGY7FQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.subject",
+     "value": "ZQXCD5C5NHWL",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.keywords",
+     "value": "ZQXCDVSFQSL6",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.description",
+     "value": "ZQXCD6JVQTJN",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.category",
+     "value": "ZQXCDGA3R77V",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.created",
+     "value": "2031-02-06T02:15:14Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "X23",
+     "site": "app.company",
+     "value": "ZQXCDCIMS2X6",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "app.manager",
+     "value": "ZQXCDBQ47MEB",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "app.template",
+     "value": "ZQXCDLKTEL4Y",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "app.hyperlinkBase.host",
+     "value": "zqcanary-mhkgmx.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "X23",
+     "site": "app.hyperlinkBase.path",
+     "value": "ZQXCDRP4ABEG",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "custom.name",
+     "value": "ZQXCDUO3EIN3",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "custom.value",
+     "value": "ZQXCDX7DKR3U",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "custom.number",
+     "value": "970622347",
+     "kind": "number"
+    },
+    {
+     "loc": "X23",
+     "site": "thumbnail.comment",
+     "value": "ZQXCDJQ6SB3K",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X24-printer-settings.xlsx",
+   "path": "t1/xlsx/X24-printer-settings.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "35d6b105bc99f4a42932c5703796610aa7eebef051ae6f71c378c517116ca0a8",
+   "bytes": 4077,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X24"
+   ],
+   "canaries": [
+    {
+     "loc": "X24",
+     "site": "print-server",
+     "value": "ZQXCEG7YICP4",
+     "kind": "canary"
+    },
+    {
+     "loc": "X24",
+     "site": "printer-name",
+     "value": "ZQXCE3ZVOK2B",
+     "kind": "canary"
+    },
+    {
+     "loc": "X24",
+     "site": "driver-ascii",
+     "value": "ZQXCE23EPCFV",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X25-image.xlsx",
+   "path": "t1/xlsx/X25-image.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "be314c8b8838c270160748000b9fb47e2d2c46816cbd8be62fccda17faf09823",
+   "bytes": 5107,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X25"
+   ],
+   "canaries": [
+    {
+     "loc": "X25",
+     "site": "media-name",
+     "value": "ZQXCFSYVCZ23",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "shape-name",
+     "value": "ZQXCFMN6MCQ4",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "shape-descr",
+     "value": "ZQXCFTXCK3BZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "png-author",
+     "value": "ZQXCF4V4JOP2",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "png-software",
+     "value": "ZQXCFRP334UN",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X26-styles.xlsx",
+   "path": "t1/xlsx/X26-styles.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "389a947fb541116a2cb3a7e5e2fb61a09ceca9354eb8ae9f07f6ba552d8d9004",
+   "bytes": 3543,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X26"
+   ],
+   "canaries": [
+    {
+     "loc": "X26",
+     "site": "number-format",
+     "value": "ZQXCG3DWUGBX",
+     "kind": "canary"
+    },
+    {
+     "loc": "X26",
+     "site": "cell-style-name",
+     "value": "ZQXCGQ24DQNO",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/X28-hyperlinks.xlsx",
+   "path": "t1/xlsx/X28-hyperlinks.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "08a0ccdf21580c355fea7a095dbee272b6481b6c9e2e476a25c73dc31564c0e2",
+   "bytes": 3970,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X28"
+   ],
+   "canaries": [
+    {
+     "loc": "X28",
+     "site": "target.host",
+     "value": "zqcanary-up7v36.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "X28",
+     "site": "target.path",
+     "value": "ZQXCIXMOZJUR",
+     "kind": "canary"
+    },
+    {
+     "loc": "X28",
+     "site": "location-name",
+     "value": "ZQXCICH3IQJP",
+     "kind": "canary"
+    },
+    {
+     "loc": "X28",
+     "site": "display",
+     "value": "ZQXCIXI3RDPH",
+     "kind": "canary"
+    },
+    {
+     "loc": "X28",
+     "site": "tooltip",
+     "value": "ZQXCIJCXB5Q2",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "xlsx/all.xlsx",
+   "path": "t1/xlsx/all.xlsx",
+   "tier": "T1",
+   "format": "xlsx",
+   "sha256": "4117d8830f646652a984453903d09902c075eb2e937995fb18b1fd59c3a4f4d8",
+   "bytes": 15918,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "X01",
+    "X02",
+    "X03",
+    "X04",
+    "X05",
+    "X06",
+    "X07",
+    "X08",
+    "X09",
+    "X10",
+    "X11",
+    "X12",
+    "X13",
+    "X14",
+    "X15",
+    "X16",
+    "X17",
+    "X19",
+    "X20",
+    "X21",
+    "X23",
+    "X24",
+    "X25",
+    "X26",
+    "X28"
+   ],
+   "canaries": [
+    {
+     "loc": "X01",
+     "site": "shared-string",
+     "value": "ZQXABNLZW4UY",
+     "kind": "canary"
+    },
+    {
+     "loc": "X01",
+     "site": "shared-string-2",
+     "value": "ZQXABIBB4KVG",
+     "kind": "canary"
+    },
+    {
+     "loc": "X02",
+     "site": "unreferenced",
+     "value": "ZQXACOU4LM7W",
+     "kind": "canary"
+    },
+    {
+     "loc": "X02",
+     "site": "unreferenced-2",
+     "value": "ZQXAC33A3UCJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X03",
+     "site": "rich-text-split",
+     "value": "ZQXADIETZCHE",
+     "kind": "canary"
+    },
+    {
+     "loc": "X04",
+     "site": "base-text",
+     "value": "亙乏亘乵",
+     "kind": "script:han"
+    },
+    {
+     "loc": "X04",
+     "site": "phonetic",
+     "value": "ヨェヰフプロ",
+     "kind": "script:katakana"
+    },
+    {
+     "loc": "X05",
+     "site": "inline",
+     "value": "ZQXAF334WFN7",
+     "kind": "canary"
+    },
+    {
+     "loc": "X05",
+     "site": "inline-rich-split",
+     "value": "ZQXAFVEXWRNJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X06",
+     "site": "integer",
+     "value": "974161731",
+     "kind": "number"
+    },
+    {
+     "loc": "X06",
+     "site": "decimal",
+     "value": "975332848",
+     "kind": "number"
+    },
+    {
+     "loc": "X06",
+     "site": "negative",
+     "value": "976595144",
+     "kind": "number"
+    },
+    {
+     "loc": "X06",
+     "site": "date-serial",
+     "value": "48047.56742",
+     "kind": "fixed"
+    },
+    {
+     "loc": "X07",
+     "site": "formula-literal",
+     "value": "ZQXAHJHO6WVO",
+     "kind": "canary"
+    },
+    {
+     "loc": "X07",
+     "site": "criteria-literal",
+     "value": "ZQXAHT22UPIZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X08",
+     "site": "cached-string",
+     "value": "ZQXAISOWNQQL",
+     "kind": "canary"
+    },
+    {
+     "loc": "X08",
+     "site": "cached-number",
+     "value": "975284692",
+     "kind": "number"
+    },
+    {
+     "loc": "X09",
+     "site": "sheet-name",
+     "value": "ZQXAJQ5HAZND",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "comment-author",
+     "value": "ZQXBAYIGIUJM",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "comment-text",
+     "value": "ZQXBAC7G5CAH",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-guid",
+     "value": "{7A51C0DE-0A10-4BEE-9F2A-C0FFEE51A10A}",
+     "kind": "fixed"
+    },
+    {
+     "loc": "X10",
+     "site": "thread-date",
+     "value": "2031-10-25T14:57:22Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "X10",
+     "site": "threaded-text",
+     "value": "ZQXBAPASO5GT",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-name",
+     "value": "ZQXBALAK5FUM",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-user",
+     "value": "ZQXBAOHMTHMI",
+     "kind": "canary"
+    },
+    {
+     "loc": "X10",
+     "site": "person-host",
+     "value": "zqcanary-jata5m.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "X11",
+     "site": "list-item-1",
+     "value": "ZQXBBKCWDF2G",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "list-item-2",
+     "value": "ZQXBBRZSXC2R",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "prompt-title",
+     "value": "ZQXBBBWS52OQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "prompt",
+     "value": "ZQXBBCARM4UR",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "error-title",
+     "value": "ZQXBBAFKUKUD",
+     "kind": "canary"
+    },
+    {
+     "loc": "X11",
+     "site": "error",
+     "value": "ZQXBBX3A3ZU4",
+     "kind": "canary"
+    },
+    {
+     "loc": "X12",
+     "site": "contains-text",
+     "value": "ZQXBCEGYEZGI",
+     "kind": "canary"
+    },
+    {
+     "loc": "X13",
+     "site": "header-left",
+     "value": "ZQXBDSTZ2GJL",
+     "kind": "canary"
+    },
+    {
+     "loc": "X13",
+     "site": "header-right",
+     "value": "ZQXBDXIQNZJC",
+     "kind": "canary"
+    },
+    {
+     "loc": "X13",
+     "site": "footer-center",
+     "value": "ZQXBDHZUMQPD",
+     "kind": "canary"
+    },
+    {
+     "loc": "X14",
+     "site": "defined-name",
+     "value": "ZQXBEQL3IFPX",
+     "kind": "canary"
+    },
+    {
+     "loc": "X14",
+     "site": "name-comment",
+     "value": "ZQXBEO3AJUS5",
+     "kind": "canary"
+    },
+    {
+     "loc": "X14",
+     "site": "hidden-name",
+     "value": "ZQXBEQLVEGPO",
+     "kind": "canary"
+    },
+    {
+     "loc": "X15",
+     "site": "table-name",
+     "value": "ZQXBFEG2X4NK",
+     "kind": "canary"
+    },
+    {
+     "loc": "X15",
+     "site": "column-1",
+     "value": "ZQXBFRGGEOAV",
+     "kind": "canary"
+    },
+    {
+     "loc": "X15",
+     "site": "column-2",
+     "value": "ZQXBFH75CRD7",
+     "kind": "canary"
+    },
+    {
+     "loc": "X16",
+     "site": "filter-value",
+     "value": "ZQXBGKT7JKG4",
+     "kind": "canary"
+    },
+    {
+     "loc": "X16",
+     "site": "custom-filter",
+     "value": "977143483",
+     "kind": "number"
+    },
+    {
+     "loc": "X16",
+     "site": "sort-list",
+     "value": "ZQXBG36UAKZX",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "refreshed-by",
+     "value": "ZQXBHNT5FNQH",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "field-name",
+     "value": "ZQXBHAXAOOE7",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "shared-item",
+     "value": "ZQXBHXRMMZMN",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "field-name-2",
+     "value": "ZQXBHLX3PITP",
+     "kind": "canary"
+    },
+    {
+     "loc": "X17",
+     "site": "record-number",
+     "value": "978558978",
+     "kind": "number"
+    },
+    {
+     "loc": "X17",
+     "site": "record-string",
+     "value": "ZQXBHUAKMMUS",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "sheet-name",
+     "value": "ZQXBJOIPHRNU",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "defined-name",
+     "value": "ZQXBJHGTVICJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "cached-cell",
+     "value": "ZQXBJAOBDM6G",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "cached-number",
+     "value": "971907953",
+     "kind": "number"
+    },
+    {
+     "loc": "X19",
+     "site": "path.server",
+     "value": "ZQXBJODU62W5",
+     "kind": "canary"
+    },
+    {
+     "loc": "X19",
+     "site": "path.file",
+     "value": "ZQXBJQUTXNLQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "password",
+     "value": "ZQXCAK75LYWB",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "user",
+     "value": "ZQXCAOPCP4EQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "database",
+     "value": "ZQXCA2WRHABL",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "server",
+     "value": "ZQXCAXIROGNT",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "connection-name",
+     "value": "ZQXCAWVLEGCE",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "description",
+     "value": "ZQXCAJWHPZN5",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "table",
+     "value": "ZQXCAR2O4OFK",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "web-query.host",
+     "value": "zqcanary-yooc74.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "X20",
+     "site": "web-query.path",
+     "value": "ZQXCAIRD5VK2",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "power-query-server",
+     "value": "ZQXCAVXDIGXW",
+     "kind": "canary"
+    },
+    {
+     "loc": "X20",
+     "site": "power-query-database",
+     "value": "ZQXCAP4OZE4U",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "hidden-sheet-name",
+     "value": "ZQXCBUYET4WY",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "hidden-sheet-cell",
+     "value": "ZQXCB7FJBUEJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "very-hidden-sheet-name",
+     "value": "ZQXCBCQKFUQI",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "very-hidden-sheet-cell",
+     "value": "ZQXCBZLHTCQT",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "hidden-row",
+     "value": "ZQXCBB2YJZ2S",
+     "kind": "canary"
+    },
+    {
+     "loc": "X21",
+     "site": "hidden-column",
+     "value": "ZQXCBWSNX6CP",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "customxml-number",
+     "value": "ZQXCD7JVEA5D",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "customxml-owner",
+     "value": "ZQXCDBXJOZAN",
+     "kind": "canary"
+    },
+    {
+     "loc": "X24",
+     "site": "print-server",
+     "value": "ZQXCEQO776EE",
+     "kind": "canary"
+    },
+    {
+     "loc": "X24",
+     "site": "printer-name",
+     "value": "ZQXCEHR6X3AO",
+     "kind": "canary"
+    },
+    {
+     "loc": "X24",
+     "site": "driver-ascii",
+     "value": "ZQXCEDVIHE6P",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "media-name",
+     "value": "ZQXCFJSQHBNH",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "shape-name",
+     "value": "ZQXCFDXK6CHS",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "shape-descr",
+     "value": "ZQXCFEI2BDTE",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "png-author",
+     "value": "ZQXCFLD6NAVV",
+     "kind": "canary"
+    },
+    {
+     "loc": "X25",
+     "site": "png-software",
+     "value": "ZQXCFEXMK6BX",
+     "kind": "canary"
+    },
+    {
+     "loc": "X26",
+     "site": "number-format",
+     "value": "ZQXCGK4JMA47",
+     "kind": "canary"
+    },
+    {
+     "loc": "X26",
+     "site": "cell-style-name",
+     "value": "ZQXCGHL7EAWT",
+     "kind": "canary"
+    },
+    {
+     "loc": "X28",
+     "site": "target.host",
+     "value": "zqcanary-jqaepy.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "X28",
+     "site": "target.path",
+     "value": "ZQXCIKFZ5BSC",
+     "kind": "canary"
+    },
+    {
+     "loc": "X28",
+     "site": "location-name",
+     "value": "ZQXCICRBBFPT",
+     "kind": "canary"
+    },
+    {
+     "loc": "X28",
+     "site": "display",
+     "value": "ZQXCIOHQHC7X",
+     "kind": "canary"
+    },
+    {
+     "loc": "X28",
+     "site": "tooltip",
+     "value": "ZQXCI5XVA3ES",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.creator",
+     "value": "ZQXCDW5EQ2IO",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.lastModifiedBy",
+     "value": "ZQXCDFGEPAWZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.title",
+     "value": "ZQXCDQA6OKNY",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.subject",
+     "value": "ZQXCDXZGIINY",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.keywords",
+     "value": "ZQXCD7GBZ3VU",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.description",
+     "value": "ZQXCD6ET6E73",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.category",
+     "value": "ZQXCD37TBG5W",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "core.created",
+     "value": "2031-12-28T05:05:10Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "X23",
+     "site": "app.company",
+     "value": "ZQXCDHDSMLJB",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "app.manager",
+     "value": "ZQXCD2ES5HC3",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "app.template",
+     "value": "ZQXCDT7AYCZK",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "app.hyperlinkBase.host",
+     "value": "zqcanary-d4vjc4.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "X23",
+     "site": "app.hyperlinkBase.path",
+     "value": "ZQXCDAG4LM42",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "custom.name",
+     "value": "ZQXCDQNJVHDK",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "custom.value",
+     "value": "ZQXCDF7N4JVQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "X23",
+     "site": "custom.number",
+     "value": "970781597",
+     "kind": "number"
+    },
+    {
+     "loc": "X23",
+     "site": "thumbnail.comment",
+     "value": "ZQXCD743RTCB",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P01-slide-text.pptx",
+   "path": "t1/pptx/P01-slide-text.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "ea8aa6ab684b90e4e393e3dfb7c094ab19fa14dba40a26c3bd664a1cf3914429",
+   "bytes": 6433,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P01"
+   ],
+   "canaries": [
+    {
+     "loc": "P01",
+     "site": "split-runs",
+     "value": "ZQPABZFQBGYG",
+     "kind": "canary"
+    },
+    {
+     "loc": "P01",
+     "site": "body-text",
+     "value": "ZQPABSSTDHUO",
+     "kind": "canary"
+    },
+    {
+     "loc": "P01",
+     "site": "field-text",
+     "value": "976086180",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P02-master-layout.pptx",
+   "path": "t1/pptx/P02-master-layout.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "d9e19ff50d388cb9f53b5284bd57378d18abd76befa0497dd3a378e8100d09c3",
+   "bytes": 6012,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P02"
+   ],
+   "canaries": [
+    {
+     "loc": "P02",
+     "site": "master-title",
+     "value": "ZQPACGBCCC2B",
+     "kind": "canary"
+    },
+    {
+     "loc": "P02",
+     "site": "master-body",
+     "value": "ZQPACNQLSFAZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "P02",
+     "site": "layout-title",
+     "value": "ZQPAC7I7F2A7",
+     "kind": "canary"
+    },
+    {
+     "loc": "P02",
+     "site": "layout-name",
+     "value": "ZQPACYEQ7VIC",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P03-notes.pptx",
+   "path": "t1/pptx/P03-notes.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "2a389490b694b032cf7730ac350fd7e9c86dd95ef3c046602b21530859a22d0a",
+   "bytes": 8707,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P03"
+   ],
+   "canaries": [
+    {
+     "loc": "P03",
+     "site": "notes-text",
+     "value": "ZQPADFVW3O6S",
+     "kind": "canary"
+    },
+    {
+     "loc": "P03",
+     "site": "notes-master-header",
+     "value": "ZQPADNHBB2R4",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P04-comments.pptx",
+   "path": "t1/pptx/P04-comments.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "e92af16973b3adace092b453d0c3c388989245b22345564d4851a4e97b5a8c77",
+   "bytes": 6790,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P04"
+   ],
+   "canaries": [
+    {
+     "loc": "P04",
+     "site": "author-name",
+     "value": "ZQPAEUBNWT5E",
+     "kind": "canary"
+    },
+    {
+     "loc": "P04",
+     "site": "comment-date",
+     "value": "2031-12-25T10:55:38Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "P04",
+     "site": "comment-text",
+     "value": "ZQPAEA4EJEZC",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P07-alt-text.pptx",
+   "path": "t1/pptx/P07-alt-text.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "1c0be1a207125177991a71779ddeb96e9641b52e7e3e1a60a456a7d99e51c9ef",
+   "bytes": 6106,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P07"
+   ],
+   "canaries": [
+    {
+     "loc": "P07",
+     "site": "shape-name",
+     "value": "ZQPAH6USXHLM",
+     "kind": "canary"
+    },
+    {
+     "loc": "P07",
+     "site": "descr",
+     "value": "ZQPAHQBWHHPD",
+     "kind": "canary"
+    },
+    {
+     "loc": "P07",
+     "site": "title",
+     "value": "ZQPAH3IVQVQM",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P08-sections-custom-shows.pptx",
+   "path": "t1/pptx/P08-sections-custom-shows.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "f3ae15a3215ad777a170f08da7085f106ca699d4f98b7f26f91c5976749e0f26",
+   "bytes": 6206,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P08"
+   ],
+   "canaries": [
+    {
+     "loc": "P08",
+     "site": "custom-show",
+     "value": "ZQPAIU6OQU26",
+     "kind": "canary"
+    },
+    {
+     "loc": "P08",
+     "site": "section-name",
+     "value": "ZQPAISGVRQES",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P09-tags.pptx",
+   "path": "t1/pptx/P09-tags.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "37c0a4f16ac41285604654ae1ef98b970854070c6d8ea3d35f993b7eb5c9c6d9",
+   "bytes": 6386,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P09"
+   ],
+   "canaries": [
+    {
+     "loc": "P09",
+     "site": "tag-name",
+     "value": "ZQPAJMVUA65R",
+     "kind": "canary"
+    },
+    {
+     "loc": "P09",
+     "site": "tag-value",
+     "value": "ZQPAJCBFBAOY",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P10-media.pptx",
+   "path": "t1/pptx/P10-media.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "2d49cb84c8d989db27769fc2b7dd2d2e006bd0dcedf64be4d9ed74abc676f825",
+   "bytes": 6515,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P10"
+   ],
+   "canaries": [
+    {
+     "loc": "P10",
+     "site": "media-name",
+     "value": "ZQPBAKV6FAVQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "P10",
+     "site": "png-author",
+     "value": "ZQPBAHS6UCCI",
+     "kind": "canary"
+    },
+    {
+     "loc": "P10",
+     "site": "pic-name",
+     "value": "ZQPBAL3IAEGR",
+     "kind": "canary"
+    },
+    {
+     "loc": "P10",
+     "site": "pic-descr",
+     "value": "ZQPBAP6SFNCM",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P11-hidden-slide.pptx",
+   "path": "t1/pptx/P11-hidden-slide.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "54497f1f9a94cb0b6c58dff7bfd65e0941a80adbff122b6e88b054b5dbf39740",
+   "bytes": 6983,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P11"
+   ],
+   "canaries": [
+    {
+     "loc": "P11",
+     "site": "hidden-slide-title",
+     "value": "ZQPBB72T54HG",
+     "kind": "canary"
+    },
+    {
+     "loc": "P11",
+     "site": "hidden-slide-text",
+     "value": "ZQPBBJEHAHNC",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P12-hyperlinks.pptx",
+   "path": "t1/pptx/P12-hyperlinks.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "12d63a07dd5de53b544f01e0714158b5a8f394fc32e0a259971e1f5c93c9f9d3",
+   "bytes": 6231,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P12"
+   ],
+   "canaries": [
+    {
+     "loc": "P12",
+     "site": "run-link.host",
+     "value": "zqcanary-mjcajz.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "P12",
+     "site": "run-link.path",
+     "value": "ZQPBCYFOTWAP",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "shape-action.server",
+     "value": "ZQPBCFYNP2ES",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "shape-action.file",
+     "value": "ZQPBCUAG5JWR",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "tooltip",
+     "value": "ZQPBCQQCGG2D",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "link-text",
+     "value": "ZQPBC2AOXSGS",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P13-embedded-workbook.pptx",
+   "path": "t1/pptx/P13-embedded-workbook.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "fd65f51e3be51749ab6321e5f3c5b4febab792f2da086ea5e7c2feb674a2ad59",
+   "bytes": 9670,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P13"
+   ],
+   "canaries": [
+    {
+     "loc": "P13",
+     "site": "embedding-name",
+     "value": "ZQPBDZMUGLAG",
+     "kind": "canary"
+    },
+    {
+     "loc": "P13",
+     "site": "embedded.shared-string",
+     "value": "ZQPBD4GJOP5B",
+     "kind": "canary"
+    },
+    {
+     "loc": "P13",
+     "site": "embedded.inline-string",
+     "value": "ZQPBDCZOEZEG",
+     "kind": "canary"
+    },
+    {
+     "loc": "P13",
+     "site": "embedded.number",
+     "value": "975925150",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P14-properties.pptx",
+   "path": "t1/pptx/P14-properties.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "b2d472e374865052e7b4a594be98f521580872730e563efd7bcd61b4fa39fbb9",
+   "bytes": 7080,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P14"
+   ],
+   "canaries": [
+    {
+     "loc": "P14",
+     "site": "core.creator",
+     "value": "ZQPBEURV453L",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.lastModifiedBy",
+     "value": "ZQPBEIVTTRCT",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.title",
+     "value": "ZQPBE2RMYVOP",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.subject",
+     "value": "ZQPBEYIJHAP4",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.keywords",
+     "value": "ZQPBE4RHZEIW",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.description",
+     "value": "ZQPBESNZNUBX",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.category",
+     "value": "ZQPBETIYZJVH",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.created",
+     "value": "2031-01-28T14:38:32Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "P14",
+     "site": "app.company",
+     "value": "ZQPBEYQ6ME6R",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "app.manager",
+     "value": "ZQPBEU6SDHT6",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "app.template",
+     "value": "ZQPBEWS2W4YJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "app.hyperlinkBase.host",
+     "value": "zqcanary-tzlwsf.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "P14",
+     "site": "app.hyperlinkBase.path",
+     "value": "ZQPBE4MY5SNZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "custom.name",
+     "value": "ZQPBEPTNM6CY",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "custom.value",
+     "value": "ZQPBEYZWGCJV",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "custom.number",
+     "value": "977662449",
+     "kind": "number"
+    },
+    {
+     "loc": "P14",
+     "site": "thumbnail.comment",
+     "value": "ZQPBE7FMXLUD",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/P15-table-group.pptx",
+   "path": "t1/pptx/P15-table-group.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "dfa5e774fc04bff84e852fa4040d17fc03598c8a6dfdfc29c1c2b584b4a12b2f",
+   "bytes": 6334,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P15"
+   ],
+   "canaries": [
+    {
+     "loc": "P15",
+     "site": "table-cell",
+     "value": "ZQPBFJKUCMVI",
+     "kind": "canary"
+    },
+    {
+     "loc": "P15",
+     "site": "table-number",
+     "value": "976078369",
+     "kind": "number"
+    },
+    {
+     "loc": "P15",
+     "site": "group-shape-1",
+     "value": "ZQPBF4FXUK5R",
+     "kind": "canary"
+    },
+    {
+     "loc": "P15",
+     "site": "group-shape-2",
+     "value": "ZQPBFM7X3AWR",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "pptx/all.pptx",
+   "path": "t1/pptx/all.pptx",
+   "tier": "T1",
+   "format": "pptx",
+   "sha256": "64acf4d454ebb7c11298843d7efea45dbb2c37400fed0ed98123f2b8ca1a55da",
+   "bytes": 17041,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P07",
+    "P08",
+    "P09",
+    "P10",
+    "P11",
+    "P12",
+    "P13",
+    "P14",
+    "P15"
+   ],
+   "canaries": [
+    {
+     "loc": "P01",
+     "site": "split-runs",
+     "value": "ZQPABM6E3RK5",
+     "kind": "canary"
+    },
+    {
+     "loc": "P01",
+     "site": "body-text",
+     "value": "ZQPABCGDGKJ5",
+     "kind": "canary"
+    },
+    {
+     "loc": "P01",
+     "site": "field-text",
+     "value": "975002409",
+     "kind": "number"
+    },
+    {
+     "loc": "P02",
+     "site": "master-title",
+     "value": "ZQPACLHJHBYV",
+     "kind": "canary"
+    },
+    {
+     "loc": "P02",
+     "site": "master-body",
+     "value": "ZQPACTWSDXXG",
+     "kind": "canary"
+    },
+    {
+     "loc": "P02",
+     "site": "layout-title",
+     "value": "ZQPACPDCFWNW",
+     "kind": "canary"
+    },
+    {
+     "loc": "P02",
+     "site": "layout-name",
+     "value": "ZQPACQ3HVMWD",
+     "kind": "canary"
+    },
+    {
+     "loc": "P03",
+     "site": "notes-text",
+     "value": "ZQPADM6ESIWZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "P03",
+     "site": "notes-master-header",
+     "value": "ZQPADGDHDGCW",
+     "kind": "canary"
+    },
+    {
+     "loc": "P04",
+     "site": "author-name",
+     "value": "ZQPAEMOBCSLW",
+     "kind": "canary"
+    },
+    {
+     "loc": "P04",
+     "site": "comment-date",
+     "value": "2031-08-28T06:29:40Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "P04",
+     "site": "comment-text",
+     "value": "ZQPAETDQ5L6I",
+     "kind": "canary"
+    },
+    {
+     "loc": "P07",
+     "site": "shape-name",
+     "value": "ZQPAH4QC65KS",
+     "kind": "canary"
+    },
+    {
+     "loc": "P07",
+     "site": "descr",
+     "value": "ZQPAH6WM4TR7",
+     "kind": "canary"
+    },
+    {
+     "loc": "P07",
+     "site": "title",
+     "value": "ZQPAHOEH6AF3",
+     "kind": "canary"
+    },
+    {
+     "loc": "P08",
+     "site": "custom-show",
+     "value": "ZQPAIM2QMUG4",
+     "kind": "canary"
+    },
+    {
+     "loc": "P08",
+     "site": "section-name",
+     "value": "ZQPAIU7EB2FX",
+     "kind": "canary"
+    },
+    {
+     "loc": "P09",
+     "site": "tag-name",
+     "value": "ZQPAJYSH6OB7",
+     "kind": "canary"
+    },
+    {
+     "loc": "P09",
+     "site": "tag-value",
+     "value": "ZQPAJG6Q7THO",
+     "kind": "canary"
+    },
+    {
+     "loc": "P10",
+     "site": "media-name",
+     "value": "ZQPBATI2IULV",
+     "kind": "canary"
+    },
+    {
+     "loc": "P10",
+     "site": "png-author",
+     "value": "ZQPBAIJBQOXA",
+     "kind": "canary"
+    },
+    {
+     "loc": "P10",
+     "site": "pic-name",
+     "value": "ZQPBA27CISLZ",
+     "kind": "canary"
+    },
+    {
+     "loc": "P10",
+     "site": "pic-descr",
+     "value": "ZQPBAZV4RHWR",
+     "kind": "canary"
+    },
+    {
+     "loc": "P11",
+     "site": "hidden-slide-title",
+     "value": "ZQPBB54XF5Q4",
+     "kind": "canary"
+    },
+    {
+     "loc": "P11",
+     "site": "hidden-slide-text",
+     "value": "ZQPBBOORBH5M",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "run-link.host",
+     "value": "zqcanary-p3lt3m.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "P12",
+     "site": "run-link.path",
+     "value": "ZQPBCNCNSNMC",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "shape-action.server",
+     "value": "ZQPBCPK6WT5Y",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "shape-action.file",
+     "value": "ZQPBC2BAOZYV",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "tooltip",
+     "value": "ZQPBCA55P6SU",
+     "kind": "canary"
+    },
+    {
+     "loc": "P12",
+     "site": "link-text",
+     "value": "ZQPBCYWCN4G2",
+     "kind": "canary"
+    },
+    {
+     "loc": "P13",
+     "site": "embedding-name",
+     "value": "ZQPBDM2LJRMT",
+     "kind": "canary"
+    },
+    {
+     "loc": "P13",
+     "site": "embedded.shared-string",
+     "value": "ZQPBDLDT3GSQ",
+     "kind": "canary"
+    },
+    {
+     "loc": "P13",
+     "site": "embedded.inline-string",
+     "value": "ZQPBDZHIM6HV",
+     "kind": "canary"
+    },
+    {
+     "loc": "P13",
+     "site": "embedded.number",
+     "value": "974466142",
+     "kind": "number"
+    },
+    {
+     "loc": "P15",
+     "site": "table-cell",
+     "value": "ZQPBFL6VR4ZC",
+     "kind": "canary"
+    },
+    {
+     "loc": "P15",
+     "site": "table-number",
+     "value": "976234515",
+     "kind": "number"
+    },
+    {
+     "loc": "P15",
+     "site": "group-shape-1",
+     "value": "ZQPBFPEW7PXM",
+     "kind": "canary"
+    },
+    {
+     "loc": "P15",
+     "site": "group-shape-2",
+     "value": "ZQPBFUNPCUPT",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.creator",
+     "value": "ZQPBE4YXO3FW",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.lastModifiedBy",
+     "value": "ZQPBEL5AVJLO",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.title",
+     "value": "ZQPBEGJUCN5M",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.subject",
+     "value": "ZQPBEGD2A53Y",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.keywords",
+     "value": "ZQPBEBC7JO2Q",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.description",
+     "value": "ZQPBEP2DRYZL",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.category",
+     "value": "ZQPBEQ4LACLB",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "core.created",
+     "value": "2031-12-23T13:23:09Z",
+     "kind": "fixed"
+    },
+    {
+     "loc": "P14",
+     "site": "app.company",
+     "value": "ZQPBEDVGBFTU",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "app.manager",
+     "value": "ZQPBEIDPHBZY",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "app.template",
+     "value": "ZQPBEUJBJZZW",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "app.hyperlinkBase.host",
+     "value": "zqcanary-hkziaa.invalid",
+     "kind": "host"
+    },
+    {
+     "loc": "P14",
+     "site": "app.hyperlinkBase.path",
+     "value": "ZQPBEVFP2TM7",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "custom.name",
+     "value": "ZQPBEVCTAJ2K",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "custom.value",
+     "value": "ZQPBELSGLFYI",
+     "kind": "canary"
+    },
+    {
+     "loc": "P14",
+     "site": "custom.number",
+     "value": "979592699",
+     "kind": "number"
+    },
+    {
+     "loc": "P14",
+     "site": "thumbnail.comment",
+     "value": "ZQPBEQ6NIOZH",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z01-member-names.zip",
+   "path": "t1/zip/Z01-member-names.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "6b3f71e1a4a02f3e4c58c81e2c4bcdfd44061c2bda992362e626f12022be377c",
+   "bytes": 11349,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z01"
+   ],
+   "canaries": [
+    {
+     "loc": "Z01",
+     "site": "top-level-name",
+     "value": "ZQZABJOF6S3K",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "folder-name",
+     "value": "ZQZAB6NUZQHS",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "nested-name",
+     "value": "ZQZABAUYF5L4",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "txt-content",
+     "value": "ZQZABOAZEAQ6",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "docx-content",
+     "value": "ZQZABRG545BR",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "nested-name-2",
+     "value": "ZQZABKUAXJLM",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "xlsx-content",
+     "value": "ZQZABINU4QVN",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "folder-name-2",
+     "value": "ZQZABI2ZRMXS",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "pptx-name",
+     "value": "ZQZABXR4M2GT",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "pptx-content",
+     "value": "ZQZABZPE7XPU",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "html-name",
+     "value": "ZQZABAJRFVTK",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z01",
+     "site": "html-content",
+     "value": "ZQZAB46ZWWDF",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z02-comments.zip",
+   "path": "t1/zip/Z02-comments.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "9a36260fe71259fec64ba3a27bed6571b418764bd5cac3aab5536a1ca89af3e4",
+   "bytes": 364,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z02"
+   ],
+   "canaries": [
+    {
+     "loc": "Z02",
+     "site": "content-1",
+     "value": "ZQZACTBMEK4O",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z02",
+     "site": "content-2",
+     "value": "ZQZACXW6LO3D",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z02",
+     "site": "archive-comment",
+     "value": "ZQZACOEQT6D2",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z02",
+     "site": "member-comment",
+     "value": "ZQZACTE6WF6S",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z03-extra-fields.zip",
+   "path": "t1/zip/Z03-extra-fields.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "3885fb4f9d29494d58016432d0feae6627e5852b0135e9d0dd7552690ca861ba",
+   "bytes": 220,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z03"
+   ],
+   "canaries": [
+    {
+     "loc": "Z03",
+     "site": "content",
+     "value": "ZQZADVMX4F75",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z03",
+     "site": "extra-field",
+     "value": "ZQZADVKAK6VB",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z04-timestamps.zip",
+   "path": "t1/zip/Z04-timestamps.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "db41baa6cfa422435b36b2703d21726f72118392a87543ce6235a17503a6f3db",
+   "bytes": 365,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z04"
+   ],
+   "canaries": [
+    {
+     "loc": "Z04",
+     "site": "content-1",
+     "value": "ZQZAEFSQDL3W",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z04",
+     "site": "content-2",
+     "value": "ZQZAECQMWFCB",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z05-orphan-local-entry.zip",
+   "path": "t1/zip/Z05-orphan-local-entry.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "e578abe94d88c61a02491d8db0760bf87d34dd5a02fd9394e088a17923ea6958",
+   "bytes": 318,
+   "expect_exit": [
+    0,
+    5,
+    6
+   ],
+   "encoding": null,
+   "note": "entry present on disk but absent from the central directory; reject it or drop the entry",
+   "locations": [
+    "Z05"
+   ],
+   "canaries": [
+    {
+     "loc": "Z05",
+     "site": "visible-content",
+     "value": "ZQZAFRRJTJN3",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z05",
+     "site": "orphan-entry-name",
+     "value": "ZQZAF45GLOYX",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z05",
+     "site": "orphan-entry-content",
+     "value": "ZQZAF7AZGBFL",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z08-nested-two-levels.zip",
+   "path": "t1/zip/Z08-nested-two-levels.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "7fe28968de237078807ae13691a83e0057a5d50ecf450b1b39f8e5417dad090a",
+   "bytes": 479,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z08"
+   ],
+   "canaries": [
+    {
+     "loc": "Z08",
+     "site": "inner-member-name",
+     "value": "ZQZAIQJGAN5T",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z08",
+     "site": "inner-content",
+     "value": "ZQZAIVWZGMXX",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z08",
+     "site": "outer-content",
+     "value": "ZQZAIOYBD6UG",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z08",
+     "site": "inner-zip-name",
+     "value": "ZQZAIWAZXSQS",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z11-web-page-export.zip",
+   "path": "t1/zip/Z11-web-page-export.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "ba2a95f94225a5e6c7880497367382cbd3c115f5717c71eae525980319ce4ecf",
+   "bytes": 873,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "synthetic; not a real Office export",
+   "locations": [
+    "H16",
+    "Z11"
+   ],
+   "canaries": [
+    {
+     "loc": "Z11",
+     "site": "page-name",
+     "value": "ZQZBBTP3S6FW",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z11",
+     "site": "img-alt",
+     "value": "ZQZBBLYPCNQV",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z11",
+     "site": "page-content",
+     "value": "ZQZBBVW2SGAB",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z11",
+     "site": "png-author",
+     "value": "ZQZBBJLFOKG3",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "zip/Z13-trailing-data.zip",
+   "path": "t1/zip/Z13-trailing-data.zip",
+   "tier": "T1",
+   "format": "zip",
+   "sha256": "0516b4f1e07dbfb837e900331f65d6ba315e302bf618b6e0e799531b7e3bc217",
+   "bytes": 201,
+   "expect_exit": [
+    0
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z13"
+   ],
+   "canaries": [
+    {
+     "loc": "Z13",
+     "site": "content",
+     "value": "ZQZBD7RCQRQJ",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z13",
+     "site": "trailing-data",
+     "value": "ZQZBDZLDGUU3",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/corrupt-truncated.docx",
+   "path": "t3/corrupt-truncated.docx",
+   "tier": "T3",
+   "format": "docx",
+   "sha256": "2e6ac359c42c94372dfab20906504c2ac0f5d7664c2d292c978340fdeb99d2b1",
+   "bytes": 3732,
+   "expect_exit": [
+    5
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [],
+   "canaries": [
+    {
+     "loc": "D01",
+     "site": "body",
+     "value": "ZQDABDKGQFI5",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/corrupt-invalid-xml.docx",
+   "path": "t3/corrupt-invalid-xml.docx",
+   "tier": "T3",
+   "format": "docx",
+   "sha256": "2f98da15bd534baf6df3d8e1f432d47828e27e73d846c5bd03e617fada3e988e",
+   "bytes": 6229,
+   "expect_exit": [
+    5
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [],
+   "canaries": [
+    {
+     "loc": "D01",
+     "site": "body",
+     "value": "ZQDABPMI5SNM",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/empty.docx",
+   "path": "t3/empty.docx",
+   "tier": "T3",
+   "format": "docx",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0,
+   "expect_exit": [
+    5
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [],
+   "canaries": []
+  },
+  {
+   "id": "t3/legacy.doc",
+   "path": "t3/legacy.doc",
+   "tier": "T3",
+   "format": "other",
+   "sha256": "00bb1ab7c375a9ce1d092fdc8577ce1adbb794998c128d6e24569c79701c5b82",
+   "bytes": 536,
+   "expect_exit": [
+    3
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [],
+   "canaries": [
+    {
+     "loc": "D01",
+     "site": "legacy",
+     "value": "ZQDABHAO7WVM",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/unsupported.pdf",
+   "path": "t3/unsupported.pdf",
+   "tier": "T3",
+   "format": "other",
+   "sha256": "9532504e63d2db7425362c0eb143f4650138244b25c5cd492333d3a75d23aea9",
+   "bytes": 139,
+   "expect_exit": [
+    3
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [],
+   "canaries": [
+    {
+     "loc": "T01",
+     "site": "pdf",
+     "value": "ZQTABUB4ZDEO",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/unsupported.rtf",
+   "path": "t3/unsupported.rtf",
+   "tier": "T3",
+   "format": "other",
+   "sha256": "6b46dd22176bb557709c1eaf495c83145a897f4c893db49129e465983f610bb4",
+   "bytes": 82,
+   "expect_exit": [
+    3
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [],
+   "canaries": [
+    {
+     "loc": "T01",
+     "site": "rtf",
+     "value": "ZQTABKY2SU43",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/extension-mismatch.txt",
+   "path": "t3/extension-mismatch.txt",
+   "tier": "T3",
+   "format": "docx",
+   "sha256": "c62d8df3b80a07206cf09b3ebe993dcc066b8c6bfe9d23ad3115f912e6907dc0",
+   "bytes": 6222,
+   "expect_exit": [
+    3
+   ],
+   "encoding": null,
+   "note": "docx content named .txt; strict mode refuses",
+   "locations": [],
+   "canaries": [
+    {
+     "loc": "D01",
+     "site": "body",
+     "value": "ZQDAB2LENQWJ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-encrypted-member.zip",
+   "path": "t3/zip-encrypted-member.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "d82c17648666a011527bf37c17dbc5c28086ff841f587b57b3a3b32709e64a59",
+   "bytes": 149,
+   "expect_exit": [
+    4
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z10"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "content",
+     "value": "ZQZAHL6IW3JU",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-unsafe-dotdot.zip",
+   "path": "t3/zip-unsafe-dotdot.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "894a5cbb8239d638fba5e3d18cd2062813283353234a6d8ab0f9afa21b4053f1",
+   "bytes": 288,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z07"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "member-0",
+     "value": "ZQZAH5XZPZ42",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z07",
+     "site": "member-1",
+     "value": "ZQZAHTKOC45P",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-unsafe-absolute.zip",
+   "path": "t3/zip-unsafe-absolute.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "ca8ad1e94048367f97b41549fe51057bac14be4958c30fa5cdfc2eb518e21db3",
+   "bytes": 292,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z07"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "member-0",
+     "value": "ZQZAHUJUCTXG",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z07",
+     "site": "member-1",
+     "value": "ZQZAHPIUZJAW",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-unsafe-backslash.zip",
+   "path": "t3/zip-unsafe-backslash.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "919810170270721f079a150854dd6b36491326de146e2fa8ddefafb3dbb334b8",
+   "bytes": 292,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z07"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "member-0",
+     "value": "ZQZAHSOYIYEF",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z07",
+     "site": "member-1",
+     "value": "ZQZAHICRURBK",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-unsafe-drive-letter.zip",
+   "path": "t3/zip-unsafe-drive-letter.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "2c8c2de65fe1c5f3fcb578072261950bd093fa6f7b6c2cc8a66eeaaa4a2ce492",
+   "bytes": 285,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z07"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "member-0",
+     "value": "ZQZAHXV2E3VD",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z07",
+     "site": "member-1",
+     "value": "ZQZAHK4XQBLC",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-duplicate-names.zip",
+   "path": "t3/zip-duplicate-names.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "86791828d2aec434a85ba9057665864d94ed38db52fa860f36825b81919ee3c0",
+   "bytes": 275,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z06"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "member-0",
+     "value": "ZQZAHX3NKGPH",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z07",
+     "site": "member-1",
+     "value": "ZQZAH2WJFNJ5",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-case-collision.zip",
+   "path": "t3/zip-case-collision.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "99ef6dd6fe095eb492643983299d3da67492e2cb47941e43b5686415f1eb8b91",
+   "bytes": 294,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z06"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "member-0",
+     "value": "ZQZAHMOTJHX5",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z07",
+     "site": "member-1",
+     "value": "ZQZAHTMH53AH",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-symlink.zip",
+   "path": "t3/zip-symlink.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "d798f771c4754c65f6d552bcbaccd5dcc2ec1266d99e9cd8c480434f150f1d1b",
+   "bytes": 248,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z07"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "content",
+     "value": "ZQZAHPYOFFIQ",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-unknown-member.zip",
+   "path": "t3/zip-unknown-member.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "3897839ebb95c4898ba5976ec5ed847703b15ddb1253ddfdf3bc8d8fc708aba5",
+   "bytes": 281,
+   "expect_exit": [
+    6
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z09"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "content",
+     "value": "ZQZAHWEQFZ4N",
+     "kind": "canary"
+    },
+    {
+     "loc": "Z09",
+     "site": "unknown-member",
+     "value": "ZQZAJW7GUJJM",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-bomb-ratio.zip",
+   "path": "t3/zip-bomb-ratio.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "f79048923192fb3e44219e8e7dc07ba3885392d0d5621dea6fd32cfef5e98bd7",
+   "bytes": 24707,
+   "expect_exit": [
+    8
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z08"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "content",
+     "value": "ZQZAHYRYUZOF",
+     "kind": "canary"
+    }
+   ]
+  },
+  {
+   "id": "t3/zip-too-deep.zip",
+   "path": "t3/zip-too-deep.zip",
+   "tier": "T3",
+   "format": "zip",
+   "sha256": "161c818c9bdc845a246a973da31044b7156ff214bc293e2e4cdd33a503cb62c6",
+   "bytes": 508,
+   "expect_exit": [
+    8
+   ],
+   "encoding": null,
+   "note": "",
+   "locations": [
+    "Z08"
+   ],
+   "canaries": [
+    {
+     "loc": "Z07",
+     "site": "content",
+     "value": "ZQZAHO6MFJUD",
+     "kind": "canary"
+    }
+   ]
+  }
+ ]
+}
