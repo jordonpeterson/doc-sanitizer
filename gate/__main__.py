@@ -48,6 +48,9 @@ def main(argv=None) -> int:
     bl.add_argument("--old", help="check: previous baseline file")
     bl.add_argument("--new", help="check: proposed baseline file (default baseline.json)")
     sub.add_parser("catalog", help="print hiding places and checks")
+    ins = sub.add_parser("inspect", help="show what a fixture plants and, optionally, write an output that passes")
+    ins.add_argument("fixture", help="fixture id or unique prefix, e.g. docx/D05")
+    ins.add_argument("--ideal", metavar="PATH", help="write this fixture's ideal output (the gate's golden twin) to PATH")
     args = ap.parse_args(argv)
 
     if args.cmd == "run":
@@ -78,6 +81,28 @@ def main(argv=None) -> int:
                 print(f"  + {e['check']}  {e['fixture']}  @ {e['location']}")
             return 1
         print(f"baseline ok: {len(old)} -> {len(new)} entries, nothing added")
+        return 0
+    if args.cmd == "inspect":
+        from .fixtures import build
+        manifest = build.load_manifest(ROOT / "fixtures")
+        matches = [f for f in manifest["fixtures"] if f["id"] == args.fixture] or \
+                  [f for f in manifest["fixtures"] if f["id"].startswith(args.fixture)]
+        if len(matches) != 1:
+            print(f"{len(matches)} fixtures match {args.fixture!r}: {[f['id'] for f in matches][:8]}", file=sys.stderr)
+            return 2
+        fx = matches[0]
+        print(f"{fx['id']}   fixtures/{fx['path']}   {fx['bytes']} bytes")
+        print(f"  tier {fx['tier']}, format {fx['format']}, expected exit {' or '.join(map(str, fx['expect_exit']))}"
+              + (f", encoding {fx['encoding']}" if fx["encoding"] else "") + (f"\n  note: {fx['note']}" if fx["note"] else ""))
+        print(f"  {len(fx['canaries'])} canaries planted (location / site / kind / value):")
+        for c in fx["canaries"]:
+            print(f"    {c['loc']}  {c['site']:<28} {c['kind']:<16} {c['value']}")
+        if args.ideal:
+            if fx["tier"] != "T1":
+                print("  no ideal output: this input must be refused", file=sys.stderr)
+                return 2
+            Path(args.ideal).write_bytes(build.render_golden(build.spec_by_id(fx["id"]), manifest["seed"]))
+            print(f"  ideal output written to {args.ideal} (one output that passes; yours need not match it byte for byte)")
         return 0
     if args.cmd == "catalog":
         from . import catalog

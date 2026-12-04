@@ -121,8 +121,8 @@ def format_scoreboard(board: dict) -> str:
              "none = not handled yet · ---- = no fixture yet"]
     for fmt, row in board.items():
         cells = [f"{loc} {status}" for loc, status in row.items() if status != "skip"]
-        if not cells:
-            continue
+        if not any(status not in ("skip", "----") for status in row.values()):
+            continue        # nothing of this format was in the run
         counted = [s for s in row.values() if s not in ("----", "skip")]
         clean = sum(1 for s in counted if s == "clean")
         lines.append(f"  {fmt:<5}{clean:>3}/{len(counted)} clean, {sum(1 for s in row.values() if s == '----')} without a fixture")

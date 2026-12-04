@@ -28,7 +28,7 @@ jobs:
           LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: |
           changed=$(git diff --name-only "HEAD...refs/remotes/pr/head")
-          protected=$(printf '%s\n' "$changed" | grep -E '^(gate/|fixtures/|contract/|reference/|docs/|\.github/|Makefile$|gate\.toml$|AGENTS\.md$|CLAUDE\.md$)' || true)
+          protected=$(printf '%s\n' "$changed" | grep -E '^(gate/|fixtures/|contract/|reference/|docs/|\.github/|Makefile$|gate\.toml$|AGENTS\.md$|CLAUDE\.md$|next-step\.md$)' || true)
           if [ -n "$protected" ] && ! printf '%s' "$LABELS" | grep -q '"pipeline-change"'; then
             echo "::error::This pull request changes the test pipeline. The builder may only change sanitizer/, baseline.json (shrinking), MILESTONES.md and gate-issues/."
             printf '%s\n' "$protected"

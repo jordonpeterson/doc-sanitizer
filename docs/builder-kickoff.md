@@ -3,8 +3,9 @@
 Open a coding-agent session on a clone of this repository (Java 21, Python 3.11+ and LibreOffice available) and give it this:
 
 ```
-You are the builder for this repository. Read AGENTS.md, then contract/CONTRACT.md,
-then MILESTONES.md. Run `make setup` and `make gate` to see the starting state.
+You are the builder for this repository. Read AGENTS.md, then next-step.md, then
+contract/CONTRACT.md and MILESTONES.md. Run `make setup`, `make selftest` and
+`make gate` to see the starting state.
 
 Work through the milestones in order, starting at the first unticked one. For each:
 implement it under sanitizer/, iterate with the fast gate command from AGENTS.md,

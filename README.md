@@ -12,6 +12,7 @@ reference/    a deliberately leaky sanitizer, to prove the checks can fail
 sanitizer/    the tool itself (Java) - empty until the builder starts
 baseline.json known failures; may only shrink
 AGENTS.md     instructions for the agent that builds the sanitizer
+next-step.md  for that agent: test data, how its tool is run, how to verify, first session
 MILESTONES.md the order of work
 docs/         design, checks, decisions, format notes
 ```
@@ -37,7 +38,7 @@ make gate       # run the gate against sanitizer/ (every fixture is "pending" un
 
 ## The two roles
 
-**Builder** (an agent, or a person): works only in `sanitizer/`, follows `AGENTS.md` and `MILESTONES.md`, runs `make gate`, and shrinks `baseline.json` as fixtures turn green. Start one with the prompt in `docs/builder-kickoff.md`.
+**Builder** (an agent, or a person): works only in `sanitizer/`, follows `AGENTS.md`, `next-step.md` and `MILESTONES.md`, runs `make gate`, and shrinks `baseline.json` as fixtures turn green. Start one with the prompt in `docs/builder-kickoff.md`.
 
 **Pipeline owner:** owns `gate/`, `fixtures/`, `contract/`. Changes to them go in separate pull requests labelled `pipeline-change`. Disputes from the builder arrive as files in `gate-issues/`.
 

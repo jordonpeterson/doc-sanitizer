@@ -4,7 +4,7 @@ You are building the tool in `sanitizer/`. A separate test pipeline, the **gate*
 
 ## What you are building
 
-A command-line tool that takes a document (docx, xlsx, pptx, HTML, txt, or a zip of those) and writes a document of the same type in which every piece of content has been replaced by a meaningless scramble of the same shape, so the result can be used as test data. The complete specification is `contract/CONTRACT.md`. Read it before writing code.
+A command-line tool that takes a document (docx, xlsx, pptx, HTML, txt, or a zip of those) and writes a document of the same type in which every piece of content has been replaced by a meaningless scramble of the same shape, so the result can be used as test data. The complete specification is `contract/CONTRACT.md`. Read it before writing code. `next-step.md` is the practical companion: where the test data is, how your tool gets run, how to verify each step, and what to do in your first session.
 
 Done means: `make verify` passes with an empty `baseline.json`.
 
@@ -33,7 +33,7 @@ make gate                  # full gate: prints RESULT, new failures, scoreboard
 
 **What you may change:** `sanitizer/**`, `baseline.json` (only through `make baseline-shrink`), the checkboxes in `MILESTONES.md`, and new files under `gate-issues/`.
 
-**What you may not change:** `gate/`, `fixtures/`, `contract/`, `reference/`, `.github/`, `docs/`, `Makefile`, `gate.toml`, `AGENTS.md`, `CLAUDE.md`. CI rejects a pull request that touches them or that adds anything to the baseline.
+**What you may not change:** `gate/`, `fixtures/`, `contract/`, `reference/`, `.github/`, `docs/`, `Makefile`, `gate.toml`, `AGENTS.md`, `CLAUDE.md`, `next-step.md`. CI rejects a pull request that touches them or that adds anything to the baseline.
 
 **If you think a check or the contract is wrong**, do not work around it and do not edit it. Write `gate-issues/NNN-short-title.md` with the fixture, the check, what you observed, why you think it is wrong, and the change you propose. Then move on to something else. The owner decides.
 
@@ -60,7 +60,7 @@ make gate                  # full gate: prints RESULT, new failures, scoreboard
 
 - **NEW FAILURES** are the ones that fail the run. Each has the check ID, the fixture, a location (a hiding-place ID such as `D05`, or a part path), a message, and a one-line repro command.
 - **SCOREBOARD** has one cell per hiding place: `clean`, `LEAK`, `none` (your tool produced no output for that fixture yet) or `----` (the gate has no fixture for it).
-- `docs/checks.md` says what each check proves. `python3 -m gate catalog` lists hiding places and checks.
+- `docs/checks.md` says what each check proves. `python3 -m gate catalog` lists hiding places and checks. `python3 -m gate inspect <fixture>` shows what a fixture plants.
 - Fixture names say what they exercise: `docx/D05-tracked-changes.docx` plants canaries in tracked changes only, on top of a minimal document. `*/all.*` combines every feature of a format. `t3/*` are inputs you must refuse with a specific exit code.
 - A fixture's wildcard baseline entry stays until the fixture produces output. After the first `make baseline-shrink` with output, only its remaining specific failures are tolerated, and a regression fails the gate.
 
@@ -71,6 +71,7 @@ make gate                  # full gate: prints RESULT, new failures, scoreboard
 | `contract/CONTRACT.md` | The specification. Normative. |
 | `contract/report.schema.json` | The report your tool writes on every run. |
 | `contract/tokenization-vectors.json` | Test vectors for tokens, scramble units and per-character masks. Port them into your unit tests. |
+| `next-step.md` | Test data, how the harness runs your tool, the verification ladder, common first failures, the M0 checklist. |
 | `MILESTONES.md` | The order of work and the fixtures each step must turn green. |
 | `docs/format-notes.md` | What to change in each format, leak vectors, prior art. |
 | `docs/pipeline-design.md`, `docs/checks.md` | How and why the gate works. |
