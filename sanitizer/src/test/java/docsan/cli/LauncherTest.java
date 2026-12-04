@@ -69,7 +69,7 @@ public class LauncherTest {
             Proc p = launch(launcher(), s, s.args());
             Check.eq(70, p.exit(), "exit");
             Check.eq("", p.stdout(), "stdout");
-            Check.eq("docsan: E7001 2\n", p.stderr(), "stderr");
+            Check.eq("docsan: E7001 5\n", p.stderr(), "stderr: stopped at step 5, the first not built");
             byte[] report = Files.readAllBytes(s.report);
             Check.eq(List.of(), SchemaCheck.report().validate(report), "schema");
             Check.eq("INTERNAL_ERROR", ((Map<?, ?>) MiniJson.parse(report)).get("status"), "status");

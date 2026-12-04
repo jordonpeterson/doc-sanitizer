@@ -1,30 +1,86 @@
 package docsan.cli;
 
+import docsan.core.Blob;
 import docsan.core.ExitCode;
 import docsan.core.Options;
+import docsan.core.RunContext;
 import docsan.core.SanitizeException;
+import docsan.detect.DetectedType;
+import docsan.detect.Detection;
+import docsan.detect.TypeDetector;
 import docsan.log.Log;
 import docsan.log.LogCode;
 import docsan.report.ReportBuilder;
+import docsan.report.WarningCode;
+import docsan.scramble.RunKey;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.regex.Pattern;
 
 /**
- * One run, from arguments to the report (PLAN.md 2.3). M0-1 builds step 1 (arguments) and step 8 (the report,
- * written on every path); every valid invocation then ends with exit 70 because detection and the handlers
- * do not exist yet.
+ * One run, from arguments to the move (PLAN.md 2.3). Built so far: step 1 (arguments), 2 (key), 3 (hash the
+ * input into a blob), 4 (detection and the extension check), 8 (report, on every path), 9 (the atomic move) and
+ * 10 (the run's temporary directory deleted on every path). Steps 5 to 7 are {@link Stages}; until they exist every
+ * supported input ends with exit 70.
  */
 public final class RunController {
     /** PLAN.md 2.3 step numbers, logged with {@link LogCode#NOT_IMPLEMENTED}. */
-    static final int STEP_KEY = 2;
+    static final int STEP_TRANSFORM = 5;
+    /** {@code detected_type} until detection has answered (a limit can stop it first). A word of the schema. */
+    static final String UNDETECTED = "unknown";
+    /** What the report schema accepts as {@code output.relative_path}. */
+    private static final Pattern EXPRESSIBLE = Pattern.compile("out(\\.[A-Za-z0-9]+)?");
+
+    /** Everything steps 5 to 7 get. */
+    record Run(Options options, RunContext context, RunKey key, Blob input, DetectedType type, ReportBuilder report) {
+    }
+
+    /**
+     * The finished output of steps 5 to 7: a file in the run's temporary directory, complete and closed, and the
+     * code it comes with ({@link ExitCode#OK} or {@link ExitCode#OK_WITH_OMISSIONS}). The stages have also filled
+     * the report's parts and self-leak check.
+     */
+    record Produced(Path file, ExitCode code) {
+        Produced {
+            if (file == null || code == null || !code.producesOutput()) {
+                throw new IllegalArgumentException("a produced output needs a file and a success code");
+            }
+        }
+    }
+
+    /** Steps 5 to 7 of PLAN.md 2.3: collect, transform, self-check. */
+    @FunctionalInterface
+    interface Stages {
+        Produced run(Run run) throws SanitizeException, IOException;
+    }
+
+    /** Not built yet: every supported input stops here. */
+    static final Stages NOT_BUILT = run -> {
+        throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.NOT_IMPLEMENTED, STEP_TRANSFORM);
+    };
 
     private final Path cwd;
     private final Path tmpDir;
+    private final Stages stages;
 
     public RunController(Path cwd, Path tmpDir) {
+        this(cwd, tmpDir, NOT_BUILT);
+    }
+
+    RunController(Path cwd, Path tmpDir, Stages stages) {
         this.cwd = cwd;
         this.tmpDir = tmpDir;
+        this.stages = stages;
     }
 
     /** Runs to the end and returns the process exit status. Writes nothing to stdout. */
@@ -43,22 +99,154 @@ public final class RunController {
 
         ReportBuilder report = new ReportBuilder();
         ExitCode code;
+        RunContext ctx = null;
         try {
             report.config(options);
-            code = execute(options, report);
+            try {
+                ctx = RunContext.create(options.tmpDir());
+            } catch (IOException e) {
+                throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.TEMP_DIR_FAILED);
+            }
+            Produced produced = execute(options, ctx, report);
+            return deliver(options, report, produced, start);
         } catch (SanitizeException e) {
             Log.event(e.reason(), e.numbers());
             code = e.code();
+        } catch (IOException e) {
+            Log.event(LogCode.IO_ERROR);
+            code = ExitCode.INTERNAL_ERROR;
         } catch (RuntimeException | Error e) {
             Log.crash(e);
             code = ExitCode.INTERNAL_ERROR;
+        } finally {
+            // Step 10. Nothing in the output directory came from here unless step 9 completed.
+            if (ctx != null) {
+                ctx.close();
+            }
         }
         return finish(options, report, code, start);
     }
 
-    /** Steps 2 to 7 and 9. Not built yet. */
-    private ExitCode execute(Options options, ReportBuilder report) throws SanitizeException {
-        throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.NOT_IMPLEMENTED, STEP_KEY);
+    /** Steps 2 to 7. */
+    private Produced execute(Options options, RunContext ctx, ReportBuilder report)
+            throws SanitizeException, IOException {
+        // Step 2: the key.
+        RunKey key = options.seeded() ? RunKey.fromSeed(readSeed(options.seedFile())) : RunKey.random();
+
+        // Step 3: read the input once, read-only, hashing it on the way into a blob.
+        MessageDigest sha = sha256();
+        Blob input;
+        try (InputStream in = new DigestInputStream(Files.newInputStream(options.input(), StandardOpenOption.READ), sha)) {
+            input = ctx.copy(in);
+        }
+        String inputSha = HexFormat.of().formatHex(sha.digest());
+        report.input(inputSha, input.length(), UNDETECTED, false);
+
+        // Step 4: detection by content; the extension is advisory.
+        Path fileName = options.input().getFileName();
+        String name = fileName == null ? "" : fileName.toString();
+        Detection d = TypeDetector.detect(input, name, TypeDetector.Level.TOP, options.limits());
+        DetectedType type = d.type();
+        boolean mismatch = type.supported() && type.mismatches(TypeDetector.extension(name));
+        report.input(inputSha, input.length(), type.wire(), mismatch);
+        if (type.refused()) {
+            throw new SanitizeException(type.exitCode(), d.reason(), d.numbers());
+        }
+        if (!type.supported()) {
+            throw new SanitizeException(ExitCode.UNSUPPORTED_TYPE, LogCode.TYPE_UNKNOWN_CONTENT);
+        }
+        if (mismatch) {
+            report.warning(WarningCode.EXTENSION_MISMATCH, null);
+            if (options.strictness() == Options.Strictness.STRICT) {
+                throw new SanitizeException(ExitCode.UNSUPPORTED_TYPE, LogCode.TYPE_EXTENSION_MISMATCH);
+            }
+        }
+        if (!EXPRESSIBLE.matcher(options.outputName()).matches()) {
+            throw new SanitizeException(ExitCode.UNSUPPORTED_TYPE, LogCode.TYPE_EXTENSION_UNEXPRESSIBLE);
+        }
+
+        // Steps 5 to 7.
+        Produced p = stages.run(new Run(options, ctx, key, input, type, report));
+        if (p == null || !p.file().startsWith(ctx.directory()) || !Files.isRegularFile(p.file(), LinkOption.NOFOLLOW_LINKS)) {
+            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.IO_ERROR);
+        }
+        return p;
+    }
+
+    /**
+     * Steps 8 and 9 for a run that produced an output: hash the finished file, write the report, then move the
+     * file into the output directory. The report is written first, so a run whose report cannot be written leaves
+     * no output. If the move fails, nothing in the output directory is touched and the report is rewritten as exit 70.
+     */
+    private int deliver(Options options, ReportBuilder report, Produced p, long start) throws IOException {
+        MessageDigest sha = sha256();
+        long size = 0;
+        try (InputStream in = Files.newInputStream(p.file(), StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                sha.update(buf, 0, n);
+                size += n;
+            }
+        }
+        report.output(HexFormat.of().formatHex(sha.digest()), size, options.outputName());
+        int written = finish(options, report, p.code(), start);
+        if (written != p.code().code()) {
+            return written;
+        }
+        try {
+            place(p.file(), options.outputDir().resolve(options.outputName()));
+        } catch (SanitizeException e) {
+            Log.event(e.reason(), e.numbers());
+            return finish(options, report, ExitCode.INTERNAL_ERROR, start);
+        }
+        return p.code().code();
+    }
+
+    /** Makes a hard link {@code target} to {@code file}; fails if {@code target} exists. */
+    @FunctionalInterface
+    interface Linker {
+        void link(Path target, Path file) throws IOException;
+    }
+
+    /**
+     * Step 9: puts {@code file} at {@code target} atomically, never replacing anything there. A hard link does both
+     * in one call. There is no fallback: a rename would replace a file that appeared after any check, so a
+     * filesystem without hard links ends the run with exit 70 and nothing placed.
+     */
+    static void place(Path file, Path target) throws SanitizeException {
+        place(file, target, (t, f) -> Files.createLink(t, f));
+    }
+
+    static void place(Path file, Path target, Linker linker) throws SanitizeException {
+        try {
+            linker.link(target, file);
+        } catch (FileAlreadyExistsException e) {
+            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.MOVE_TARGET_EXISTS);
+        } catch (UnsupportedOperationException | IOException | SecurityException e) {
+            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.MOVE_FAILED);
+        }
+    }
+
+    /** Seed bytes (CONTRACT 1.1: 1 byte to 1 MiB). Args checked the size; a file changed since is misuse too. */
+    private static byte[] readSeed(Path seed) throws SanitizeException {
+        try (InputStream in = Files.newInputStream(seed, StandardOpenOption.READ)) {
+            byte[] b = in.readNBytes((int) Args.MAX_SEED_BYTES + 1);
+            if (b.length < 1 || b.length > Args.MAX_SEED_BYTES) {
+                throw new SanitizeException(ExitCode.USAGE_ERROR, LogCode.USAGE_SEED_FILE);
+            }
+            return b;
+        } catch (IOException e) {
+            throw new SanitizeException(ExitCode.USAGE_ERROR, LogCode.USAGE_SEED_FILE);
+        }
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 missing", e);
+        }
     }
 
     /** Step 8: write the report; if it cannot be built for {@code code}, write the minimal one with exit 70. */

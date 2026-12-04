@@ -43,6 +43,25 @@ public class SourceTest {
                 "stdout or exception text");
     }
 
+    /**
+     * O5, PLAN.md 6 ("file creation only through RunContext"): the calls that create, write or move files appear only
+     * in the run's temporary directory ({@code RunContext}), the report writer, and the final move in the controller.
+     */
+    @Test
+    public void filesAreCreatedOnlyWhereAllowed() throws Exception {
+        Pattern p = Pattern.compile("Files\\.(createTempFile|createTempDirectory|createFile|createDirector(y|ies)"
+                + "|newOutputStream|newBufferedWriter|newByteChannel|write|writeString|createLink|createSymbolicLink"
+                + "|move|copy)\\(|new (java\\.io\\.)?(FileOutputStream|RandomAccessFile|FileWriter|PrintWriter)\\((?!java\\.io\\.FileDescriptor)"
+                + "|FileChannel\\.open\\(");
+        List<String> allowed = List.of("RunContext.java", "ReportBuilder.java", "RunController.java");
+        for (Path f : mainSources()) {
+            if (allowed.contains(f.getFileName().toString())) {
+                continue;
+            }
+            Check.isFalse(p.matcher(Files.readString(f)).find(), "file creation outside RunContext: " + f.getFileName());
+        }
+    }
+
     /** D12, AGENTS.md: JDK only. */
     @Test
     public void onlyJdkAndOwnImports() throws Exception {

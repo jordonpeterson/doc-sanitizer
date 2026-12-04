@@ -31,6 +31,11 @@ final class Sandbox implements AutoCloseable {
     private final byte[] inputBytes;
 
     Sandbox(String inputName) throws IOException {
+        this(inputName, Files.readAllBytes(TestPaths.resource("docsan/cli/plain.txt")));
+    }
+
+    /** A sandbox whose input is {@code bytes}, hand-made by the test. */
+    Sandbox(String inputName, byte[] bytes) throws IOException {
         root = TestPaths.tempDir();
         in = Files.createDirectory(root.resolve("in"));
         out = Files.createDirectory(root.resolve("out"));
@@ -38,7 +43,7 @@ final class Sandbox implements AutoCloseable {
         home = Files.createDirectory(root.resolve("home"));
         cwd = Files.createDirectory(root.resolve("cwd"));
         input = in.resolve(inputName);
-        inputBytes = Files.readAllBytes(TestPaths.resource("docsan/cli/plain.txt"));
+        inputBytes = bytes.clone();
         Files.write(input, inputBytes);
         seed = Files.write(root.resolve("seed.bin"), "any seed bytes".getBytes(StandardCharsets.US_ASCII));
         report = root.resolve("report.json");
@@ -61,6 +66,11 @@ final class Sandbox implements AutoCloseable {
 
     /** Runs the controller in this process, capturing stdout and the log. */
     Result run(String... argv) throws IOException {
+        return run(null, argv);
+    }
+
+    /** The same with {@code stages} standing in for steps 5 to 7; null for the built ones. */
+    Result run(RunController.Stages stages, String... argv) throws IOException {
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         PrintStream oldOut = System.out;
@@ -68,7 +78,7 @@ final class Sandbox implements AutoCloseable {
         int code;
         try {
             System.setOut(new PrintStream(stdout, true, StandardCharsets.UTF_8));
-            code = new RunController(cwd, tmp).run(argv);
+            code = (stages == null ? new RunController(cwd, tmp) : new RunController(cwd, tmp, stages)).run(argv);
         } finally {
             System.setOut(oldOut);
             Log.redirect(oldLog);
