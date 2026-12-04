@@ -41,3 +41,14 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Note for M1-3/M1-4: Java joins two adjacent lone surrogates into one code point; the gate's `surrogatepass` path keeps two. Needs a test if a decoder can produce such a pair.
 - Assumed: lower-casing is per code point with a hand-written final-sigma rule (Unicode 15.0 case-ignorable list), because Java's context-sensitive `toLowerCase` disagrees with Python's `lower()`.
 - Waiting on owner: nothing.
+
+### M1-2 Scramble engine — `d78c0d7`
+
+- Fixtures turned green: none (item has none). Baseline expected 127, actual 125.
+- Check: `gradlew test` 176 run, 0 failed; `make verify` passes. 1 MB of mixed scripts scrambles in about 1 s.
+- Review findings fixed (3 rounds): legacy-charset restriction left letters the charset can't encode unchanged (leak); pair scripts (Thai, kana) could not avoid input pairs; "last draw stands" could accept collisions or self-equality for 4+ letter units (now exit 70); `ident()` not injective in small spaces; sharing allowed for long units; a slow `Set.copyOf` lookup made saturated pair pools take minutes.
+- Frozen-interface note: the comment on `restrictTo` (PLAN 2.2) changed to the per-character rule; signature unchanged. PLAN 3b, 3c, 3f and the M1-3 row updated.
+- Deferred: one "dead" pair letter (followed in the input by every member of its pool) makes the whole unit count as exhausted → a false exit 7; needs input no natural text produces.
+- Assumed: unknown extensions in `memberName()` are scrambled (PLAN "known extension kept", CONTRACT says "extension kept"); `--numbers keep` affects `number()` only, digits in running text are always scrambled; unshiftable dates fall back to a shape-keeping scramble; five letters with no same-shape encodable alternative in a legacy charset (U+02C6 in windows-1252; U+02D0, U+207F, U+2113 in EUC-KR; U+30FE in Big5) get an unencodable replacement, which M1-3's encoder must refuse — EUC-KR text with ℓ will be refused.
+- For M1-3: legacy encoders must use `CodingErrorAction.REPORT` and refuse with a defined exit code. `UserLists.load` is not wired in yet (M1-5); list counts are not in the report yet.
+- Waiting on owner: nothing.
