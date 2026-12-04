@@ -1,0 +1,124 @@
+package docsan.log;
+
+/**
+ * Every event the tool can log. A line on stderr is {@code docsan: E<id> [numbers...]}; the names below
+ * are for readers of the source and are never printed, so stderr carries no word that could also occur
+ * in an input (L-08). Numbers are indexes and counts, never content.
+ */
+public enum LogCode {
+    /** Printed by {@code bin/sanitize} itself when the jar is missing (exit 70, no report). */
+    NOT_BUILT(1),
+
+    // 2xx: misuse, exit 2. The number, where there is one, is the argument's position in argv.
+    USAGE_UNKNOWN_OPTION(201),
+    USAGE_MISSING_VALUE(202),
+    USAGE_DUPLICATE_OPTION(203),
+    USAGE_BAD_VALUE(204),
+    /** Number: ordinal of the missing option in {@code Args.Opt}. */
+    USAGE_MISSING_REQUIRED(205),
+    USAGE_POSITIONAL(206),
+    USAGE_INPUT_NOT_REGULAR(207),
+    USAGE_INPUT_NOT_READABLE(208),
+    USAGE_OUTPUT_DIR_NOT_DIRECTORY(209),
+    USAGE_OUTPUT_DIR_NOT_WRITABLE(210),
+    USAGE_OUTPUT_EXISTS(211),
+    USAGE_REPORT_PARENT_MISSING(212),
+    USAGE_REPORT_INSIDE_OUTPUT_DIR(213),
+    USAGE_REPORT_NOT_FILE(214),
+    USAGE_REPORT_COLLIDES(215),
+    USAGE_SEED_FILE(216),
+    USAGE_LIST_FILE(217),
+    USAGE_TMPDIR(218),
+    USAGE_TMPDIR_FILESTORE(219),
+    USAGE_TMPDIR_INSIDE_OUTPUT_DIR(220),
+    /** The usage report was not written because no safe report path was given. */
+    USAGE_REPORT_SKIPPED(221),
+
+    // 3xx: unsupported type, exit 3 (detection, PLAN.md 2.4).
+    /** Content of no known kind (binary, or a top-level member type such as XML). */
+    TYPE_UNKNOWN_CONTENT(301),
+    /** OLE compound file without an encrypted package: .doc, .xls, .ppt, .msg. */
+    TYPE_LEGACY_OLE(302),
+    TYPE_PDF(303),
+    TYPE_RTF(304),
+    /** MIME multipart (MHTML, a saved web archive or mail). */
+    TYPE_MIME(305),
+    TYPE_ODF(306),
+    /** An image as the whole input. */
+    TYPE_IMAGE(307),
+    /** An OPC package whose main part has a content type outside the nine supported ones (D13 item 3). */
+    TYPE_OPC_MAIN_UNSUPPORTED(308),
+    /** An OPC package with no office-document relationship (XPS and other package formats). */
+    TYPE_OPC_NO_MAIN(309),
+    /** A zip member stored with a method other than stored or deflate (D13 item 4). */
+    TYPE_ZIP_METHOD(310),
+    /** Extension and content disagree under {@code --strictness strict} (CONTRACT 1.2). */
+    TYPE_EXTENSION_MISMATCH(311),
+    /** The input's extension cannot be written as the report's relative path (gate-issues/006 item 3). */
+    TYPE_EXTENSION_UNEXPRESSIBLE(312),
+
+    // 4xx: encrypted or protected, exit 4.
+    /** OLE compound file holding an encrypted OOXML package. */
+    ENCRYPTED_OLE(401),
+    /** A zip member with the encryption flag or an AES extra field. Number: central-directory index. */
+    ENCRYPTED_MEMBER(402),
+
+    // 5xx: corrupt input, exit 5.
+    /** Zero bytes, and the extension is not .txt or absent. */
+    CORRUPT_EMPTY(501),
+    /** No end-of-central-directory record. */
+    ZIP_NO_END_RECORD(502),
+    /** The central directory, or a member's data, lies outside the file. */
+    ZIP_BOUNDS(503),
+    /** A central-directory entry is malformed. Number: index. */
+    ZIP_DIRECTORY_ENTRY(504),
+    /** A local header is missing or disagrees with its directory entry. Number: index. */
+    ZIP_LOCAL_HEADER(505),
+    /** A member's data does not inflate, or its size or CRC disagrees. Number: index. */
+    ZIP_MEMBER_DATA(506),
+    /** A package part is not well-formed XML. Number: central-directory index. */
+    OPC_XML(507),
+    /** A package part has a document type declaration (refused, never processed). Number: index. */
+    OPC_DOCTYPE(508),
+    /** The main part has no content type. */
+    OPC_MAIN_UNTYPED(509),
+    /** More than one office-document relationship at the package root. */
+    OPC_MAIN_AMBIGUOUS(510),
+    /** A package part the root relationships need is missing or is not where they say. */
+    OPC_PART_MISSING(511),
+
+    // 8xx: resource limits, exit 8.
+    LIMIT_MEMBERS(801),
+    LIMIT_TOTAL_BYTES(802),
+    /** Number: central-directory index. */
+    LIMIT_RATIO(803),
+
+    // 70xx: internal, exit 70.
+    /** Number: the run step (PLAN.md 2.3) that is not built yet. */
+    NOT_IMPLEMENTED(7001),
+    REPORT_WRITE_FAILED(7002),
+    REPORT_BUILD_FAILED(7003),
+    UNCAUGHT(7004),
+    IO_ERROR(7005),
+    /** Step 9: no hard link could be made (a filesystem without them, say); nothing was placed or overwritten. */
+    MOVE_FAILED(7006),
+    /** Step 9: {@code out<ext>} appeared in the output directory during the run; it was left alone. */
+    MOVE_TARGET_EXISTS(7007),
+    /** The run's temporary directory could not be created. */
+    TEMP_DIR_FAILED(7008);
+
+    private final int number;
+
+    LogCode(int number) {
+        this.number = number;
+    }
+
+    public int number() {
+        return number;
+    }
+
+    /** The printed identifier, e.g. {@code E0201}. */
+    public String id() {
+        return String.format(java.util.Locale.ROOT, "E%04d", number);
+    }
+}

@@ -1,0 +1,47 @@
+// docsan: JDK only, no repositories, nothing to resolve (PLAN.md 2.1, D12).
+plugins {
+    id 'java'
+}
+
+version = '0.1.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+jar {
+    archiveFileName = 'docsan.jar'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest {
+        attributes 'Main-Class': 'docsan.cli.Main'
+    }
+}
+
+// The in-repository test runner (D12). `./gradlew test` runs it; build.sh does not.
+def unitTests = tasks.register('unitTests', JavaExec) {
+    description = 'Runs the docsan unit tests with the in-repository runner.'
+    group = 'verification'
+    dependsOn tasks.named('jar'), tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'docsan.testkit.TestRunner'
+    args sourceSets.test.output.classesDirs.files.collect { it.absolutePath }
+    systemProperty 'docsan.repo', rootDir.parentFile.absolutePath
+    systemProperty 'docsan.sanitizer', rootDir.absolutePath
+    if (project.hasProperty('testFilter')) {
+        systemProperty 'docsan.testFilter', project.property('testFilter')
+    }
+}
+
+// Gradle's own Test task needs JUnit or TestNG; neither is allowed here.
+tasks.named('test') {
+    onlyIf { false }
+    dependsOn unitTests
+}

@@ -304,41 +304,6 @@
   },
   {
    "check": "*",
-   "fixture": "t3/corrupt-invalid-xml.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/corrupt-truncated.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/empty.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/extension-mismatch.txt",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/legacy.doc",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/unsupported.pdf",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/unsupported.rtf",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "t3/zip-bomb-ratio.zip",
    "location": "*"
   },
