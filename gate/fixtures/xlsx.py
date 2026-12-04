@@ -366,7 +366,9 @@ def x20(w):
     # Power Query: base64( header + zip(Formulas/Section1.m) ) inside a customXml part
     m_code = (f"section Section1;\nshared Query1 = let Source = Sql.Database(\"{b.canary('X20', 'power-query-server')}\", "
               f"\"{b.canary('X20', 'power-query-database')}\") in Source;\n")
-    inner = zip_bytes([("Formulas/Section1.m", m_code.encode())])
+    # stored, not deflated: these bytes end up base64-encoded inside an XML text
+    # node, and deflate output differs between zlib builds
+    inner = zip_bytes([("Formulas/Section1.m", m_code.encode())], stored=True)
     mash = struct.pack("<II", 0, len(inner)) + inner
     item = ('<?xml version="1.0" encoding="utf-8"?>'
             f'<DataMashup xmlns="http://schemas.microsoft.com/DataMashup">{base64.b64encode(mash).decode()}</DataMashup>')

@@ -5204,8 +5204,8 @@
    "path": "t1/xlsx/X20-connections.xlsx",
    "tier": "T1",
    "format": "xlsx",
-   "sha256": "c7fbfd6ffe80c33e9e73c11975f5ea8d932433f2dbcf49c0e2fe4a21686f70d9",
-   "bytes": 4430,
+   "sha256": "cad26ed29cb7cf5ad1a1eea6aef5e6d4286200b15a00debe71b01ef13421295b",
+   "bytes": 4425,
    "expect_exit": [
     0
    ],
@@ -5666,8 +5666,8 @@
    "path": "t1/xlsx/all.xlsx",
    "tier": "T1",
    "format": "xlsx",
-   "sha256": "4117d8830f646652a984453903d09902c075eb2e937995fb18b1fd59c3a4f4d8",
-   "bytes": 15918,
+   "sha256": "f82552f1b3cbfa6d0ad7e083e06e3032d037712e13b3f82ab296494b4f7eebb6",
+   "bytes": 15914,
    "expect_exit": [
     0
    ],
