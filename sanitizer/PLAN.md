@@ -1,0 +1,961 @@
+# Sanitizer plan
+
+Plan for the tool in `sanitizer/`. Written from `main` at `80589e5` (the bootstrap pull request is merged; `AGENTS.md` is present). No production code exists yet.
+
+A fresh agent needs `AGENTS.md`, `next-step.md` and this file. Pick a work item in section 5, read the parts of sections 2 and 3 it names, build it, check it with the command given.
+
+**What was run to write this** (2026-12-03, Python 3.13.18, OpenJDK 21.0.13, LibreOffice present, `unshare --net` permitted):
+
+| Command | Result |
+|---|---|
+| `make selftest` | `SELF-TEST PASSED in 48s`; 942 canaries in 132 fixtures, 578 single-site mutants caught |
+| `make gate` | `RESULT: PASS   0/132 fixtures fully passing`, sanitizer `NOT BUILT`, 132 known |
+| `make leaky` | `RESULT: FAIL   2/132 fixtures fully passing, 132 produced output, 432 new failure(s)` |
+| `python3 -m gate catalog` | 112 hiding places (xlsx 28, pptx 16, docx 24, html 20, txt 11, zip 13), 25 checks |
+
+Statements about the gate cite the file they were read from. Statements marked **[spike N]** were measured with throwaway code outside the repository; the results are in the appendix.
+
+Conventions: `Dnn`, `Xnn`, ... are hiding-place IDs; `K-01`, `L-01`, ... are check IDs (`docs/checks.md`); "golden" is the gate's ideal output for a fixture (`python3 -m gate inspect <fixture> --ideal <path>`).
+
+---
+
+## 1. Decisions for the owner
+
+Each row is something the plan cannot settle on its own. Every row has a recommendation the work items assume, so no item is blocked; an answer that differs changes the items named in section 5. Items before M2 touch only D7, D8, D12 and D13.
+
+| # | Question | Options | Recommendation | Cost of the recommendation | Write-up |
+|---|---|---|---|---|---|
+| D1 | `customXml/*`: remove, or sanitize in place? CONTRACT 1.8 allows removal. | (a) Remove the parts and their relationships. (b) Keep and scramble: element names, namespaces, text, XPath data bindings, Power Query (base64 of a framed zip holding M code). | (a) for v1. | Content controls lose their data source (Word keeps the cached text). Power Query definitions and SharePoint/DMS property parts are gone. Saves about three work items, and a tokenizer for the M language. | none (contract permits both) |
+| D2 | How does `--max-nesting 2` count? CONTRACT 1.3 does not say whether the input itself is a level. Fixtures do not distinguish the readings. | (a) The input is depth 0; up to 2 containers inside it. (b) The input is level 1; one container inside it. | (a). | Under (b) a zip holding a pptx with an embedded chart workbook fails with exit 8 by default. | `gate-issues/002` |
+| D3 | Which member types may a plain zip hold? The contract names six formats, but `zip/Z11` needs a PNG and an XML member handled, and `t3/zip-unknown-member` needs a `.bin` refused. | (a) The six formats only. (b) Also images and well-formed XML. (c) Also anything text-like. | (b). Images get placeholders; XML gets a generic handler that scrambles every text node and attribute value. | Real Word web-page exports also carry `themedata.thmx` and `editdata.mso`. Neither is claimable, so those exports fail with exit 6 unless `--unknown-members omit`. | `gate-issues/003` |
+| D4 | Parts that cannot be scrambled and are not on the removable list: embedded fonts (D16, P16), audio and video (C6 says "or removed", 1.8 says nothing else may be removed), OLE objects that are not OOXML. | (a) Refuse with exit 6. (b) Add fonts and audio/video to the removable list. (c) Keep font bytes. | (a) now, (b) as a contract change. Never (c): font files carry names and vendor strings in readable bytes. | Until the contract changes, documents with embedded fonts or media fail. Needs a `pipeline-change` pull request for `gate/policy.py` and CONTRACT 1.8. | `gate-issues/004` |
+| D5 | M3 cannot finish before M4 and M6 start: `docx/D14` embeds a workbook, `docx/D21` and `docx/all.docx` embed an HTML part. | (a) Keep the order; tick M3 when the last three docx fixtures close during M4 and M6. (b) Reorder milestones. | (a). | M3's box stays unticked across three pull requests. Section 5 lists where each of the three closes. | `gate-issues/005` |
+| D6 | What is a "warning-class event" under `--strictness strict`? Only the extension mismatch is defined. Open cases: markup the sanitizer has no rule for inside a part it claims; which extensions match `txt` (`.csv`, `.log`, `.md`); extensions the report schema cannot express. | (a) Unknown markup is a warning: strict refuses (exit 6), standard scrambles the value as text and reports it. (b) Unknown markup is always scrambled silently. (c) Unknown markup is kept. | (a). `txt` matches `.txt .csv .tsv .log .md .json`. | Real documents will be refused in strict mode until the rule tables cover the Office extension namespaces (post-M8 item H-1). That is the honest state: the alternative is output Word may reject, which the gate cannot see (V-01 is not built). | `gate-issues/006` |
+| D7 | Format and matching rules of `--allowlist` and `--deny-list` files. The contract gives none. | See the write-up. | UTF-8, one entry per line, `#` comments. Allowlist entries are single units, matched after NFC and case folding. Deny-list entries are substrings; a kept value containing one is scrambled, and the self-check searches for them. | None; needed to finish M1-2. | `gate-issues/007` |
+| D8 | Output must appear atomically and temp files may live only under `$TMPDIR`. Both cannot hold when `$TMPDIR` and `--output-dir` are on different filesystems. | (a) Refuse up front with exit 2. (b) Stage a hidden file in the output directory. (c) Copy without atomicity. | (a). | Users whose `/tmp` is a tmpfs must set `TMPDIR`. The gate is unaffected (`gate/runner.py` puts both under one run directory). | `gate-issues/008` |
+| D9 | Decision 8 of `docs/decisions.md` keeps style IDs and theme names; the same file flags style IDs for a second look. | (a) As written. (b) Scramble the ID of every style marked `customStyle="1"`, consistently in all references; scramble theme and scheme names; keep font names. | (b). | None at the gate (the golden keeps them, scrambling passes). A corporate font name still survives; the deny-list is the remedy. | none |
+| D10 | `AGENTS.md` says "rewrite XML with StAX so untouched bytes stay as they are". The JDK's StAX reader reports no attribute positions and normalizes values **[spike 3]**, so it cannot do that. | (a) A lossless scanner written here does the rewriting; StAX parses every part first as the well-formedness oracle and again on the output. (b) StAX reader plus a custom serializer; bytes change everywhere. | (a). | About 400 lines of scanner. Untouched bytes really do stay as they are, which (b) cannot offer. | none |
+| D11 | Third-party data files in the repository. | (i) WHATWG named-character-reference table (CC BY 4.0), needed for HTML. (ii) ECMA-376 schema files as test resources and as the source for generated rule tables. | (i) yes, with attribution. (ii) yes if the owner is comfortable with Ecma's copyright notice in an MIT repository; otherwise commit only the generated tables. | (i) one resource file and a NOTICE entry. (ii) gives schema validation below the gate (covers V-01) and makes H-1 a generation job. Without it both are hand work. | none |
+| D12 | Unit-test framework. JUnit is EPL-2.0, outside the licences `AGENTS.md` allows. | (a) A small runner in the repository, JDK only. (b) TestNG (Apache-2.0). (c) Allow JUnit for tests. | (a). | About 150 lines. The build then needs no repository access at all. | none |
+| D13 | Smaller readings adopted where the contract is silent (ratio floor, timeout exit code, macro-enabled templates, an existing output file, and others). | Accept or correct each. | Accept. | None. | `gate-issues/010` |
+
+Two notes that need no decision but concern the pipeline: the zip hint in `next-step.md` line 146 is wrong on JDK 21 (`gate-issues/001`), and the gate's Unicode data should match the sanitizer's (`gate-issues/009`; CI already does).
+
+---
+
+## 2. Architecture
+
+Java 21, Gradle with the wrapper committed, no runtime or test dependency outside the JDK. Tool name `docsan`.
+
+### 2.1 Layout
+
+```
+sanitizer/
+  build.sh                 ./gradlew --no-daemon -q jar   (no repositories declared; nothing to resolve)
+  bin/sanitize             sh launcher: java -Djava.io.tmpdir="$TMPDIR" -Djava.awt.headless=true -Xmx1g -cp build/libs/docsan.jar docsan.cli.Main "$@"
+  settings.gradle, build.gradle, gradlew, gradle/wrapper/
+  src/main/java/docsan/...
+  src/main/resources/docsan/   rule tables, vocabularies, entity table
+  src/test/java/docsan/...     tests + testkit (D12)
+  src/test/resources/          hand-made inputs, invented content only
+```
+
+`bin/sanitize` resolves its own directory, uses `$JAVA_HOME/bin/java` when set, and never calls Gradle (`next-step.md`, "How your tool is run"). Tests run with `./gradlew test`, a `JavaExec` task over the testkit; `build.sh` does not run them.
+
+| Package | Holds | Frozen after |
+|---|---|---|
+| `docsan.cli` | `Main`, `Args`, `RunController` | M0-1 |
+| `docsan.core` | `Options`, `Limits`, `Budget`, `ExitCode`, `SanitizeException`, `Blob`, `RunContext` | M0-2 |
+| `docsan.report` | `ReportBuilder`, `PartRecord`, `JsonWriter`, `ReportVocabulary` | M0-1 |
+| `docsan.log` | `Log`, `LogCode` | M0-1 |
+| `docsan.detect` | `TypeDetector`, `DetectedType` | M0-2 |
+| `docsan.text` | `Uni` (classes), `Units` (tokenizer), `EncodingDetector`, `TextCodec`, `ByteText` | M1-1, M1-3 |
+| `docsan.scramble` | `ScrambleEngine`, `RunKey`, `Pools`, `AvoidSet`, `Numbers`, `DateShift`, `Idents`, `UserLists` | M1-2 |
+| `docsan.leak` | `LayerWalker`, `OriginalTokens`, `SelfLeakCheck` | M1-4 |
+| `docsan.txt` | `TxtHandler` | |
+| `docsan.zip` | `ZipReader`, `ZipMember`, `ZipWriter` | M2-1, M2-2 |
+| `docsan.container` | `Handler`, `HandlerRegistry`, `ArchiveHandler`, `RenameMap`, `MemberNames` | M2-2 |
+| `docsan.xml` | `XmlScanner`, `XmlToken`, `XmlRewriter`, `XmlOracle` (StAX), `Namespaces` | M3-1 |
+| `docsan.opc` | `OpcPackage`, `PartName`, `ContentTypes`, `Relationships`, `PartRegistry`, `PartNames`, `OpcHandler` | M3-2 |
+| `docsan.rules` | `RuleSet`, `Kind`, `RuleLoader`, `ValueRewriter` | M3-3 |
+| `docsan.url` | `UrlRewriter`, `DataUri` | M3-2 (targets), M6-2 |
+| `docsan.image` | `ImageProbe`, `Placeholders` | M3-4 |
+| `docsan.ooxml.common` | docProps, DrawingML, VML, charts, diagrams | |
+| `docsan.ooxml.wml` / `.sml` / `.pml` | Word, Excel (with `formula`, `numfmt`, `headerfooter`), PowerPoint | |
+| `docsan.html`, `docsan.css` | `HtmlTokenizer`, `CharRefs`, `HtmlHandler`, `AttrPolicy`; `CssTokenizer`, `CssRewriter` | M6-1 |
+
+### 2.2 Main interfaces
+
+```java
+// core
+public enum ExitCode { OK(0), USAGE_ERROR(2), UNSUPPORTED_TYPE(3), ENCRYPTED_OR_PROTECTED(4), CORRUPT_INPUT(5),
+                       POLICY_VIOLATION(6), SELF_LEAK_CHECK_FAILED(7), RESOURCE_LIMIT(8), OK_WITH_OMISSIONS(10), INTERNAL_ERROR(70) }
+public final class SanitizeException extends Exception {          // the only way a handler ends a run
+    public SanitizeException(ExitCode code, LogCode reason, long... numbers);   // no String parameter, on purpose
+}
+public interface Blob { long length(); InputStream open() throws IOException; byte[] bytes() throws IOException; }
+        // bytes in memory up to 32 MiB, otherwise a file under $TMPDIR owned by RunContext
+
+public interface Budget {                                         // one per run, shared by every level
+    void member() throws SanitizeException;                       // --max-members
+    void inflated(long delta, long compressedSoFar) throws SanitizeException;   // --max-total-bytes, --max-ratio
+    void enter() throws SanitizeException; void leave();          // --max-nesting
+    void tick() throws SanitizeException;                         // --timeout
+}
+
+// container
+public interface Handler {
+    String id();                                                  // ReportVocabulary words only
+    Blob transform(Blob in, HandlerContext ctx) throws SanitizeException, IOException;
+}
+public interface HandlerContext {
+    ScrambleEngine engine(); Budget budget(); Options options();
+    PartRecord record();                                          // this member's report entry
+    RenameMap siblings();                                         // names of members in the enclosing archive; empty at top level
+    Handler handlerFor(DetectedType type) throws SanitizeException;   // recursion into nested content
+    HandlerContext child(PartRecord r, RenameMap siblings);
+    KeptTokens kept();                                            // every value a rule kept, for the self-check and the report
+}
+
+// scramble
+public final class ScrambleEngine {
+    public String text(CharSequence s);                           // unit by unit; everything else copied
+    public String unit(String unit, Units.Kind kind);             // memoised, injective, never an input token
+    public String number(String lexeme);                          // sign, digit count, separators, exponent kept
+    public String memberName(String component);                   // stem scrambled, known extension kept
+    public String ident(Idents.Shape shape, String original);     // rsid, GUID, hex id: regenerated in the same shape
+    public String dateTime(String isoOrSerial, DateShift.Form f); // shifted by the run offset
+    public String constant(String preferred);                     // text the tool introduces; re-drawn if it is an input token
+    public void restrictTo(Set<Charset> legacy);                  // pools limited to characters every listed charset can encode
+}
+
+// leak
+public final class LayerWalker { public void walk(Blob b, LayerSink sink, Budget budget) throws SanitizeException, IOException; }
+public interface LayerSink { void text(CharSequence decoded, LayerKind kind, int partIndex, long offset); void legacy(Charset cs); }
+
+// xml
+public final class XmlScanner { public static List<XmlToken> scan(byte[] part) throws SanitizeException; }
+public sealed interface XmlToken permits XmlToken.Start, XmlToken.End, XmlToken.Text, XmlToken.CData, XmlToken.Comment, XmlToken.Pi, XmlToken.Decl {
+    int start(); int end();                                       // character span in the decoded part
+}
+public interface XmlVisitor {                                      // what a part handler implements
+    void start(XmlToken.Start e, ElementPath path, XmlEdit edit); // e.attributes(): QName, raw span, decoded value
+    void text(XmlToken.Text t, ElementPath path, XmlEdit edit);
+}
+public interface XmlEdit { void replaceAttr(int attrIndex, String decodedValue); void replaceText(String decodedValue); }
+
+// rules
+public enum Kind { TEXT, NAME, NUMBER_DATA, DATE, IDENT, URL, PATH, FORMULA, FIELD, NUMFMT, HEADER_FOOTER, BASE64, XPATH, PREFIX_MAP,
+                   STYLE_ID, VML_STYLE, KEEP_ENUM, KEEP_BOOL, KEEP_INT, KEEP_MEASURE, KEEP_COLOR, KEEP_LANG, KEEP_FONT, KEEP_REF, KEEP_NS }
+public final class RuleSet { public Kind attr(QName element, QName attr); public Kind text(QName element); public boolean knows(QName element); }
+
+// opc
+public interface PartHandler extends Handler { boolean claims(String contentType, String relationshipType, PartName name); }
+```
+
+Rules that come with these interfaces:
+
+- **A kind that is not implemented yet fails the run with exit 70.** It is never mapped to `TEXT` as a stopgap. The gate cannot see a formula scrambled as text (S-06 is not built), so a stopgap would make fixtures green that are not done. This keeps `baseline.json` truthful.
+- **`TEXT` is the default.** An attribute or text node with no rule is content. Whether that is also a warning is D6.
+- **Nothing takes a `String` for logging or errors.** See 2.9.
+
+### 2.3 One run, from arguments to the move
+
+1. **Parse arguments** (`Args`). Misuse is exit 2 with a minimal report (`contract/report.schema.json` requires only `contract_version`, `tool`, `status`, `exit_code`). Check: input exists and is a regular file; output directory exists; `out<ext>` does not exist; the report path is not inside the output directory; `$TMPDIR` and the output directory share a file store (D8). `<ext>` is what Python's `Path(name).suffix` returns, because `gate/evaluate.py` computes the expected name that way: the text from the last dot of the file name, empty when that dot is first or last.
+2. **Key.** With `--seed-file`: `HMAC-SHA-256("docsan key 1", file bytes)`. Without: 32 bytes from `SecureRandom`. The key never leaves `RunKey`; the report gets `config.seeded` only.
+3. **Hash the input** (SHA-256, size) while reading it into a `Blob`. The input file is opened read-only once.
+4. **Detect the type** by content (2.4). Unsupported is exit 3, encrypted exit 4, empty non-text exit 5. An extension mismatch is exit 3 under `strict`.
+5. **Pass 1, collect** (`LayerWalker` over the whole input, 3a). Produces `OriginalTokens` (the avoid set), the set of legacy charsets present, and enforces every limit, so bombs and unsafe archives stop here with exit 8, 6, 5 or 4 before anything is transformed.
+6. **Pass 2, transform.** `HandlerRegistry` picks the top-level handler; containers recurse through `HandlerContext.handlerFor`. Every handler writes its result to a `Blob`; the top-level result is a file under `$TMPDIR`.
+7. **Pass 3, self-check** (`SelfLeakCheck`, 2.8). `LayerWalker` over the output. Survivors mean exit 7.
+8. **Report.** Hash the finished temp file, build the report, write it to `--report`.
+9. **Move.** `Files.move(tmp, outputDir/out<ext>, ATOMIC_MOVE)`. If the move fails the report is rewritten as `INTERNAL_ERROR`.
+10. **Always:** delete the run's directory under `$TMPDIR` in a `finally` block and from a shutdown hook. On every failure path the output directory is untouched, because the only write to it is step 9.
+
+A watchdog thread enforces `--timeout`: it sets a flag that `Budget.tick()` turns into exit 8; handlers call `tick()` per member and per 64 KiB of text.
+
+### 2.4 Type detection
+
+By content, in this order. The same function serves zip members.
+
+| Test | Result |
+|---|---|
+| Zero bytes | `txt` if the extension is `.txt` or absent; otherwise exit 5 (CONTRACT 1.2; `t3/empty.docx`) |
+| `D0 CF 11 E0` | exit 4 if the bytes contain the UTF-16LE stream name `EncryptedPackage`, otherwise exit 3 (`t3/legacy.doc`) |
+| `%PDF-`, `{\rtf`, a MIME multipart header | exit 3 (`t3/unsupported.pdf`, `t3/unsupported.rtf`) |
+| `PK` signature | zip container. Unreadable central directory is exit 5 (`t3/corrupt-truncated.docx`). With `[Content_Types].xml`: OPC; follow `/_rels/.rels` to the main part and map its content type to one of `docx docm dotx xlsx xlsm xltx pptx pptm potx`; any other main type is exit 3. With a first member `mimetype` starting `application/vnd.oasis.opendocument`: exit 3. Otherwise `zip`. |
+| Image signature (PNG, JPEG, GIF, BMP, TIFF, EMF, WMF) | top level: exit 3. As a zip or package member: image (D3). |
+| Decodable text (3f) | `html` if the extension is `.htm`, `.html` or `.xhtml`, or the text after BOM and whitespace starts with `<!doctype`, `<html` or an Office preamble, case-insensitively. As a zip member, well-formed XML is `xml` (D3). Otherwise `txt`. |
+| Anything else | exit 3 at top level, unknown member (exit 6 or omitted) inside an archive (`t3/zip-unknown-member`) |
+
+`detected_type` in the report must equal the type the extension implies, or K-03 fails (`gate/evaluate.py`, `TYPE_BY_EXT`). That holds whenever there is no mismatch, and a mismatch does not produce output in strict mode.
+
+### 2.5 Zip reader and writer
+
+Both are written here on top of `java.util.zip.Inflater`, `Deflater` and `CRC32`. `ZipFile` and `ZipInputStream` hide what the contract needs checked (comments, extra fields, flags, external attributes, duplicates, bytes outside the structure) and `ZipOutputStream` cannot produce what S-09 requires (3j).
+
+**Reader.** Driven by the central directory only. Find the end record by scanning backwards; accept zip64 on input. For each entry read name, flags, method, sizes, CRC, external attributes, local header offset; then verify the local header agrees.
+
+| Finding | Exit | Fixture |
+|---|---|---|
+| No end record, directory outside the file, CRC or size mismatch, local header disagreeing with the directory | 5 | `t3/corrupt-truncated.docx` |
+| Compression method other than stored or deflate | 3 (D13) | none |
+| Flag bit 0 or bit 6, or an AES extra field | 4 | `t3/zip-encrypted-member.zip` |
+| Name absolute, containing `..`, a backslash, a drive letter, a NUL; duplicate or case-colliding names (compared after NFC and case folding); Unix mode with file type symlink | 6 | `t3/zip-unsafe-*`, `t3/zip-duplicate-names`, `t3/zip-case-collision`, `t3/zip-symlink` |
+| Member count, total inflated bytes, per-member ratio, nesting | 8 | `t3/zip-bomb-ratio`, `t3/zip-too-deep` |
+| Overlapping member data | 8 | none |
+
+Limits are enforced inside the inflate loop (`Budget.inflated`), not from the sizes the directory claims. The ratio test applies once a member has inflated past 1 MiB (D13).
+
+Entries on disk that the directory does not list are never read, so they are dropped (`zip/Z05`, expected exit 0, 5 or 6 per `gate/fixtures/zips.py`). Bytes before the first entry and after the end record are never read either (Z12, `zip/Z13`).
+
+**Writer.** See 3j.
+
+### 2.6 OPC package model
+
+`OpcPackage` is built from the reader's member list before any part is transformed:
+
+- `ContentTypes`: defaults and overrides from `[Content_Types].xml`.
+- `Relationships`: one per `.rels` part: id, type, target, mode, resolved `PartName`.
+- For every part: its content type, the relationship types that point at it, its source parts.
+
+**Claiming.** `PartRegistry` maps (content type, relationship type) to a `PartHandler`. A part with no handler is exit 6 (C2). `.rels` parts and `[Content_Types].xml` are claimed by the package itself. There is no fallback handler and no passthrough.
+
+**Plan, then execute.** Before transforming, the package handler builds a plan:
+
+1. **Removals** (1.8): VBA parts, `customXml/*` (D1), and nothing else by default. `calcChain.xml` is kept (it holds cell references only). Printer settings and thumbnails are replaced, not removed (below).
+2. **Renames** (C5). `PartNames` keeps a path segment only when it matches the conventional name for the part's relationship type: a fixed word plus an optional ordinal (`document.xml`, `header2.xml`, `sheet3.xml`, `image7.png`, `slideLayout12.xml`). Any other stem is scrambled with `ScrambleEngine.memberName`; the extension is kept. The table lives in `docsan/opc/part-names.rules`.
+3. **Order.** Output members keep input order with removed members dropped (`gate/structure.py` `align` pairs members by position).
+
+Then, in input order, each part goes to its handler with the plan visible, so a handler rewriting `r:id`-bearing markup never needs to know names. Finally:
+
+- Every `.rels` part is regenerated from the model: removed targets dropped, renamed targets rewritten, external targets passed through `UrlRewriter` (3i), ids unchanged. A `.rels` part whose source part was removed is removed.
+- `[Content_Types].xml` is regenerated: overrides follow renames, entries for removed parts dropped, defaults kept when still used.
+- A `.rels` part is named after its source part, so it follows a rename.
+
+**Why replace instead of remove where possible.** S-02 requires the same attribute names per element (`gate/structure.py` `_xml`), so an `r:id` attribute that points at a removed part cannot be deleted and would dangle. VBA and customXml are referenced only from `.rels`, so removing them leaves nothing dangling. `printerSettings` is referenced from `pageSetup/@r:id` (`xlsx/X24`), so the part stays and its bytes become zeros of the same length (C4: "removed or zeroed"), reported as `replaced`. Thumbnails go through the image handler. The gate accepts each of these, and the regenerated property parts **[spike 6]**.
+
+**Nested packages** (`docx/D14`, `pptx/P13`): a part whose bytes are a zip is handed to `handlerFor(detect(bytes))` with `budget.enter()`. No handler for the nested type is exit 6 (C7).
+
+### 2.7 Handler registry and default-deny
+
+Three levels, each refusing what it does not know:
+
+| Level | Unknown thing | Result |
+|---|---|---|
+| Archive member | type not detected | exit 6, or omitted with `--unknown-members omit` (exit 10) |
+| Package part | no `PartHandler` for its content and relationship type | exit 6 |
+| Markup inside a claimed part | element or attribute with no rule | value treated as `TEXT`; warning per D6 |
+| Value under a keep rule | value does not have the shape the rule allows (an enum value outside the vocabulary, a "number" with letters) | treated as `TEXT` |
+
+The last row is what keeps the structural allowlist from becoming a hole: a keep rule keeps a value only if the value is what the specification says belongs there.
+
+### 2.8 Self-leak check
+
+After the output is complete and before it is moved:
+
+1. Walk the output with `LayerWalker`, tokenizing as in pass 1.
+2. `survivors = (output tokens ∩ OriginalTokens) − KeptTokens`, where `KeptTokens` are the tokens of values a keep rule kept during this run, recorded with the rule's kind. Deny-list entries are searched as substrings in every layer.
+3. Any survivor is exit 7. The report lists each as part index, offset and `token_id` (first 16 hex digits of `HMAC(run key, token)`), never the token.
+
+The same data fills `self_leak_check.original_tokens` and `surviving_allowlisted_strings` (kept tokens with counts).
+
+What it catches: content that reached the output without passing through the engine or a keep rule, in any layer the walker decodes (a missed part, a base64 blob copied through, a name). What it cannot catch: a wrong keep rule. Section 6 covers that with tests.
+
+### 2.9 Report and logging
+
+**Report.** `ReportBuilder` is the only writer of the report. Every string field is filled from an enum or from the output:
+
+- `parts[].path` is an output path; `parts[].handler` and `reason` come from `ReportVocabulary`; `warnings[].message` is a fixed sentence per `code`.
+- For an archive input there is one part per central-directory entry, by index, `path` null exactly for `removed` and `omitted` (K-03, L-04 in `gate/evaluate.py`). Nested packages go in `children`.
+- For a single file: one part, index 0, path `out<ext>`.
+- Written on every path, including exit 70, from a `finally` block; if building it fails, a minimal report is written.
+- `timing` is the only field that differs between two seeded runs (D-01 strips it, `gate/rungate.py` `_strip_timing`).
+
+L-08 tokenizes the report and fails on any token that also occurs in the input, unless the gate allowlists it or the schema itself contains it (`gate/evaluate.py`, `_REPORT_VOCABULARY`). So `ReportVocabulary` is a closed list, and a unit test asserts that every word of three or more letters in any handler id, reason or message is in it.
+
+**Logging.** `Log.event(LogCode code, long... numbers)` is the entire API. No overload accepts a `String`, `Object` or `Throwable`. Caught exceptions are mapped to a `LogCode`; their messages are never printed, because the JDK's XML parser quotes input in its messages **[spike 3]**. The uncaught-exception handler prints the exception class name and stack frames, not the message. Nothing is written to stdout.
+
+---
+
+## 3. The hard problems
+
+### 3a. Never reproducing an input token
+
+**Chosen.** Three passes; the first is format-agnostic.
+
+- **Pass 1** walks the input as layers, the way a leak checker would, and tokenizes everything it can decode: each member's bytes as text (markup included), the member names, zip comments and extra fields, printable runs in binary members, and text after decoding character references, percent escapes, backslash escapes, UTF-16 and base64 runs. Containers are entered recursively: zip members, nested zips, embedded packages, base64 that decodes to a zip. The result is `OriginalTokens`, a hash set of normalized tokens (NFC, lower case), plus every digit run of 6 or more.
+- **Pass 2** transforms. Every string the engine produces is tokenized and checked against the set; a hit is re-drawn (3b). This covers scrambled text, renamed members, regenerated identifiers and constants the tool introduces (`ScrambleEngine.constant`), as CONTRACT 1.7 requires.
+- **Pass 3** is the self-check (2.8).
+
+Handlers therefore have one mode. They do not collect.
+
+**Why a generic walk and not a collect mode in each handler.** The gate builds its original token set from every layer of the file, not from the places a handler considers content (`gate/leak.py` `token_sets`, `gate/layers.py` `walk`). A handler-driven collection would miss exactly the tokens the handler does not know about, and those are the ones a scramble could land on. Tokenizing whole members, tag names included, is a superset and costs one linear scan.
+
+**Held in memory.** The token set (bounded by the number of distinct words in the input); the input as a `Blob`; one member at a time inflated, in memory up to 32 MiB and in a `$TMPDIR` file beyond that; the engine's memo (one entry per distinct unit). A nested container must be seekable, so it is inflated to a `Blob` before its directory is read. Depth is bounded by `--max-nesting`, total size by `--max-total-bytes`.
+
+**Zip-in-zip and embedded workbooks.** `LayerWalker` recurses with the same `Budget`, so limits count across levels in pass 1, before any output exists. The avoid set is global: a word in an embedded workbook's shared strings blocks that scramble in the host document too.
+
+**Rejected.** Scrambling first and repairing collisions afterwards (needs a second rewrite and breaks the one-mapping property). A Bloom filter instead of a set (false positives only cost a re-draw, but the set is small enough).
+
+**Proved by.** L-01 on every T1 fixture; across members `zip/Z01`; nested `docx/D14`, `pptx/P13`, `zip/Z08`; encoded `html/H10`; volume `txt/T11-long-line`.
+
+### 3b. One mapping
+
+**Chosen.** `out = F(key, unit)`, memoised for the run in one `ScrambleEngine` shared by every handler at every nesting level.
+
+- **Draw.** A byte stream `HMAC-SHA-256(key, UTF-8(unit) ‖ 0x00 ‖ attempt ‖ counter)`. Each letter takes two bytes modulo its pool size (3c); each digit likewise within its digit block. Marks and everything else are copied.
+- **Re-draw** (increment `attempt`) when the result: equals the unit (units of 2 or more characters); contains a token in `OriginalTokens`; is already the output of another unit, compared after NFC and case folding; or is one of `http https ftp file mailto` (L-05 searches every text layer for `scheme://host`, `gate/evaluate.py` `_URL`). After 200 attempts the last draw stands and a counter in the report increases.
+- **Injective.** The used-output set makes different units map to different outputs wherever the pool allows (D-04 checks units of four or more letters). Because the comparison is case-folded, scrambled member names almost never collide, even on a case-insensitive file system; `MemberNames` still checks the complete set of output names and re-draws a colliding name, and links follow through `RenameMap` (3i).
+- **Deterministic.** With a seed the key is fixed and traversal is single-threaded in input order, so memo and used-set evolve identically (D-01). Without a seed the key is fresh (D-02).
+- **Not a substitution.** The stream is seeded by the whole unit, so a letter maps differently in different units (L-09).
+- **Numbers.** A digit run keeps its length; a leading zero stays zero and a leading non-zero digit stays non-zero (CONTRACT 1.7); a single `0` stays `0` (D13). `number(lexeme)` scrambles the mantissa's digit runs and keeps sign, separators and the whole exponent.
+- **Encodings.** After pass 1 the engine is restricted to characters encodable in every legacy charset seen in the run, so the same unit can map to the same output in a Shift_JIS member and a UTF-8 member (F7).
+
+**Rejected.** A mapping per part (breaks D-03). Format-preserving encryption (reversible with the key; `docs/format-notes.md` rules it out). Deriving the output without a memo (re-draws would then depend on call order).
+
+**Limit to state plainly.** A document inside a zip and the same document alone can differ for the same seed when a re-draw is triggered by another member's tokens. The design document's X-02 (not built, not in the contract) cannot hold exactly together with C1.
+
+**Proved by.** D-03, D-04, L-09 on every T1 fixture; same string in two places `xlsx/X01`; table column and header cell `xlsx/X15`; across members `zip/Z01`; D-01 and D-02.
+
+### 3c. Character class and script, exactly as the gate sees them
+
+The gate's mask per character (`gate/uni.py` `mask_char`): for a letter, general category plus the first word of its Unicode name; for a decimal digit, the code point of its block's zero; anything else, the character itself.
+
+**Java equivalents** **[spike 1]**:
+
+| Gate (Python) | Java |
+|---|---|
+| `unicodedata.category(c)` | `Character.getType(cp)` |
+| `unicodedata.name(c).split(" ", 1)[0]` | `Character.getName(cp)`, up to the first space |
+| `ord(c) - unicodedata.digit(c)` | `cp - Character.digit(cp, 10)` |
+| `normalize("NFC", s).lower()` | `Normalizer.normalize(s, NFC).toLowerCase(Locale.ROOT)` |
+
+Always iterate by code point, never by `char`. `Character.UnicodeScript` is the wrong API: it calls fullwidth letters `LATIN` and ideographs `HAN`, where the name's first word is `FULLWIDTH` and `CJK`.
+
+**Where Java and Python disagree** (all code points compared, Java 21.0.13 against three Python versions):
+
+| Gate's Python | Unicode | Difference |
+|---|---|---|
+| 3.12 (CI, `.github/workflows/gate.yml`) | 15.0 | None in category, digit base or lower-casing. First word differs for 6,145 Tangut ideographs only (U+17000–187F7, U+18D00–18D08): Java `TANGUT`, Python `UNKNOWN`. |
+| 3.11 | 14.0 | Also 4,410 code points Java classifies and Python does not. |
+| 3.13 | 15.1 | Also 622 ideographs (U+2EBF0–2EE5D) Python classifies and Java does not. |
+
+**Pools.** The replacement for a letter is drawn from letters with the same general category, the same first name word and **the same Unicode block**, enumerated once per (category, word, block) and cached. The block restriction:
+
+- makes the Tangut difference harmless (ideographs and components are in different blocks);
+- keeps the UTF-8 length of every character, so a scrambled text file has the same byte length and offsets;
+- keeps accented letters accented (`é` becomes another Latin-1 letter), which keeps font coverage and legacy encodability.
+
+If a block pool has fewer than 8 members the pool widens to the whole script word; fewer than 2 and the character stays (CONTRACT 1.7, the `µ` case). Pools are filtered by `CharsetEncoder.canEncode` for legacy runs (3b).
+
+**Tokens.** `Units` reproduces `gate/uni.py` `units` and `tokens`: letter runs with following marks, digit runs, pair tokens for the eight pair scripts, words from 3 letters, digits from 6, hex-letter words from 6. `contract/tokenization-vectors.json` (24 vectors) is the test.
+
+**Proved by.** S-04 on `txt/T07-scripts`, `txt/T08-lookalikes`, `txt/T03-shift-jis`, `xlsx/X04`; the vectors.
+
+### 3d. HTML with the JDK only
+
+No dependency is requested. The JDK has no HTML5 parser, and a tree is not needed: S-02 for HTML counts tags, attribute names, comments and text nodes with Python's `html.parser` (`gate/structure.py` `_HtmlProfile`), and the surest way to leave those unchanged under any parser is to leave every markup byte unchanged.
+
+**Principle.** A lossless tokenizer splits the document into spans. The handler replaces only value spans (text, attribute values, comment bodies, raw-text bodies). Inside text, a replacement swaps letters for same-class letters and digits for digits in place. Markup, whitespace, quoting and line endings are re-emitted from the input. Any parser then sees the same structure in input and output.
+
+**Tokenizer** (`HtmlTokenizer`), the WHATWG tokenizer states reduced to what span-finding needs:
+
+| Construct | Handling |
+|---|---|
+| Tags | Name, attributes (double-quoted, single-quoted, unquoted, valueless), self-closing flag. Spans for each name and value. |
+| RCDATA: `title`, `textarea` | Text with character references, ended by the matching end tag. |
+| Raw text: `style`, `xmp`, `iframe`, `noembed`, `noframes` | One body span, no references. `style` goes to the CSS rewriter. |
+| `script` | Body found with the script-data escaped and double-escaped states, so `</script>` inside `<!--` is handled as browsers do. |
+| `plaintext` | Rest of the file is text. |
+| Comments | All end forms (`-->`, `--!>`, `<!-->`). Body is content, scrambled as text. |
+| Conditional comments | A comment whose body starts with `[if` and ends with `<![endif]`: the condition and the closing marker are kept, and the inside is tokenized recursively as HTML (`html/H05`, `html/H13` hold XML islands and VML there). |
+| `<![CDATA[`, `<?…>`, `<!DOCTYPE…>` | One span each. CDATA body is text. Processing instructions: the XML declaration and `mso-application` are kept; others have their body scrambled. DOCTYPE is kept when it is one of the known forms, otherwise its quoted strings are scrambled. |
+| Foreign content | A depth counter for `svg` and `math`, so `style`, `script`, `title` and `textarea` inside them are ordinary elements. |
+
+**Character references** (`CharRefs`). In text, a reference is recognized exactly as Python's `html.unescape` does, because S-04 compares decoded text nodes: named references with the WHATWG table (D11), the legacy names without a semicolon by longest prefix, numeric references with the Windows-1252 remapping of 0x80–0x9F. Only a reference that decodes to letters or digits is touched: it joins the surrounding unit, and its replacement is written as a numeric reference of the same radix. Every other reference stays byte for byte, including invalid ones, so no parser can disagree about it. In attribute values the WHATWG attribute rule applies (a legacy name followed by `=` or an alphanumeric is literal text).
+
+**Attributes** (`AttrPolicy`, a table keyed by element and attribute; `docsan/html/attrs.rules`):
+
+| Class | Examples | Action |
+|---|---|---|
+| Enumerated, boolean, numeric by the HTML specification | `type`, `rel`, `dir`, `colspan`, `charset`, `http-equiv` | kept when the value is in the attribute's vocabulary, otherwise text |
+| Text | `alt`, `title`, `placeholder`, `value`, `label`, `content`, `aria-*`, `data-*`, anything unknown | scrambled |
+| Names | `id`, `class`, `name`, `for`, `list`, `headers`, `usemap`, fragment-only `href` | scrambled by the engine; the same unit maps the same way in CSS selectors and script strings, so references keep resolving without a symbol table (`html/H20`) |
+| URLs | `href`, `src`, `action`, `formaction`, `poster`, `cite`, `background`, `data`, `srcset`, `xlink:href`, `meta refresh` | `UrlRewriter` (3i) |
+| Script | `on*`, `javascript:` URLs | scrambled as text; the `javascript:` prefix is kept |
+| Style | `style` | CSS rewriter in declaration-list mode |
+| Documents | `srcdoc` | decoded, sanitized as HTML, re-encoded (`html/H18`) |
+
+**Script.** The whole body is scrambled as text, keywords included. C7 allows "scrambled or removed", and the design document says script behaviour is not preserved. This avoids a JavaScript tokenizer. JSON-LD gets the same treatment (`html/H07`). After scrambling, the body is checked not to contain `</script`.
+
+**Style** (`CssTokenizer` per CSS Syntax Level 3, lossless). Styling must survive or the output is useless for rendering tests, so CSS is rewritten by context:
+
+| Token | Action |
+|---|---|
+| Comments | scrambled |
+| Strings | scrambled, except font family names and `@charset` |
+| `url(…)`, `@import` | `UrlRewriter` |
+| `.class`, `#id` selectors, custom properties, unknown identifiers in values | scrambled by the engine |
+| Property names, at-rule names, known functions, value keywords, numbers, dimensions, colours | kept when in `docsan/css/vocabulary.txt`, otherwise scrambled |
+| Escapes (`\5A `) | decoded before classification, re-escaped on output (`html/H08`) |
+| `<!--` and `-->` inside a style element | kept (`html/H13`) |
+
+**`data:` URIs.** 3h.
+
+**Bytes, encoding, line endings.** 3f. The tokenizer works on decoded characters with invalid bytes carried as opaque items; nothing is normalized, so BOM, line endings and undecodable bytes come back unchanged (V-05).
+
+**Limit to state plainly.** F4 fixes tag names and attribute names, so author-chosen names survive: custom elements, `data-*` attribute names, element names in XML islands. In strict mode an element name outside the HTML, SVG, MathML and Office vocabularies is a warning (D6).
+
+**Rejected.** A tree builder (not needed for any check, and re-serializing would change bytes). A dependency such as a parser library (the tokenizer is about 600 lines; a library would still need span tracking added). Regular expressions (cannot find the end of a script).
+
+**Proved by.** S-02, S-04, V-05 on every `html/*`; conditional comments `html/H05`, `html/H13`; references `html/H14`; names `html/H20`.
+
+### 3e. xlsx
+
+**Pre-pass inside the package handler** builds `WorkbookIndex` before any sheet is transformed: sheet names and states from `workbook.xml`; for each cell style index whether its number format is a date; table names and columns; defined names.
+
+**Cells** (`sml.sheet`), by the `t` attribute:
+
+| `t` | `<v>` is | Action |
+|---|---|---|
+| `s` | shared-string index | **kept**. Shared strings are scrambled in place in `sharedStrings.xml`, every `<si>` whether referenced or not (`xlsx/X01`, `X02`), so indexes stay valid. |
+| `inlineStr` | (text in `<is>`) | text nodes scrambled (`X05`) |
+| `str` | cached string result | scrambled as text (`X08`) |
+| absent or `n` | number | date if the cell's style says so, then shifted; otherwise `engine.number` (`X06`) |
+| `d` | ISO date | shifted |
+| `b`, `e` | boolean, error | kept |
+
+**Dates and numbers.** A style is a date when its `numFmtId` is one of the built-in date formats (14–22, 27–36, 45–47, 50–58) or its custom format code contains a date or time placeholder outside quotes, brackets and escapes. The run's offset is whole days plus seconds; a value without a fraction moves by whole days and keeps its digit count.
+
+**Formulas** (`sml.formula`, a lossless tokenizer over the text of `<f>`, `definedName`, `formula1`, `cfRule/formula`, `refersTo`):
+
+| Token | Action |
+|---|---|
+| String literal | scrambled (`X07`, `X11`, `X12`) |
+| Sheet reference: `Name!`, `'Quoted name'!`, `First:Last!`, `[1]Sheet!` | name scrambled by the engine (`X09`) |
+| Cell and range references, `$`, operators, error literals, `TRUE`/`FALSE` | kept. A token is a cell reference when it has the shape of a column up to `XFD` and a row up to 1048576; Excel does not allow a defined name of that shape. |
+| Function name | kept when in `docsan/sml/functions.txt` (the function list of ECMA-376 Part 1, 18.17.7, plus the `_xlfn.` names), otherwise scrambled as a name |
+| Defined name, table name | scrambled as a name (`X14`, `X15`) |
+| Structured reference `Table[Column]`, `[@Column]` | item specifiers (`#All`, `#Data`, `#Headers`, `#Totals`, `#This Row`) kept; column text scrambled |
+| Numeric literal | `engine.number` unless `--numbers keep` |
+
+**Renames need no symbol table.** A sheet name is scrambled unit by unit by the same engine wherever it appears: `sheet/@name`, formulas, defined names, `worksheetSource/@sheet`, hyperlink locations. The same units give the same output, and the result has the same length and classes, so S-04 holds for `<f>` text. The same holds for defined names, table names and column names against their header cells. `docProps/app.xml` is regenerated without titles.
+
+**Caches.** Every copy of a value inside the file is scrambled by the same engine, so copies stay equal to their source: pivot cache items and records (`X17`), external-link caches (`X19`), validation lists (`X11`), filter values (`X16`), chart caches (X18). A cached formula result is scrambled like any value; it is not recalculated.
+
+**Other tokenizers.** Number format codes (`sml.numfmt`): quoted literals, escaped characters and currency strings scrambled, placeholders and colour names kept (`X26`). Header and footer text (`sml.headerfooter`): the `&` codes kept, text scrambled (`X13`).
+
+**Rejected.** Renumbering shared strings (breaks indexes for no gain). A symbol table for renames (the engine's consistency already gives it). Evaluating formulas (out of scope; caches are data).
+
+**Proved by.** `xlsx/X01`–`X17`, `X19`–`X26`, `X28`, `all.xlsx` for leaks and S-04. The gate does not check that formulas parse (S-06) or that types survive (S-07); section 6 does.
+
+### 3f. Text encodings without a detection library
+
+`ByteText` is the decoded form every text handler works on: a sequence of items, each either a code point with the bytes it came from, or an **opaque item** holding bytes that did not decode. Opaque items are class "other": never scrambled, written back unchanged. Encoding always uses the original bytes for unchanged items, so a file with nothing to scramble round-trips exactly.
+
+**Detection** (`EncodingDetector`), first match wins. The order matters; each step was checked against the text fixtures **[spike 7]**.
+
+1. BOM: `EF BB BF`, `FF FE`, `FE FF`. The BOM is kept as bytes.
+2. HTML only: a `charset` declaration in the first 4096 bytes, mapped to a JDK charset. A declared UTF-16 without a BOM is ignored.
+3. UTF-16 without a BOM: even length, and NUL bytes concentrated at odd offsets (little-endian) or even offsets (big-endian). This must come before UTF-8: `txt/T02-utf16le-nobom` is also valid UTF-8, because every byte is below 0x80.
+4. Strict UTF-8 decode succeeds.
+5. Damaged UTF-8: bytes inside valid multi-byte sequences outnumber the other bytes of 0x80 and above. The others become opaque items.
+6. Shift_JIS: the strict `Shift_JIS` decoder accepts the whole file and at least one two-byte character is present (`txt/T03-shift-jis`: 2 of its 29 high bytes form valid UTF-8 by accident, so step 5 does not take it).
+7. windows-1252, when at least one high byte that is a letter in windows-1252 touches another letter, that is, sits inside a word (`txt/T03-windows-1252`: 8 such bytes). The five bytes windows-1252 leaves undefined decode as unmappable **[spike 4]** and become opaque items.
+8. Otherwise ASCII with stray bytes: read as UTF-8, every byte of 0x80 and above an opaque item (`txt/T04`: 4 high bytes, none inside a word, none in a valid sequence).
+
+Steps 7 and 8 separate two files that look alike to any validity test: both are ASCII with a few high bytes and no valid UTF-8 sequence. In `txt/T03-windows-1252` the bytes are letters and must be scrambled (L-01); in `txt/T04` they are damage and must be kept (S-04, F10). "Inside a word" is the only signal available, and it is a heuristic: a truncated UTF-8 sequence at the end of a word would be read as windows-1252 and its lead byte scrambled. That errs toward scrambling, never toward keeping.
+
+Other legacy encodings (GB18030, EUC-KR, ISO-8859-x, other Windows code pages) are in the JDK **[spike 4]** but are not told apart from windows-1252 by this procedure. Section 7 covers the consequence.
+
+**Unpaired surrogates** in UTF-16 are opaque items. **Line endings** are never interpreted. **Legacy output**: a replacement must be encodable (3b).
+
+**Proved by.** V-05 and S-04 on `txt/T02-*` (four files), `txt/T03-*` (two), `txt/T04`, `txt/T05-*` (three), `html/H15-*` (three).
+
+### 3g. Image placeholders
+
+`ImageProbe` reads only the header facts: format, width, height, bit depth, colour type, interlace, resolution, frame count. `Placeholders` writes a blank image with those facts through `javax.imageio` and nothing else: no text chunks, no EXIF, no comments, no profile.
+
+**PNG** **[spike 5]**. `ImageIO` writes every combination needed, with only `IHDR`, optional `PLTE`, optional `pHYs`, `IDAT`, `IEND`:
+
+| Original | `BufferedImage` to write |
+|---|---|
+| Grey 1, 2, 4 bit | `TYPE_BYTE_BINARY` with a grey ramp palette |
+| Grey 8, 16 bit | `TYPE_BYTE_GRAY`, `TYPE_USHORT_GRAY` |
+| Palette 1, 2, 4, 8 bit | `TYPE_BYTE_BINARY` or `TYPE_BYTE_INDEXED` with a non-grey palette (a grey ramp would be written as grey) |
+| Grey + alpha, RGB 16, RGBA 16 | `ComponentColorModel` with 2, 3 or 4 bands |
+| RGB 8, RGBA 8 | `TYPE_3BYTE_BGR`, `TYPE_4BYTE_ABGR` |
+| Interlaced | `ImageWriteParam.setProgressiveMode(MODE_DEFAULT)` |
+| Resolution | a `pHYs` node merged into the writer's metadata with the original's three values, only when the original has the chunk |
+
+S-08 compares width, height, depth, colour type, interlace and the `pHYs` triple, and fails on an extra key (`gate/structure.py` `_image`, `gate/fixtures/binfmt.py` `png_info`).
+
+**JPEG** **[spike 5]**. Grey (`TYPE_BYTE_GRAY`, one component) and colour (three components), 8 bit, with the original's JFIF density set through the image metadata. Two writes give identical bytes. Four-component and 12-bit JPEGs cannot be written; those are exit 6.
+
+**Other formats.** GIF, BMP, TIFF through `ImageIO`. EMF and WMF as a header-only file of the same bounds, written by hand. SVG as an empty `<svg>` with the original's `width`, `height` and `viewBox`. Anything else is exit 6.
+
+**Names.** The part is renamed by the package plan (2.6).
+
+**Rejected.** Editing the original to strip metadata (pixels are content). A hand-written PNG encoder (works, but `ImageIO` covers every case and is the stated constraint).
+
+**Proved by.** S-08 and L-02 on `docx/D08`, `docx/D13` (JPEG thumbnail), `docx/D14`, `xlsx/X23`, `xlsx/X25`, `pptx/P10`, `pptx/P13`, `pptx/P14`, `zip/Z11`, `html/H10`.
+
+### 3h. Encoded containers
+
+**Where decoding happens.**
+
+| Site | Rule |
+|---|---|
+| `data:` URI in a URL attribute or CSS `url()` | Always decoded (base64 or percent), sanitized by media type, re-encoded in the same form. `text/html` → HTML handler; `text/*`, JSON, XML → text or XML handler with the declared charset; images → placeholder; a zip → container handler; anything else is exit 6 (C7). |
+| An XML text node or attribute whose whole value is base64 and decodes to a recognized container (zip, image) | Decoded, sanitized, re-encoded. Length may change; the gate exempts base64 text nodes of 64 characters or more from the length check (`gate/structure.py` `_BLOB`). |
+| Base64, hex or percent runs inside running text (a text file, a paragraph) | **Not decoded.** Scrambled as text, length kept. The golden does the same (`gate/fixtures/txt.py` `_t09`), and S-04 checks the length of a text file as a whole. |
+
+Each decoded container is a nesting level for `Budget`. The base64 alphabet, padding and line wrapping of the original are reused on output.
+
+With D1 as recommended, the Power Query blob in `xlsx/X20` leaves with its `customXml` part. If D1 goes the other way, the DataMashup framing (version, length, zip, permissions, metadata) needs its own codec and the M code its own tokenizer.
+
+**Proved by.** `html/H10` (five URIs: text, percent-encoded HTML, PNG, JSON, UTF-16); `html/H18` for `srcdoc`.
+
+### 3i. The structural allowlist
+
+Nothing here is taken from `gate/allowlists/structural.json`. Each class is a rule kind with a validator; a value that fails its validator is content (2.7).
+
+| Class | Kept | Specification reason |
+|---|---|---|
+| Package plumbing | `[Content_Types].xml`, `_rels/*.rels` names; content-type strings; relationship-type URIs; relationship ids | ECMA-376 Part 2 (OPC): these names and the relationship model are normative |
+| Namespace URIs | Those in `docsan/xml/namespaces.txt` | Each is defined by ECMA-376 Parts 1–4, the Microsoft Open Specifications for the extension namespaces, or W3C. An unknown namespace URI is scrambled as text. |
+| Element and attribute names | All (F4 fixes them) | Contract F4; the vocabulary is the schema's |
+| Markup compatibility attributes | `mc:Ignorable`, `Requires`, `ProcessContent` values that are declared prefixes | ECMA-376 Part 3 |
+| Enumerations, booleans | Values in the rule's vocabulary | The simple type of that attribute in the ECMA-376 schemas |
+| Measures, counts, indexes, colours | Numbers and hex colours on geometry, formatting and index attributes | Same; these are formatting, not data. Data numbers have their own kind and are scrambled. |
+| Internal references | Cell references, shared-string indexes, style indexes, shape ids, footnote and comment ids | Needed for the part to stay valid; sequential, assigned by the application |
+| Language tags | BCP 47 tags | ECMA-376 Part 1, 22.9 (the language simple type) |
+| Font names | `w:rFonts`, `a:latin`, `font-family` | Decision 8; a font name selects a resource by name |
+| Built-in style names | A style without `customStyle="1"`; a cell style with `builtinId`; table styles named `TableStyle…`/`PivotStyle…` that no custom style defines | Defined by the application, not the author (ECMA-376 Part 1, 17.7 and 18.8) |
+| Field codes and switches | Field type keyword and `\x` switches in `instrText` and `fldSimple/@instr`; arguments scrambled | ECMA-376 Part 1, 17.16.5 |
+| Formula vocabulary | Function names, error literals, operators, references | ECMA-376 Part 1, 18.17 |
+| Format codes | Number-format placeholders; header and footer `&` codes | ECMA-376 Part 1, 18.8.30 and 18.3.1 |
+| Conventional part names | Fixed word plus ordinal, per relationship type | The part-naming examples for each part type in ECMA-376 Part 1, clauses 11–15; no author text |
+| HTML and CSS vocabulary | Element and attribute names; enumerated attribute values; CSS properties, keywords, functions; conditional-comment syntax | HTML Living Standard; CSS specifications; Office HTML reference |
+| File extensions | An extension in the table for the detected type | The type decides the handler |
+
+**Never kept:** custom style names and IDs (D9), theme names (D9), bookmark names, defined names, sheet names (default ones too), shape names, alt text, authors, dates, random identifiers (rsids, GUIDs, `paraId`: regenerated in shape), URLs (below), anything under a `TEXT` rule.
+
+**URLs** (C3, 1.8), one implementation (`UrlRewriter`) for relationship targets, HTML and CSS:
+
+| Input | Output |
+|---|---|
+| Absolute URL, UNC path, `file:` URL, drive path, protocol-relative URL | `https://example.invalid/<path>`, each path segment scrambled as a member name, query and fragment scrambled |
+| `mailto:` | `mailto:<scrambled>@example.invalid` |
+| Any external relationship target | one of the two forms above, nothing else (`gate/evaluate.py` `_OK_TARGET`) |
+| Relative URL | stays relative. If it resolves to a member of the enclosing archive, it is rewritten to that member's new name (`RenameMap`; `zip/Z11`, V-03 location H16). Otherwise each segment is scrambled as a member name, which is the same function. |
+| Fragment only | the name scrambled |
+| URL written in running text | text: scrambled unit by unit, scheme included (1.8) |
+
+Percent escapes are decoded before scrambling and re-applied after.
+
+**Proved by.** L-01 on every fixture for what is not kept; L-05 on `docx/D11`, `D17`, `D24`, `xlsx/X19`, `X28`, `pptx/P12`, `html/H04`, `H17`. What *is* kept is tested in section 6.
+
+### 3j. Zip output
+
+**Finding.** `ZipOutputStream` cannot produce a conforming archive directly **[spike 2]**:
+
+| Call | Result |
+|---|---|
+| `setTimeLocal(LocalDateTime.of(1980, 1, 1, 0, 0))` | date correct, but a 9-byte extended-timestamp extra field on every entry |
+| `setLastModifiedTime(...)` | same extra field |
+| `setTime(millis)` | no extra field, but the stored time depends on the JVM's time zone |
+| any deflated entry | flag bit 3 and a data descriptor after the data |
+
+The first row contradicts the hint in `next-step.md` line 146 (`gate-issues/001`).
+
+**Chosen.** `ZipWriter`, written here:
+
+- Per member, in input order: local header, data, then the central directory and one end record. No data descriptor (sizes and CRC are known because each member is finished before it is written), no zip64, no extra fields, no comments, nothing after the end record.
+- DOS time `0x0000`, DOS date `0x0021` (1980-01-01 00:00:00), as constants, independent of time zone.
+- Method as in the input member (stored stays stored). Deflate through `Deflater(DEFAULT_COMPRESSION, nowrap)`.
+- Flag bit 11 exactly when the name is not ASCII. Version needed 20, made-by 20 (FAT), external attributes 0.
+- The same writer produces plain zips, Office packages and nested packages (S-09 applies to every zip layer, `gate/structure.py` `_package`).
+
+**Rejected.** `ZipOutputStream` plus stripping extras afterwards (a second parser for our own output). `setTime` with a computed local midnight (depends on JDK internals).
+
+**Proved by.** S-09 on `zip/Z02`, `Z03`, `Z04`, `Z13` and, at location `zip-metadata`, every Office fixture; V-03 (Python's `zipfile` reads the result and `testzip` passes).
+
+---
+
+## 4. Traceability
+
+Every ID printed by `python3 -m gate catalog`. "Item" is the work item in section 5 that delivers the handling; where a second item is named, the first builds the mechanism and the second turns the fixture green. Locations were read from `gate/fixtures/*.py` and the fixture files. XPaths use the usual prefixes (`w`, `a`, `p`, `r`, `wp`, `pic`, `xdr`, `v`, `c`; no prefix for SpreadsheetML).
+
+### xlsx
+
+| ID | Fixture | Where it lives | Handler | Item |
+|---|---|---|---|---|
+| X01 | `X01` | `xl/sharedStrings.xml` `//si/t` | `sml.strings` | M4-1 |
+| X02 | `X02` | same part, `//si` no cell refers to | `sml.strings` (every `si`, referenced or not) | M4-1 |
+| X03 | `X03` | `//si/r/t` | `sml.strings` | M4-1 |
+| X04 | `X04` | `//si/rPh/t`, `//si/t` | `sml.strings` | M4-1 |
+| X05 | `X05` | `xl/worksheets/sheet*.xml` `//c[@t='inlineStr']/is//t` | `sml.sheet` | M4-1 |
+| X06 | `X06` | `//c[not(@t) or @t='n']/v`; date when `@s` resolves to a date format | `sml.sheet` + `WorkbookIndex` | M4-1 |
+| X07 | `X07` | string literals in `//c/f` | `sml.formula` | M4-2 |
+| X08 | `X08` | `//c[f]/v` | `sml.sheet` | M4-2 |
+| X09 | `X09` | `xl/workbook.xml` `//sheet/@name`; `'name'!` in `//f` and `//definedName`; `docProps/app.xml` `TitlesOfParts` | `sml.workbook`, `sml.formula`, `props.app` | M4-1, M4-2 |
+| X10 | `X10` | `xl/comments*.xml` `//author`, `//comment/text//t`; `xl/threadedComments/*.xml` `//threadedComment/text`, `@dT`, `@personId`, `@id`; `xl/persons/person.xml` `//person/@displayName`, `@userId`, `@id`; `xl/drawings/vmlDrawing*.vml` text boxes | `sml.comments`, `sml.threads`, `sml.persons`, `vml` | M4-3 |
+| X11 | `X11` | `//dataValidation/@promptTitle`, `@prompt`, `@errorTitle`, `@error`; `formula1`, `formula2` | `sml.sheet`, `sml.formula` | M4-3 |
+| X12 | `X12` | `//cfRule/@text`, `//cfRule/formula` | `sml.sheet`, `sml.formula` | M4-3 |
+| X13 | `X13` | `//headerFooter/*` text | `sml.headerfooter` | M4-3 |
+| X14 | `X14` | `//definedName/@name`, `@comment`, text; uses in `//f` | `sml.workbook`, `sml.formula` | M4-2 |
+| X15 | `X15` | `xl/tables/table*.xml` `/table/@name`, `@displayName`, `//tableColumn/@name`; structured references in `//f`; header cells | `sml.table`, `sml.formula` | M4-3 |
+| X16 | `X16` | `//filter/@val`, `//customFilter/@val`, `//sortCondition/@customList` | `sml.sheet` | M4-3 |
+| X17 | `X17` | `xl/pivotCache/pivotCacheDefinition*.xml` `/@refreshedBy`, `@refreshedDate`, `//cacheField/@name`, `//sharedItems/*/@v`, `//worksheetSource/@sheet`; `pivotCacheRecords*.xml` `//r/*/@v`; pivot tables (no fixture part) | `sml.pivot` | M4-4 |
+| X18 | none | `xl/charts/chart*.xml` `//c:strCache//c:v`, `//c:numCache//c:v`, `//c:tx//a:t`, `//c:f` | `dml.chart` | M4-5 |
+| X19 | `X19` | `xl/externalLinks/externalLink*.xml` `//sheetName/@val`, `//definedName/@name`, `@refersTo`, `//cell/v`; its `.rels` external target | `sml.extlink`, package relationships | M4-4 |
+| X20 | `X20` | `xl/connections.xml` `//connection/@name`, `@description`, `//dbPr/@connection`, `@command`, `//webPr/@url`; `customXml/item*.xml` (base64 DataMashup); query tables (no fixture part) | `sml.connections`; removal (D1) | M4-4 |
+| X21 | `X21` | `//sheet[@state]/@name`; cells in hidden sheets, rows, columns | same handlers as visible content; visibility is never consulted | M4-1 |
+| X22 | `X22` (.xlsm) | `xl/vbaProject.bin`, whole part | removal | M4-4 |
+| X23 | `X23` | `docProps/core.xml`, `app.xml`, `custom.xml`; `docProps/thumbnail.jpeg` (comment segment); `customXml/item*.xml` | `props.*`, `image`, removal | M3-4, M4-4 |
+| X24 | `X24` | `xl/printerSettings/printerSettings*.bin`: device name as UTF-16LE from byte 0, driver name as ASCII | zeroed in place | M4-4 |
+| X25 | `X25` | `xl/media/<name>.png`: member name and text chunks; `xl/drawings/drawing*.xml` `//xdr:cNvPr/@name`, `@descr` | `image`, package rename, `dml` | M3-4, M4-4 |
+| X26 | `X26` | `xl/styles.xml` `//numFmt/@formatCode` literals, `//cellStyle/@name` | `sml.styles`, `sml.numfmt` | M4-3 |
+| X27 | none | `xl/slicers/slicer*.xml` `//slicer/@caption`, `@name`; `xl/slicerCaches/*.xml` names and items; `xl/timelines/*.xml` | `sml.slicer` | M4-5 |
+| X28 | `X28` | `//hyperlink/@display`, `@tooltip`, `@location`; sheet `.rels` external target | `sml.sheet`, package relationships | M4-3 |
+
+### pptx
+
+| ID | Fixture | Where it lives | Handler | Item |
+|---|---|---|---|---|
+| P01 | `P01` | `ppt/slides/slide*.xml` `//a:t`, including `//a:fld/a:t` | `pml.slide` (`dml` text) | M5-1 |
+| P02 | `P02` | `ppt/slideLayouts/*.xml` `//a:t`, `/p:sldLayout/p:cSld/@name`; `ppt/slideMasters/*.xml` `//a:t` | `pml.slide` | M5-1 |
+| P03 | `P03` | `ppt/notesSlides/*.xml`, `ppt/notesMasters/*.xml` `//a:t`; `ppt/handoutMasters/*.xml` (no fixture part) | `pml.slide` | M5-1 |
+| P04 | `P04` | `ppt/commentAuthors.xml` `//p:cmAuthor/@name`, `@initials`; `ppt/comments/comment*.xml` `//p:cm/@dt`, `//p:text`; modern comments and authors (no fixture part) | `pml.comments` | M5-2 |
+| P05 | none | `ppt/charts/chart*.xml` caches; `ppt/embeddings/*.xlsx` | `dml.chart`, nested package | M5-3 |
+| P06 | none | `ppt/diagrams/data*.xml` `//a:t`; `ppt/diagrams/drawing*.xml` `//a:t` | `dml.diagram` | M5-3 |
+| P07 | `P07` | `//p:cNvPr/@name`, `@descr`, `@title` | `dml` | M5-1 |
+| P08 | `P08` | `ppt/presentation.xml` `//p:custShow/@name`; `//p14:section/@name`, `@id` | `pml.presentation` | M5-2 |
+| P09 | `P09` | `ppt/tags/tag*.xml` `//p:tag/@name`, `@val` | `pml.tags` | M5-2 |
+| P10 | `P10` | `ppt/media/<name>.png`: member name and text chunks; `//p:pic//p:cNvPr/@name`, `@descr`; poster frames are image parts of a video (no fixture part) | `image`, package rename | M5-2 |
+| P11 | `P11` | slides with `/p:sld/@show='0'` | same as P01 | M5-1 |
+| P12 | `P12` | slide `.rels` external targets; `//a:hlinkClick/@tooltip`, `@action` | package relationships, `pml.slide` | M5-2 |
+| P13 | `P13` | `ppt/embeddings/<name>.xlsx` (nested package and its name); `//p:oleObj/@name`, `@progId` | nested package, package rename | M5-2 |
+| P14 | `P14` | `docProps/*`, thumbnail | `props.*`, `image` | M5-2 |
+| P15 | `P15` | `//a:tbl//a:t`; `//p:grpSp//a:t`; both branches of `mc:AlternateContent` | `pml.slide` | M5-1 |
+| P16 | none | `ppt/presentation.xml` `//p:embeddedFont/p:font/@typeface`; `ppt/fonts/*.fntdata` | refused (D4) | M5-3 |
+
+### docx
+
+| ID | Fixture | Where it lives | Handler | Item |
+|---|---|---|---|---|
+| D01 | `D01` | `word/document.xml` `//w:body//w:t` | `wml.story` | M3-6 |
+| D02 | `D02` | `word/header*.xml`, `footer*.xml`, `footnotes.xml`, `endnotes.xml` `//w:t` | `wml.story` | M3-6 |
+| D03 | `D03` | `word/comments.xml` `//w:comment/@w:author`, `@w:date`, `@w:initials`, `//w:t`; `word/people.xml` `//w15:person/@w15:author`, `//w15:presenceInfo/@w15:userId`; `commentsExtended`, `commentsIds` (no fixture part) | `wml.story`, `wml.people` | M3-7 |
+| D04 | `D04` | `//w:txbxContent//w:t` under `wps:txbx` (choice), `v:textbox` (fallback) and legacy `w:pict` | `wml.story`; every branch is walked | M3-6 |
+| D05 | `D05` | `//w:delText`; `@w:author`, `@w:date` on `w:ins`, `w:del`, `w:rPrChange` | `wml.story` | M3-6 |
+| D06 | `D06` | `//w:fldSimple/@w:instr`, `//w:instrText`; cached results in `w:t` | `wml.field` | M3-8 |
+| D07 | `D07` | `//w:sdtPr/w:alias/@w:val`, `w:tag/@w:val`, `//w:listItem/@w:displayText`, `@w:value`, `//w:dataBinding/@w:prefixMappings`, `@w:xpath`, `@w:storeItemID`; `//w:sdtContent//w:t` | `wml.story` (kinds `XPATH`, `PREFIX_MAP`) | M3-8 |
+| D08 | `D08` | `//wp:docPr/@name`, `@descr`, `@title`; `//pic:cNvPr/@name`, `@descr`; `word/media/<name>.png`: member name and text chunks | `dml`, `image`, package rename | M3-7 |
+| D09 | `D09` | `//w:bookmarkStart/@w:name`; `//w:hyperlink/@w:anchor`; `REF` field instruction | `wml.story`, `wml.field` | M3-8 |
+| D10 | `D10` | `word/glossary/document.xml` `//w:docPartPr/w:name/@w:val`, `//w:category/w:name/@w:val`, `//w:docPartBody//w:t` | `wml.story` | M3-6 |
+| D11 | `D11` | `word/_rels/document.xml.rels` external targets; `//w:hyperlink/@w:tooltip` | package relationships, `wml.story` | M3-7 |
+| D12 | `D12` | every `@w:rsid*`; `word/settings.xml` `//w:rsids/*/@w:val` | `wml.story`, `wml.settings` (kind `IDENT`) | M3-6 |
+| D13 | `D13` | `docProps/core.xml` (all), `app.xml` (`Template`, `Manager`, `Company`, `HyperlinkBase`), `custom.xml` (`//property/@name`, values), `thumbnail.jpeg` | `props.*`, `image` | M3-4, M3-7 |
+| D14 | `D14` | `word/embeddings/<name>.xlsx` (nested package and its name) | nested package | M3-2, M4-1 |
+| D15 | `D15` | `customXml/item*.xml` (element names, text, namespace URIs); `itemProps*.xml` `@ds:itemID`, `//ds:schemaRef/@ds:uri` | removal (D1) | M3-7 |
+| D16 | none | `word/fontTable.xml` `//w:font/@w:name` and embed keys; `word/fonts/*.odttf` | refused (D4) | M3-7 |
+| D17 | `D17` | `word/_rels/settings.xml.rels` attached-template target | package relationships | M3-7 |
+| D18 | `D18` | `//w:t` in runs with `w:vanish`, `w:webHidden`, white colour, tiny size | same as D01; formatting is never consulted | M3-6 |
+| D19 | `D19` | one word across adjacent `w:r/w:t`, also split by `w:proofErr` | `wml.story`, node by node | M3-6 |
+| D20 | `D20` | `word/numbering.xml` `//w:lvlText/@w:val`; `word/styles.xml` custom `//w:style/w:name/@w:val` and `@w:styleId` (D9) | `wml.numbering`, `wml.styles` | M3-6 |
+| D21 | `D21` | `word/afchunk*.html` | HTML handler through the package registry | M3-2, M6-1 |
+| D22 | `D22` (.docm) | `word/vbaProject.bin` | removal | M3-7 |
+| D23 | `D23` | `word/settings.xml` `//w:docVar/@w:name`, `@w:val` | `wml.settings` | M3-6 |
+| D24 | `D24` | `//w:mailMerge/w:connectString/@w:val`, `w:query/@w:val`; mail-merge source target in `.rels` | `wml.settings`, package relationships | M3-7 |
+
+### html
+
+| ID | Fixture | Where it lives | Handler | Item |
+|---|---|---|---|---|
+| H01 | `H01` | text between tags | `html.text` | M6-1 |
+| H02 | `H02` | `title`; `meta/@content`; URL inside `meta[http-equiv=refresh]/@content` | `html.attrs`, `url` | M6-2 |
+| H03 | `H03` | `@alt`, `@title`, `@placeholder`, `@value`, `@aria-*`, `@data-*`; `label` text | `html.attrs` | M6-2 |
+| H04 | `H04` | `@href`, `@src`, `@srcset`, `@action`, `@formaction`, `@poster`, `@cite`, `@background` | `url` | M6-2 |
+| H05 | `H05` | comment bodies; conditional comments holding markup | `html.text` | M6-1 |
+| H06 | `H06` | `script` bodies; `@on*`; `javascript:` URLs | `html.script` | M6-2 |
+| H07 | `H07` | `script[type="application/ld+json"]` body | `html.script` | M6-2 |
+| H08 | `H08` | `style` bodies and `@style`: strings, `url()`, `@import`, escapes, comments | `css` | M6-3 |
+| H09 | `H09` | text of `svg` `text`, `title`, `desc`, `metadata`; `@xlink:href` | `html.text`, `url` | M6-3 |
+| H10 | `H10` | `data:` URIs in URL attributes | `url.data` | M6-4 |
+| H11 | `H11` | content under `@hidden`, `display:none`, `template`, `noscript`, `details` | same as H01; visibility is never consulted | M6-3 |
+| H12 | `H12` | `input/@value`, `option/@value` and text, `textarea`, `datalist`, `output` | `html.attrs`, `html.text` | M6-2 |
+| H13 | `H13` (.htm) | conditional comments with XML islands; `mso-*` declarations; VML text box; `o:p` | `html.text`, `css` | M6-3 |
+| H14 | `H14` | character references in text and attribute values | `html.charref` | M6-1 |
+| H15 | `H15` (3 files) | BOM; `meta charset`; the bytes | `text.codec` | M6-1 |
+| H16 | `zip/Z11` | members under `<name>_files/`; links to them; `filelist.xml` `@HRef` | archive rename, `url`, `xml.generic` | M6-4 |
+| H17 | `H17` | `base/@href`, `link/@href` | `url` | M6-2 |
+| H18 | `H18` | `iframe/@srcdoc` (a document inside an attribute), `iframe/@src` | `html.attrs`, `url` | M6-2 |
+| H19 | `H19` | CDATA sections; `<?…?>` | `html.text` | M6-3 |
+| H20 | `H20` | `@id`, `@class`, `@name`, `@for`, `href="#…"`; CSS selectors; script strings | `html.attrs`, `css` | M6-3 |
+
+### txt
+
+| ID | Fixture | Where it lives | Handler | Item |
+|---|---|---|---|---|
+| T01 | `T01` | every unit of the file | `txt` | M1-5 |
+| T02 | `T02` (4 files) | bytes 0–2 (BOM); UTF-16 without one | `text.codec` | M1-3, M1-5 |
+| T03 | `T03` (2 files) | windows-1252 and Shift_JIS bytes | `text.codec`; pools limited to the charset | M1-3, M1-5 |
+| T04 | `T04` | invalid sequences at any offset, also at end of file | `text.codec` (opaque items) | M1-3, M1-5 |
+| T05 | `T05` (3 files) | line terminators, final line without one | never touched (not units) | M1-5 |
+| T06 | `T06` | NBSP, zero-width, soft hyphen, BiDi controls, form feed between words | never touched; they bound units | M1-1, M1-5 |
+| T07 | `T07` | Cyrillic, Greek, CJK, Hangul, Arabic with marks, Hebrew, emoji | `scramble` pools | M1-2, M1-5 |
+| T08 | `T08` | Cyrillic letters inside Latin words; fullwidth; ligature | `scramble` (per-character class) | M1-2, M1-5 |
+| T09 | `T09` | base64, hex, percent runs in text | `txt` (scrambled as text, 3h) | M1-5 |
+| T10 | `T10` | CSV, TSV, JSON, log lines | `txt` | M1-5 |
+| T11 | `T11` (3 files) | 400 kB line; empty file; whitespace only | `txt` | M1-5 |
+
+### zip
+
+| ID | Fixture | Where it lives | Handler | Item |
+|---|---|---|---|---|
+| Z01 | `Z01` | central-directory file names at every level | `archive` (`MemberNames`) | M2-2, M7-1 |
+| Z02 | `Z02` | end-record comment; per-entry comment | `ZipWriter` writes none | M2-2 |
+| Z03 | `Z03` | extra fields, local and central | `ZipWriter` writes none | M2-2 |
+| Z04 | `Z04` | DOS date and time | `ZipWriter` constant | M2-2 |
+| Z05 | `Z05` | local entries the directory does not list | `ZipReader` never reads them | M2-1, M2-2 |
+| Z06 | `t3/zip-duplicate-names`, `t3/zip-case-collision` | directory names | `ZipReader`, exit 6 | M2-1 |
+| Z07 | `t3/zip-unsafe-*` (4), `t3/zip-symlink` | directory names, external attributes | `ZipReader`, exit 6 | M2-1 |
+| Z08 | `Z08`, `t3/zip-bomb-ratio`, `t3/zip-too-deep` | nested containers; inflated size | `Budget`, exit 8 | M2-1, M2-2 |
+| Z09 | `t3/zip-unknown-member` | member content | `HandlerRegistry`, exit 6 | M2-1 |
+| Z10 | `t3/zip-encrypted-member` | flag bit 0 | `ZipReader`, exit 4 | M2-1 |
+| Z11 | `Z11` | see H16 | | M6-4 |
+| Z12 | none | bytes before the first local header | `ZipReader` never reads them; offsets come from the directory | M2-1 |
+| Z13 | `Z13` | bytes after the end record | never read, never written | M2-2 |
+
+---
+
+## 5. Work breakdown
+
+31 items: M0 2, M1 5, M2 2, M3 8, M4 5, M5 3, M6 4, M7 1, M8 1.
+
+**How to read an item.** "Green" lists the fixtures the item turns fully passing. "Check" is the command; the expected output is `RESULT: PASS` with every listed fixture fully passing. `--baseline /dev/null` makes any failure count, so a pass there is real. "Baseline" is the number of entries in `baseline.json` after `make baseline-shrink`, if the items are done in the order listed and the fixtures are fully green. A fixture that produces output but still fails contributes one entry per failure instead of one (`gate/gatelogic.py` `shrink`), so a larger number means something is unfinished, not that the baseline grew.
+
+**Every item also:** adds unit tests for what it builds (section 6); keeps `./gradlew test` green; ends with `make verify`; adds no word to `ReportVocabulary` without the vocabulary test passing.
+
+**Branches.** One branch and one pull request per milestone (`AGENTS.md`); an item is a commit on it. Parallel tracks use separate branches; after rebasing, `baseline.json` is regenerated with `make baseline-shrink`, never merged by hand.
+
+### Order and parallelism
+
+```
+M0-1 → M0-2 → M1-1 → ┬ M1-2 ┐
+                     ├ M1-3 ┼→ M1-5 → ┬ M2-1 → M2-2 → M3-2 ┐
+                     └ M1-4 ┘         ├ M3-1 → M3-3 ────────┼→ M3-4 → M3-5 → ┬ M3-6 → M3-7 → M3-8      (docx)
+                                      │                                       ├ M4-1 → M4-2 → M4-3 → M4-4, M4-5   (xlsx)
+                                      │                                       └ M5-1 → M5-2, M5-3      (pptx)
+                                      └ M6-1 → M6-2 → M6-3 → M6-4 (needs M2-2 and M3-4)                (html)
+all of the above → M7-1 → M8-1
+```
+
+- **Can run in parallel:** M1-2, M1-3, M1-4. Then M2-1, M3-1 and M6-1. After M3-5: the docx, xlsx and pptx tracks, and the html track beside them.
+- **Must be frozen first:** the interfaces in 2.2, by the item named in the "Frozen after" column of 2.1. In practice: `ScrambleEngine`, `Handler`, `HandlerContext`, `ReportBuilder` and `Budget` before any track splits (end of M1); `XmlVisitor`, `RuleSet` and the rule-file format, `PartHandler` and the shared DrawingML table before the three Office tracks split (end of M3-5). A change to a frozen interface is its own commit touching every user.
+
+### M0. Skeleton
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M0-1** Build, launcher, arguments, report | Gradle project and wrapper, `build.sh`, `bin/sanitize`; `Args` for every option of CONTRACT 1.1 (exit 2 on misuse); `ExitCode`; `ReportBuilder` and `JsonWriter` producing a schema-valid report on every path; `Log`; the testkit with `MiniJson` and `SchemaCheck` (D12). Every run ends with exit 70 and a report. | `build.sh`, `bin/`, `*.gradle`, `gradle/`, `docsan/cli`, `core`, `report`, `log`, test `testkit` | none | 132 | none |
+| **M0-2** Detection, run controller, atomic output | `TypeDetector` (2.4); `RunController` steps 1–4 and 8–10 of 2.3; `Blob`, `RunContext` temp handling; exit 3, 4, 5 paths; supported types still exit 70. | `docsan/detect`, `core`, `cli` | `t3/legacy.doc`, `t3/unsupported.pdf`, `t3/unsupported.rtf`, `t3/empty.docx`, `t3/extension-mismatch.txt` | 127 | M0-1 |
+
+- Check M0-1: `make build && python3 -m gate run --check K-01 --check K-02 --check K-04 --check L-08 -v` shows no finding for those four checks (every run exits 70 with a valid report and no stray writes).
+- Check M0-2: `python3 -m gate run --fixture t3/legacy --fixture t3/unsupported --fixture t3/empty --fixture t3/extension --baseline /dev/null`
+
+### M1. Scramble engine and plain text
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M1-1** Unicode classes and tokenizer | `Uni` (category, name word, block, digit base, mask), `Units` (units, tokens) per 3c. `VectorsTest` passes on all 24 vectors. | `docsan/text` | none | 127 | M0-1 |
+| **M1-2** Scramble engine | `RunKey`, `Pools`, `ScrambleEngine` per 3b and 3c: draw, re-draw rules, memo, used set, numbers, identifiers, constants, charset restriction; `UserLists` (D7); `DateShift`. | `docsan/scramble` | none | 127 | M1-1 |
+| **M1-3** Encodings | `EncodingDetector`, `TextCodec`, `ByteText` per 3f, with exact round trip. | `docsan/text` | none | 127 | M1-1 |
+| **M1-4** Layer walker and self-check | `LayerWalker` for a single file (text, UTF-16, references, percent, backslash, base64, printable runs in binary); `OriginalTokens`; `SelfLeakCheck`; exit 7 path and its report block. | `docsan/leak` | none | 127 | M1-1, M1-3 interface |
+| **M1-5** Text handler, end to end | `TxtHandler`; `HandlerRegistry`; `RunController` steps 5–7; report part for a single file. | `docsan/txt`, `container`, `cli` | all 19 `txt/*` | 108 | M1-2, M1-3, M1-4 |
+
+- Check M1-1 to M1-4: `sanitizer/gradlew -p sanitizer test`
+- Check M1-5: `python3 -m gate run --format txt --baseline /dev/null`
+
+### M2. Zip container
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M2-1** Zip reader, safety, limits | `ZipReader` per 2.5 with every refusal; `Budget` with all four limits and the timeout; `LayerWalker` extended to zip members, names, comments and extra fields, recursively; unknown member is exit 6. Valid archives still exit 70. | `docsan/zip`, `core`, `leak` | `t3/zip-encrypted-member`, `t3/zip-unsafe-dotdot`, `-absolute`, `-backslash`, `-drive-letter`, `t3/zip-duplicate-names`, `t3/zip-case-collision`, `t3/zip-symlink`, `t3/zip-unknown-member`, `t3/zip-bomb-ratio`, `t3/corrupt-truncated.docx` | 97 | M1-5 |
+| **M2-2** Zip writer and archive handler | `ZipWriter` per 3j; `ArchiveHandler`: member dispatch, recursion with nesting limit (D2), `MemberNames` and `RenameMap`, one report part per member, `--unknown-members` and `--on-member-failure` (exit 10). | `docsan/zip`, `container` | `zip/Z02`, `Z03`, `Z04`, `Z05`, `Z08`, `Z13`, `t3/zip-too-deep` | 90 | M2-1 |
+
+- Check M2-1: `python3 -m gate run --fixture t3/zip-e --fixture t3/zip-unsafe --fixture t3/zip-duplicate --fixture t3/zip-case --fixture t3/zip-symlink --fixture t3/zip-unknown --fixture t3/zip-bomb --fixture t3/corrupt-truncated --baseline /dev/null`
+- Check M2-2: `python3 -m gate run --fixture t3/zip --fixture zip/Z02 --fixture zip/Z03 --fixture zip/Z04 --fixture zip/Z05 --fixture zip/Z08 --fixture zip/Z13 --baseline /dev/null`
+
+`t3/corrupt-truncated.docx` is listed under M3 in `MILESTONES.md`; it closes here because a truncated zip is the reader's finding.
+
+### M3. OPC package walker and docx
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M3-1** Lossless XML | `XmlScanner`, `XmlRewriter`, `XmlOracle`, `Namespaces` (D10): UTF-8 and UTF-16 parts, references, CDATA, comments, PIs; DOCTYPE refused; output re-parsed by StAX and compared for element and attribute counts. | `docsan/xml` | none | 90 | M1-5 |
+| **M3-2** OPC model and package handler | `OpcPackage`, `ContentTypes`, `Relationships`, `PartRegistry`, `PartNames`, plan and execute per 2.6; regeneration of `.rels` and content types; external targets through `UrlRewriter`; removal handler; nested-package dispatch; every XML part parsed by the oracle up front (exit 5). Parts without a handler are exit 6, so no docx produces output yet. | `docsan/opc`, `url` | `t3/corrupt-invalid-xml.docx` | 89 | M2-2, M3-1 |
+| **M3-3** Rule engine | `RuleSet`, `RuleLoader`, the rule-file format, `ValueRewriter` for the generic kinds (`TEXT`, `NAME`, `NUMBER_DATA`, `DATE`, `IDENT`, `URL`, all `KEEP_*` with validators); markup-compatibility rules; the unknown-markup policy (D6); `KeptTokens`. | `docsan/rules`, resources `rules/` | none | 89 | M3-1 |
+| **M3-4** Images and document properties | `ImageProbe`, `Placeholders` per 3g (PNG, JPEG, GIF, BMP, TIFF; EMF, WMF, SVG); image part handler; `props.core` and `props.app` regenerated with empty values and a constant date; `props.custom` by rules; thumbnail. | `docsan/image`, `ooxml/common` | none | 89 | M3-2, M3-3 |
+| **M3-5** Shared DrawingML and VML rules | Rule tables for `a:`, `pic:`, `wp:`, `xdr:`, `wps:`, `v:`, `o:`, `x:` (VML client data): text bodies, non-visual properties, blips, hyperlinks, `VML_STYLE`. | resources `rules/dml.rules`, `vml.rules`; `ooxml/common` | none | 89 | M3-3 |
+| **M3-6** Word stories | Rule table for the main WordprocessingML namespace and handlers for document, headers, footers, footnotes, endnotes, glossary, styles (D9), numbering, settings: text, tracked changes, rsids, hidden text, text boxes, document variables. `FIELD`, `XPATH`, `PREFIX_MAP` still fail (2.2). | `docsan/ooxml/wml`, `rules/wml.rules` | `docx/D01`, `D02`, `D04`, `D05`, `D10`, `D12`, `D18`, `D19`, `D20`, `D23` | 79 | M3-4, M3-5 |
+| **M3-7** Word annotations, media, links, removals | Comments and people; drawing alt text and media; hyperlink, template and mail-merge relationships and settings; custom XML and VBA removal with `.docm`; font table (D4: refuse embedded fonts). | `docsan/ooxml/wml` | `docx/D03`, `D08`, `D11`, `D13`, `D15`, `D17`, `D22`, `D24` | 71 | M3-6 |
+| **M3-8** Fields and bindings | Field-instruction tokenizer (field keyword and switches kept, arguments scrambled; date and number pictures); bookmark and anchor names; content-control properties; `XPATH` and `PREFIX_MAP`. | `docsan/ooxml/wml` | `docx/D06`, `D07`, `D09` | 68 | M3-6 |
+
+- Check M3-1, M3-3, M3-4, M3-5: `sanitizer/gradlew -p sanitizer test`
+- Check M3-2: `python3 -m gate run --fixture t3/corrupt --baseline /dev/null`
+- Check M3-6: `python3 -m gate run --fixture docx/D01 --fixture docx/D02 --fixture docx/D04 --fixture docx/D05 --fixture docx/D10 --fixture docx/D12 --fixture docx/D18 --fixture docx/D19 --fixture docx/D20 --fixture docx/D23 --baseline /dev/null`
+- Check M3-7: the same with `docx/D03 D08 D11 D13 D15 D17 D22 D24`
+- Check M3-8: the same with `docx/D06 D07 D09`; then `python3 -m gate run --format docx` shows 21 of 24 passing.
+
+`docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` with M6-1 (D5). Until then they exit 6 and keep their wildcard entries.
+
+### M4. xlsx
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M4-1** Workbook core | `WorkbookIndex`; rule table for the SpreadsheetML namespace; `sml.workbook`, `sml.strings`, `sml.sheet` (cell types, numbers, dates), `sml.styles` read side; hidden sheets. `FORMULA`, `NUMFMT`, `HEADER_FOOTER` still fail. | `docsan/ooxml/sml`, `rules/sml.rules` | `xlsx/X01`–`X06`, `X21`; `docx/D14` | 60 | M3-5; M3-7 for `docx/D14` |
+| **M4-2** Formulas | `sml.formula` tokenizer and rewriter per 3e; defined names; cached results; `docsan/sml/functions.txt`. | `docsan/ooxml/sml/formula` | `xlsx/X07`, `X08`, `X09`, `X14` | 56 | M4-1 |
+| **M4-3** Sheet features | Comments, threaded comments, persons, VML notes; data validation; conditional formats; header and footer codes; tables and structured references; filters and sort lists; number-format codes and cell-style names; hyperlinks. | `docsan/ooxml/sml` | `xlsx/X10`, `X11`, `X12`, `X13`, `X15`, `X16`, `X26`, `X28` | 48 | M4-2 |
+| **M4-4** Caches, externals, removals | Pivot cache definitions and records, pivot tables; external links; connections and query tables; VBA; custom XML; printer settings zeroed; drawings and media. | `docsan/ooxml/sml` | `xlsx/X17`, `X19`, `X20`, `X22`, `X23`, `X24`, `X25`, `all.xlsx` | 40 | M4-3 |
+| **M4-5** Charts and slicers (no fixture) | `dml.chart` (caches, titles, formulas, external data, embedded workbook); slicers, slicer caches, timelines. Hand-made inputs only. | `docsan/ooxml/common`, `sml` | none (X18, X27 show `----`) | 40 | M4-2 |
+
+- Check M4-1: `python3 -m gate run --fixture xlsx/X01 --fixture xlsx/X02 --fixture xlsx/X03 --fixture xlsx/X04 --fixture xlsx/X05 --fixture xlsx/X06 --fixture xlsx/X21 --fixture docx/D14 --baseline /dev/null`
+- Check M4-2, M4-3: the same form with the item's fixtures.
+- Check M4-4: `python3 -m gate run --format xlsx --baseline /dev/null`
+- Check M4-5: `sanitizer/gradlew -p sanitizer test`
+
+### M5. pptx
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M5-1** Slides, layouts, masters, notes | Rule table for the PresentationML namespace; handlers for presentation, slides, layouts, masters, notes slides and masters, handout master, theme (D9); tables, groups, fields, alt text. | `docsan/ooxml/pml`, `rules/pml.rules` | `pptx/P01`, `P02`, `P03`, `P07`, `P11`, `P15` | 34 | M3-5 |
+| **M5-2** Comments, sections, tags, media, links, objects | Legacy and modern comments and authors; custom shows and sections; tags; media; hyperlink and action targets (`ppaction` verbs kept, parameters scrambled); embedded workbooks; properties. | `docsan/ooxml/pml` | `pptx/P04`, `P08`, `P09`, `P10`, `P12`, `P13`, `P14`, `all.pptx` | 26 | M5-1, M4-1 |
+| **M5-3** Charts, SmartArt, fonts, media (no fixture) | Chart parts in presentations (reuses M4-5); `dml.diagram` for data, drawing, layout, colours, style parts; embedded fonts and audio/video per D4. | `docsan/ooxml/common`, `pml` | none (P05, P06, P16 show `----`) | 26 | M5-1, M4-5 |
+
+- Check M5-1: `python3 -m gate run --fixture pptx/P01 --fixture pptx/P02 --fixture pptx/P03 --fixture pptx/P07 --fixture pptx/P11 --fixture pptx/P15 --baseline /dev/null`
+- Check M5-2: `python3 -m gate run --format pptx --baseline /dev/null`
+- Check M5-3: `sanitizer/gradlew -p sanitizer test`
+
+### M6. HTML
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M6-1** Tokenizer, text, references, encodings | `HtmlTokenizer`, `CharRefs` with the entity table (D11), HTML encoding detection, `HtmlHandler` for text, comments, conditional comments; `AttrPolicy` framework with the kept classes and `TEXT`; the HTML part handler for packages. URL, name, style and script attributes still fail. | `docsan/html`, resources `html/` | `html/H01`, `H05`, `H14`, `H15` (3); `docx/D21`, `docx/all.docx` | 18 | M1-5; M3-8 and M4-1 for the two docx |
+| **M6-2** Attributes, URLs, names, script | `AttrPolicy` table; `UrlRewriter` for HTML (all URL attributes, `srcset`, refresh, `base`); name attributes; script bodies, `on*`, `javascript:`; `srcdoc`. | `docsan/html`, `url` | `html/H02`, `H03`, `H04`, `H06`, `H07`, `H12`, `H17`, `H18` | 10 | M6-1 |
+| **M6-3** CSS, foreign content, Office HTML | `CssTokenizer`, `CssRewriter` and the vocabulary; `style` elements and attributes; SVG and MathML attribute tables; CDATA and PIs; Office namespaces and `mso-*`. | `docsan/css`, `html` | `html/H08`, `H09`, `H11`, `H13`, `H19`, `H20` | 4 | M6-2 |
+| **M6-4** Data URIs and companions | `DataUri` per 3h; in archives: image members, generic XML members (D3), links through `RenameMap`, the `_files` convention. | `docsan/url`, `container`, `xml` | `html/H10`, `html/all.html`, `zip/Z11` | 1 | M6-3, M2-2, M3-4 |
+
+- Check M6-1: `python3 -m gate run --fixture html/H01 --fixture html/H05 --fixture html/H14 --fixture html/H15 --fixture docx/D21 --fixture docx/all --baseline /dev/null`
+- Check M6-2, M6-3: the same form with the item's fixtures.
+- Check M6-4: `python3 -m gate run --format html --fixture zip/Z11 --baseline /dev/null`
+
+### M7. Mixed archives
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M7-1** Mixed archive | Nothing new is expected; this item proves one mapping and one budget across txt, docx, xlsx, pptx and html members, fixes what the integration shows, and adds the cross-member tests of section 6. | as needed | `zip/Z01` | 0 | everything above |
+
+- Check: `python3 -m gate run --format zip --baseline /dev/null`, then `make gate && make baseline-shrink` printing `0 entries`.
+
+### M8. Empty baseline
+
+| Item | Builds | Files | Green | Baseline | Needs |
+|---|---|---|---|---|---|
+| **M8-1** Close out | The tests for requirements the gate does not check (section 6); option matrix; kill and re-sanitize tests; timing review against the 60 s budget in `gate.toml`; `sanitizer/README.md`. | tests, docs | none | 0 | M7-1 |
+
+- Check: `make verify` three times in a row.
+
+### After M8 (not milestones)
+
+| Item | What |
+|---|---|
+| H-1 | Rule tables for the Office extension namespaces, generated from the schemas if D11 allows. Measured by the number of unknown-markup warnings on public documents in standard mode. |
+| H-2 | Robustness run on the corpora in `docs/test-corpus-sources.md`, outside the repository: contract exit codes only, no crash, no hang. |
+| H-3 | Whatever D4 decides for fonts and media. |
+
+---
+
+## 6. Tests below the gate
+
+Tests live in `src/test/java`, run with the in-repository runner (D12), and use hand-made inputs under `src/test/resources` with invented content. They never open `fixtures/`. They do read two contract files directly, so there is no copy to drift: `contract/tokenization-vectors.json` and `contract/report.schema.json`.
+
+### Per module
+
+| Module | Tests |
+|---|---|
+| `text.Uni`, `text.Units` | **The vectors.** For each of the 24: `units(text)` equals `units`, `tokens(text)` equals `tokens`, `mask(text)` equals `mask`. Then for each vector text and 50 keys: the scramble has the same mask and length. Code points above U+FFFF; unpaired surrogates. |
+| `scramble` | Same unit, same output; different units of 4+ letters, different outputs; a unit of 2+ characters never maps to itself; no output contains a token from a given avoid set; outputs unique after case folding; two keys differ; one key repeats; leading-zero rule; forbidden scheme words; charset restriction; per-letter agreement across units below 0.9 (the L-09 measure in `gate/evaluate.py`). |
+| `text` codec | Round trip of every sample is byte-identical when nothing is scrambled. Detection table of 3f, one sample per row, plus the confusable pairs of **[spike 4]**. |
+| `leak` | Each layer finds a planted token: raw, UTF-16, entity, percent, backslash, base64 at three alignments, nested zip, zip comment, extra field, member name. Self-check exits 7 when a handler is replaced by a copy. |
+| `zip` | Every row of the table in 2.5 from a hand-built archive; zip64 input; reader ignores bytes outside the structure. Writer output read back by `java.util.zip.ZipFile` and compared field by field with the constants in 3j. |
+| `xml` | Skeleton identity: with value spans blanked, output equals input byte for byte. Attribute values with `&#10;`, text with `&#13;`, CDATA, both quote styles, UTF-16 parts. DOCTYPE refused. |
+| `opc` | Rename and removal keep every relationship resolving and every part typed; a part with no handler is exit 6. |
+| `rules` | Every keep kind rejects a value outside its shape. Every rule file parses. No element in the hand-made samples is unknown. |
+| `image` | For each row of 3g: probe(original) equals probe(placeholder); chunk and segment lists are exactly the expected ones. |
+| `ooxml.*`, `html`, `css` | One sample per hiding place in section 4, including those without a fixture (X18, X27, P05, P06, P16, D16, Z12), with a planted word at each location; the word is gone and the part is otherwise identical. |
+| `report` | Every exit path produces a report that passes `SchemaCheck`. Vocabulary test (2.9). Two seeded runs give the same report but for `timing`. |
+| `cli` | Every option of CONTRACT 1.1; every exit code reachable; nothing written to stdout; no file created outside `$TMPDIR` and the output directory (directories compared before and after). |
+
+### Contract requirements the gate does not check yet
+
+From `docs/checks.md`, "Not built yet".
+
+| Gate item | Requirement | Covered here by |
+|---|---|---|
+| V-01 schema validation | F2 | With D11(ii): `javax.xml.validation` against the ECMA-376 schemas, error classes of output compared with input. Without: the skeleton test plus keep-kind validators (a kept value is unchanged; a changed value has the shape its kind requires). |
+| V-04 HTML validation | F2 | HTML skeleton identity: markup bytes of input and output are equal. |
+| L-06 metadata on media | C4, C6 | `image` tests: placeholders contain only the listed chunks and segments. |
+| S-03 XML diff with text masked | F4 | Skeleton identity (stronger: bytes, not structure). |
+| S-05 nothing identical unless allowlisted | F6, C1 | Keep audit: in every sample, each value equal in input and output is attributed to a keep rule; the list of kept values per sample is a reviewed expected file. |
+| S-06 formulas | F8 | Output formulas re-tokenize; every sheet reference names a sheet of the output workbook; every name is a defined name, table or function; cell references are unchanged. |
+| S-07 number and date types | F9 | Numeric cells still match the number grammar with the same decimals and exponent; date cells stay non-negative serials of the same digit count; style indexes and `styles.xml` formats unchanged. |
+| X-01 re-sanitize | O3 | Each sample's output is sanitized again: exit 0, and the tests above pass on the second output. |
+| X-02 zip versus alone | (design only) | Equal bytes when no re-draw crossed members; the exception is documented in 3b. |
+| R-01 page count | F11 (SHOULD) | Not covered. Needs a renderer comparison of input and output. |
+| K-01 kill mid-run | C11, O6 | The process is started on a large generated input and killed at 20 random moments; the output directory is empty every time. |
+| K-04 filesystem audit | O5 | The `cli` directory comparison, plus a source test: file creation only through `RunContext`. |
+| network | O4 | Source test: no import of `java.net` socket or URL-connection classes. |
+| options the harness never passes (`gate/runner.py` passes four) | 1.1 | `--numbers keep`, `--dates randomize` and `keep`, `--unknown-members omit`, `--on-member-failure omit` (exit 10), `--strictness standard`, each limit, `--timeout`, both list files. |
+
+L-10, L-11, the T2 corpus and agent review are properties of the pipeline, not of the tool; nothing here replaces them.
+
+---
+
+## 7. Risks
+
+Most likely first.
+
+| # | Risk | How it would show | Fallback |
+|---|---|---|---|
+| R1 | **Output that LibreOffice opens and Word or Excel rejects.** The gate has one Office reader (V-02) and no schema validation. A scrambled enumeration or a bad identifier passes every check. | Not at the gate. A user reports "unreadable content". | Keep-kind validators and the skeleton test (section 6); schema validation in tests (D11); the owner opens each `all.*` output in Office once per milestone, or adds V-01. |
+| R2 | **A wrong keep rule leaks.** The self-check trusts keep rules, and the gate's allowlist is the vocabulary shared by fixture and golden (`gate/fixtures/build.py` `derive_allowlist`), so a kept word that is structural somewhere is not flagged (blind spot 9, `docs/pipeline-design.md`). | Only if a canary sits at that place. | Validators on every keep kind; the keep audit files are short and reviewable, which is the review the design asks for. |
+| R3 | **Real documents refused.** Rule tables cover what the fixtures use; Office writes many extension namespaces. Under D6(a) strict mode refuses them. | Exit 6 on the first real file. | H-1; `--strictness standard` meanwhile. |
+| R4 | **Legacy encoding misdetected.** A single-byte file in another code page is read as windows-1252; bytes that are letters there but punctuation in windows-1252 are kept. Steps 7 and 8 of 3f rest on one heuristic. | Nothing fails. Stray original characters in the output. | Refuse non-Unicode text with no declared charset (exit 3), or add an `--encoding` option (contract change). |
+| R5 | **Report vocabulary collides with content.** L-08 fails when a word of a handler id also occurs in the input and the gate does not allowlist it. | L-08 on some fresh-seed run. | Replace handler ids with opaque codes; one table. |
+| R6 | **Time.** About 260 JVM starts per gate run; 60 s per document. `LayerWalker` decoding base64 runs can be slow on large inputs. | K-05 time-outs; slow `make verify`. | Class-data-sharing archive in `build.sh`; cap derived layers per member as the gate does (`gate/layers.py` `MAX_LAYERS`). |
+| R7 | **No free outputs left.** In a very large input most three-letter words may be taken; a short unit then cannot avoid every input token and stay unique. After 200 attempts the engine accepts a collision. | L-01 or D-04 on large documents, not on the fixtures. The report counter shows it. | The same reasoning as decision A1 in `docs/decisions.md` for short digit runs; raise it if the counter is ever non-zero on a fixture. |
+| R8 | **Unicode data skew.** A developer on Python 3.11 or 3.13 sees S-04 or L-01 differences for the code points in 3c. | Local failures CI does not show. | Use Python 3.12 locally (`gate-issues/009`). |
+| R9 | **Zeroed printer settings.** Excel's handling of an all-zero settings part is unverified here (no Office available). | A repair prompt in Excel. | Remove the part and accept a dangling `r:id`; needs the owner to try both in Excel once. |
+| R10 | **HTML outside the tokenizer's model.** Where `html.parser` and the WHATWG rules disagree about what is text, the two may count text nodes differently; skeleton identity makes the counts equal on both sides, but a URL rewrite inside a region the gate treats as text changes its length. | S-04 on an HTML fixture. | Leave URL attributes inside raw-text regions as scrambled text. |
+| R11 | **Non-determinism.** Hash iteration order, the clock, the default time zone or locale reaching the output. | D-01. | Ordered maps only; `Locale.ROOT` everywhere; no clock in output. A source test bans `HashMap` iteration in handlers. |
+| R12 | **Author-chosen names survive by contract.** F4 fixes element and attribute names: custom elements, `data-*` names. | Nothing fails. | Named in `gate-issues/010`; the deny-list cannot help because names are not values. |
+
+---
+
+## Appendix: spikes
+
+Run outside the repository under `/tmp`, not committed. OpenJDK 21.0.13 (Ubuntu build).
+
+| # | Question | What was run | Result |
+|---|---|---|---|
+| 1 | Do `Character.getType`, `getName`, `digit` and `toLowerCase(Locale.ROOT)` after NFC agree with Python's `unicodedata`? | Both dumped every letter, mark and decimal digit code point; the dumps were compared against Python 3.11, 3.12 and 3.13. | The three tables in 3c. With Python 3.12: zero differences except the first name word of 6,145 Tangut ideographs. |
+| 2 | What does `ZipOutputStream` write for 1980-01-01? | Five archives written with different `ZipEntry` calls, read back with Python's `zipfile`. | `setTimeLocal(1980-01-01T00:00)` and `setLastModifiedTime` add extra field `5554 0500 01…` to every entry; `setTime(315532800000L)` under `TZ=UTC` adds none; deflated entries always carry flag `0x808` and a data descriptor. |
+| 3 | Can the JDK's StAX reader support a byte-preserving rewrite? | A small document parsed with `SUPPORT_DTD=false`, offsets printed per event. | `getCharacterOffset()` is the end of the event's markup; attributes have no positions; `&#10;` in an attribute arrives as a newline; a start and end of `<e/>` report the same offset. A document with an internal entity is rejected. Error messages quote element names from the input. |
+| 4 | Are the legacy charsets present, and are the decoders strict? | `Charset.isSupported` for ten names; strict decodes of windows-1252 samples. | All present (windows-1252, Shift_JIS, windows-31j, GB18030, EUC-KR, Big5, ISO-8859-15, windows-1251). Byte 0x81 is unmappable in windows-1252. "Müller Résumé naïve façade" in windows-1252 is rejected by strict Shift_JIS, windows-31j and UTF-8. Shift_JIS encodes 6,356 of the 20,992 CJK Unified Ideographs. |
+| 5 | Can `javax.imageio` write placeholders with exact header facts and nothing else? | PNGs of 13 depth and colour combinations, one interlaced, one with `pHYs`; grey and colour JPEGs, one with density 300. Read back with the gate's `png_info` and `jpeg_info`. | Every PNG has the requested depth, colour type and interlace and only `IHDR`, `PLTE` where a palette, `pHYs` where set, `IDAT`, `IEND`; `pHYs` came back as `(3780, 3780, 1)`. JPEG: one or three components, 8 bit, JFIF density as set, no Adobe segment; two writes identical. Writers available: BMP, GIF, JPEG, PNG, TIFF, WBMP. |
+| 6 | Does the gate accept the places where this plan departs from the golden? | The golden of eight fixtures was modified and passed to `gate.evaluate.evaluate` and `gate.render.opens`: `customXml/*` removed with relationships and content types updated (`docx/D15`, `xlsx/X20`, `xlsx/X23`); VBA removed (`docx/D22`, `xlsx/X22`); printer settings zeroed in place (`xlsx/X24`); `core.xml` and `app.xml` replaced by minimal regenerated parts, sheet titles dropped (all eight, including `docx/D13`, `xlsx/X09`). | No findings on any of the eight. LibreOffice opened the six with removed or zeroed parts. |
+| 7 | Do the detection steps of 3f classify the text fixtures correctly? | For every file under `fixtures/t1/txt` and the three `html/H15` files: strict UTF-8 and strict Shift_JIS decodes, NUL positions, bytes in valid UTF-8 sequences, windows-1252 letters touching a letter. | `T02-utf16le-nobom` decodes as strict UTF-8 (86 of 188 bytes are NUL at odd offsets). `T03-shift-jis`: UTF-8 no, Shift_JIS yes, 2 of 29 high bytes in valid UTF-8 sequences. `T03-windows-1252`: both no, 8 letters inside words. `T04-invalid-utf8`: both no, 0 inside words, 0 valid sequences. Every other file is strict UTF-8 or has a BOM. |
