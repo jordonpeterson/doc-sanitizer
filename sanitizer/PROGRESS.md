@@ -32,3 +32,12 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Deferred: the success report is written just before the output is linked, so a SIGKILL in that window leaves an OK report and no output; in a zip, an XML member with a single attribute or comment over 4 MiB is detected as `txt` (scrambled as text, nothing kept).
 - Assumed: refusal reports use `detected_type` `unsupported`/`encrypted`/`corrupt`, `unknown` when a limit stops detection; a missing extension is never a mismatch; any leading `<!doctype` makes the input HTML (CONTRACT 1.2 read literally); detection reads at most 16 MiB of a package part (exit 8 beyond); the output is placed by hard link, so a filesystem without hard links (FAT, some network mounts) can never receive output (exit 70) — goes with D8; output file gets the process's default permissions.
 - Waiting on owner: `gate-issues/013` (invalid-XML fixture is a broken zip).
+
+### M1-1 Unicode classes and tokenizer — `031421e`
+
+- Fixtures turned green: none (item has none). Baseline expected 127, actual 125.
+- Check: `gradlew test` 131 run, 0 failed (24 vectors); `make verify` passes.
+- Review (1 round): no big issue. Exhaustive comparison with the gate's `uni.py` on Python 3.12: every code point plus 500k random and targeted strings, 0 token or unit differences. Only difference: Tangut ideographs' mask (`TANGUT` vs gate `UNKNOWN`, gate-issues/009), harmless as long as M1-2 keeps Tangut in its own pool.
+- Note for M1-3/M1-4: Java joins two adjacent lone surrogates into one code point; the gate's `surrogatepass` path keeps two. Needs a test if a decoder can produce such a pair.
+- Assumed: lower-casing is per code point with a hand-written final-sigma rule (Unicode 15.0 case-ignorable list), because Java's context-sensitive `toLowerCase` disagrees with Python's `lower()`.
+- Waiting on owner: nothing.
