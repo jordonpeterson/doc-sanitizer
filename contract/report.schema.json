@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jordonpeterson/doc-sanitizer/contract/report.schema.json",
+  "title": "Sanitizer run report (contract 1.0)",
+  "description": "Written for every run, including failures. Contains no string taken from the input: parts are identified by their index in the input and their path in the OUTPUT.",
+  "type": "object",
+  "required": ["contract_version", "tool", "status", "exit_code"],
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {"const": "1.0"},
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "build_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": ["hash", "seeded"],
+      "additionalProperties": false,
+      "properties": {
+        "hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "seeded": {"type": "boolean"},
+        "unknown_members": {"enum": ["fail", "omit"]},
+        "on_member_failure": {"enum": ["fail", "omit"]},
+        "strictness": {"enum": ["strict", "standard"]},
+        "numbers": {"enum": ["scramble-digits", "keep"]},
+        "dates": {"enum": ["shift-per-run", "randomize", "keep"]},
+        "user_allowlist_entries": {"type": "integer", "minimum": 0},
+        "deny_list_entries": {"type": "integer", "minimum": 0}
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["sha256", "bytes", "detected_type", "extension_mismatch"],
+      "additionalProperties": false,
+      "properties": {
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "detected_type": {"type": "string", "pattern": "^[a-z0-9]+$"},
+        "extension_mismatch": {"type": "boolean"}
+      }
+    },
+    "output": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["sha256", "bytes", "relative_path"],
+          "additionalProperties": false,
+          "properties": {
+            "sha256": {"$ref": "#/$defs/sha256"},
+            "bytes": {"type": "integer", "minimum": 0},
+            "relative_path": {"type": "string", "pattern": "^out(\\.[A-Za-z0-9]+)?$"}
+          }
+        }
+      ]
+    },
+    "status": {
+      "enum": ["OK", "USAGE_ERROR", "UNSUPPORTED_TYPE", "ENCRYPTED_OR_PROTECTED", "CORRUPT_INPUT", "POLICY_VIOLATION",
+               "SELF_LEAK_CHECK_FAILED", "RESOURCE_LIMIT", "OK_WITH_OMISSIONS", "INTERNAL_ERROR"]
+    },
+    "exit_code": {"enum": [0, 2, 3, 4, 5, 6, 7, 8, 10, 70]},
+    "parts": {"type": "array", "items": {"$ref": "#/$defs/part"}},
+    "renames": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "surviving_allowlisted_strings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["value", "count"],
+        "additionalProperties": false,
+        "properties": {"value": {"type": "string"}, "count": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+          "message": {"type": "string"},
+          "part_index": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "self_leak_check": {
+      "type": "object",
+      "required": ["original_tokens", "survivors"],
+      "additionalProperties": false,
+      "properties": {
+        "original_tokens": {"type": "integer", "minimum": 0},
+        "survivors": {"type": "integer", "minimum": 0},
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["part_index", "offset", "token_id"],
+            "additionalProperties": false,
+            "properties": {
+              "part_index": {"type": "integer", "minimum": 0},
+              "offset": {"type": "integer", "minimum": 0},
+              "token_id": {"type": "string", "pattern": "^[0-9a-f]{8,64}$"}
+            }
+          }
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "required": ["duration_ms"],
+      "additionalProperties": false,
+      "properties": {"duration_ms": {"type": "integer", "minimum": 0}}
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"exit_code": {"const": 0}}}, "then": {"properties": {"status": {"const": "OK"}}}},
+    {"if": {"properties": {"exit_code": {"const": 2}}}, "then": {"properties": {"status": {"const": "USAGE_ERROR"}}}},
+    {"if": {"properties": {"exit_code": {"const": 3}}}, "then": {"properties": {"status": {"const": "UNSUPPORTED_TYPE"}}}},
+    {"if": {"properties": {"exit_code": {"const": 4}}}, "then": {"properties": {"status": {"const": "ENCRYPTED_OR_PROTECTED"}}}},
+    {"if": {"properties": {"exit_code": {"const": 5}}}, "then": {"properties": {"status": {"const": "CORRUPT_INPUT"}}}},
+    {"if": {"properties": {"exit_code": {"const": 6}}}, "then": {"properties": {"status": {"const": "POLICY_VIOLATION"}}}},
+    {"if": {"properties": {"exit_code": {"const": 7}}}, "then": {"properties": {"status": {"const": "SELF_LEAK_CHECK_FAILED"}}}},
+    {"if": {"properties": {"exit_code": {"const": 8}}}, "then": {"properties": {"status": {"const": "RESOURCE_LIMIT"}}}},
+    {"if": {"properties": {"exit_code": {"const": 10}}}, "then": {"properties": {"status": {"const": "OK_WITH_OMISSIONS"}}}},
+    {"if": {"properties": {"exit_code": {"const": 70}}}, "then": {"properties": {"status": {"const": "INTERNAL_ERROR"}}}},
+    {
+      "if": {"properties": {"exit_code": {"enum": [0, 10]}}},
+      "then": {
+        "required": ["config", "input", "output", "parts", "warnings", "surviving_allowlisted_strings", "self_leak_check", "timing"],
+        "properties": {"output": {"type": "object"}}
+      }
+    },
+    {
+      "if": {"properties": {"exit_code": {"enum": [3, 4, 5, 6, 7, 8]}}},
+      "then": {"required": ["input"], "properties": {"output": {"type": "null"}}}
+    }
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "part": {
+      "type": "object",
+      "required": ["index", "path", "handler", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "index": {"type": "integer", "minimum": 0, "description": "Position of the member in the input archive's central directory; 0 for a single-file input."},
+        "path": {"type": ["string", "null"], "description": "Member path in the OUTPUT; null when the part was removed or omitted."},
+        "handler": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]+$"},
+        "action": {"enum": ["scrambled", "replaced", "removed", "regenerated", "kept", "omitted"]},
+        "renamed": {"type": "boolean"},
+        "reason": {"type": "string", "pattern": "^[a-z0-9_:=.-]+$"},
+        "text_nodes": {"type": "integer", "minimum": 0},
+        "chars": {"type": "integer", "minimum": 0},
+        "allowlisted_nodes": {"type": "integer", "minimum": 0},
+        "width": {"type": "integer", "minimum": 0},
+        "height": {"type": "integer", "minimum": 0},
+        "children": {"type": "array", "items": {"$ref": "#/$defs/part"}}
+      }
+    }
+  }
+}

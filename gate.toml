@@ -1,0 +1,8 @@
+# How the gate finds and runs the sanitizer.  Paths are relative to the repo root.
+[sanitizer]
+# Built by `make build`; skipped while the file does not exist.
+build = ["sanitizer/build.sh"]
+# Invoked as: <command> --input F --output-dir D --report R [--seed-file S]
+command = ["sanitizer/bin/sanitize"]
+# Wall-clock budget per document, in seconds.
+timeout_seconds = 60
