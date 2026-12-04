@@ -1,0 +1,22 @@
+Hi Merrin,
+Thanks for sending the draft. I’ve made a few changes – mostly to section 3 – and left comments where I wasn’t sure.
+Let’s talk on Thursday.
+Best,
+Torvald
+----
+Compte rendu de la réunion du 4 avril
+Présents : M. Varnoux, Mme Quellec, M. Ostrand.
+M. Varnoux a rappelé que l’audit qualité est prévu en mai. Mme Quellec a indiqué qu’elle n’a pas encore reçu les procédures mises à jour… « Il faut les avoir avant la fin du mois », a-t-elle précisé.
+Prochaine réunion : le 18 avril à 10 h.
+----
+Sehr geehrte Frau Valtiner,
+vielen Dank für Ihre Nachricht. Die Unterlagen „Prüfplan 2026“ liegen bei – bitte prüfen Sie Seite 3.
+Mit freundlichen Grüßen
+Jörn Haspelmann
+----
+Estimado Sr. Ocharan:
+Le envío la versión revisada del informe. ¿Podría confirmarme si está todo correcto?
+Un saludo,
+Begoña Irizar
+----
+Note: the batch “R-2041” didn’t pass QA; we’re re-running it… Paxton’s team will follow up.

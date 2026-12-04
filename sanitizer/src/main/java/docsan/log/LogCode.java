@@ -56,6 +56,11 @@ public enum LogCode {
     TYPE_EXTENSION_MISMATCH(311),
     /** The input's extension cannot be written as the report's relative path (gate-issues/006 item 3). */
     TYPE_EXTENSION_UNEXPRESSIBLE(312),
+    /**
+     * A UTF-8 text whose undecodable bytes form words of another encoding (PLAN.md 3f, risk R4): keeping them would
+     * copy the words, changing them would break F10. Number: the item index.
+     */
+    TYPE_TEXT_HIDDEN_LEGACY_WORDS(313),
 
     // 4xx: encrypted or protected, exit 4.
     /** OLE compound file holding an encrypted OOXML package. */
@@ -110,7 +115,14 @@ public enum LogCode {
      * The scramble engine found no output for a unit that must be injective (four or more letters, CONTRACT 1.7),
      * or for an identifier: its whole output space is taken. Number: the unit's length in code points.
      */
-    SCRAMBLE_SPACE_EXHAUSTED(7009);
+    SCRAMBLE_SPACE_EXHAUSTED(7009),
+    /**
+     * A changed character cannot be encoded in the text's encoding (a legacy charset, PLAN.md 3f): the run is
+     * refused rather than writing a substitute. Number: the item index in the text.
+     */
+    TEXT_UNENCODABLE(7010),
+    /** An encoded text does not decode back to the same items in its own encoding. Number: the first item index. */
+    TEXT_REDECODE_MISMATCH(7011);
 
     private final int number;
 
