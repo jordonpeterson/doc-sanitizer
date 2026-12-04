@@ -39,7 +39,7 @@ Each row is something the plan cannot settle on its own. Every row has a recomme
 | D12 | Unit-test framework. JUnit is EPL-2.0, outside the licences `AGENTS.md` allows. | (a) A small runner in the repository, JDK only. (b) TestNG (Apache-2.0). (c) Allow JUnit for tests. | (a). | About 150 lines. The build then needs no repository access at all. | none |
 | D13 | Smaller readings adopted where the contract is silent (ratio floor, timeout exit code, macro-enabled templates, an existing output file, and others). | Accept or correct each. | Accept. | None. | `gate-issues/010` |
 
-Two notes that need no decision but concern the pipeline: the zip hint in `next-step.md` line 146 is wrong on JDK 21 (`gate-issues/001`), and the gate's Unicode data should match the sanitizer's (`gate-issues/009`; CI already does).
+Three notes that need no decision but concern the pipeline: the zip hint in `next-step.md` line 146 is wrong on JDK 21 (`gate-issues/001`); the gate's Unicode data should match the sanitizer's (`gate-issues/009`; CI already does); and the `guard` workflow failed to start on this plan's pull request, its first run ever (`gate-issues/011`).
 
 ---
 
