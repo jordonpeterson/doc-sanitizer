@@ -103,3 +103,12 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - **Acceptance item for M3-4 and M6-4:** image and XML members have no extension list yet; give them lists justified by the format specs and the same strict/standard rule, or a content-bearing extension on such a member would survive under the default options.
 - Assumed: every member omitted still gives exit 10 and an empty archive (gate-issues/012 point d is only a proposal); an empty input zip gives an empty zip with no parts; a member's own read failure (3/4/5) or handler failure (3–6) can be omitted, limits/leaks/internal errors stay fatal; an archive that would need zip64 is exit 8.
 - Not done: a single very long digit run scrambles at about 52 s per MiB (engine; within the 16 MiB text ceiling it can exceed the 60 s budget and end with exit 8 via `--timeout`).
+
+### M3-1 Lossless XML — `7b5571c`
+
+- Fixtures turned green: none (item has none). Baseline expected 90, actual 89.
+- Check: `gradlew test` 395/0; `make verify` passes. Review: identity and same-length edits on 755 real XML parts (LibreOffice docx/xlsx/pptx and every Office fixture) leave untouched bytes identical; Python `xml.etree` reads every edited value back exactly; nothing hides from a visitor (CDATA, comments, PIs inside and outside the root, namespace declarations).
+- Frozen-interface change (PLAN 2.2): `XmlVisitor` methods declare `SanitizeException`; `comment()` and `pi()` added with no default; `default end()` added.
+- Review findings fixed (1 round): a 63 MB single-text-node part ran out of memory (now parts ≤ 32 MiB and values ≤ 8 Mi characters, exit 8; fewer copies held); edits in text nodes containing CDATA could be unwritable (exit 70; now three placements tried).
+- Assumed: DOCTYPE anywhere is exit 5 (so an XML member with a DOCTYPE in a plain zip is refused); other encodings and XML 1.1 are exit 3; XML error log lines carry no numbers (L-08); the scanner is stricter than StAX where StAX is lax.
+- For M3-2/M3-3: call `XmlOracle.check`, never raw StAX; `TypeDetector.wellFormedXml` still hands member bytes to StAX and the JDK prints a `[Fatal Error]` line to stderr on bad UTF-8 (no input quoted) — route it through the scanner; element/attribute names can't be edited, so unknown-markup policy (D6) must throw on unknown names; large worksheets over 32 MiB per part will be exit 8.
