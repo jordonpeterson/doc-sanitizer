@@ -132,3 +132,13 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Assumed: an unknown element, attribute or prefix is exit 6 in every strictness (names can't be rewritten; changes PLAN D6 for names); `PATH` treated as not built (exit 70); `KEEP_FONT` keeps letter-word font names only (D9), `@MS Mincho` style vertical fonts are scrambled; machine-form prefixes `ns0`–`ns999` and one lower-case letter + up to 3 digits are accepted; kept values are never listed in the report.
 - Unverified from memory (fail closed — a wrong URI refuses a real file): prefixes cx2–cx8, w16sdtfl, x12ac, x16r3, xpdl, p159, p188, a1611, ahyp, dgm14.
 - Not done: names differing only in case (Excel references) are not unified (M4).
+
+### M3-4 Images and document properties — `2c886ad`
+
+- Fixtures turned green: none yet (every Office fixture still stops at its unclaimed main part, exit 6). Baseline expected 89, actual 89.
+- Check: `gradlew test` 510/0; `make verify` passes. With a catch-all handler, pass 3 passes on the image-bearing fixtures, S-08 image facts match, and LibreOffice opens documents with the placeholders and regenerated properties.
+- Interface additions: `Handler.action()` (default `scrambled`; images report `replaced`), `KeptTokens` generated-constant set, `ArchivePlan.placedReading`, `LayerKind.GENERATED`.
+- Review findings fixed (3 rounds): placeholders copied raw header integers (EMF bounds, BMP masks, PNG pHYs, …) and marked every placeholder token as kept run-wide (leak hidden from pass 3); a BMP over 1 MiB ended with exit 8 because pass 3 applied `--max-ratio` to the tool's own output; a JPEG over 65500 px ended with exit 70; truncated images (header, no pixel data) were salvaged with exit 0 and could amplify a 1 KB zip into 2 GB; kept JPEG constants blinded pass 3 in other parts.
+- Assumed: DPI kept as whole dpi 1–2400 (C6); pass 3 counts only tokens of 6+ characters inside generated placeholders (matches the gate's binary-layer reading); a placeholder larger than 1 MiB + 64× its input member is exit 8; not kept: Exif-only DPI, BMP alpha masks/V4–V5 colour spaces, APNG animation, progressive JPEG; custom properties: `vt:blob` exit 70 (BASE64 not built), `vt:error` exit 6; `--dates keep` does not apply to regenerated core dates; strict-OOXML property namespaces are exit 6.
+- Not done: a standalone SVG member in a plain zip is exit 70 (XML member handler, M6-4); a 96 MB incompressible PNG ends with exit 8 (pass-1 token-set cap).
+- Gate-side note: L-01 counts bare image extensions (emf, bmp, tif, wmf) as surviving tokens; an allowlist question if such fixtures are added.
