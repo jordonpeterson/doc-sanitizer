@@ -171,3 +171,17 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - `gate-issues/021`: signed VBA projects (`vbaProjectSignature*.bin`) and `.docm` keyboard/toolbar parts are not removable, so such documents exit 6.
 - Assumed: people `providerId` keeps only `None` and `AD`; a person's name used as a font name survives (D9's documented cost; deny-list is the remedy); comments-extensible attributes from memory (reactions/extension list exit 6); the mail-merge recipient-data part, `.docm` keyboard/toolbar parts and other `w15/w16*` extensions exit 6; LibreOffice writes hyperlinks as `HYPERLINK` fields, so those files exit 70 until M3-8.
 - Fidelity notes: PANOSE/signatures random (font substitution only); comment initials don't follow the scrambled author; picture names lose their extension.
+
+### M3-8 Fields and bindings — `290c65a`
+
+- Fixtures turned green: `docx/D06`, `D07`, `D09`. `gate run --format docx`: 21/24 (D14 waits for M4-1; D21 and `all.docx` for M6-1, per D5). Baseline expected 68, actual 68.
+- Check: PASS 3/3, also on fresh seeds; M3-6/M3-7 fixtures still pass; `make verify` passes; 576 unit tests. Reviews: ~60 hostile field instructions (every type in the item), 40+ field types in real documents, form fields, w14/w15 content controls and bindings — no original text through except field keywords, switches, valid pictures, built-in names and D9 fonts.
+- Rule-file format addition: `KEEP_INT … hex4` (exactly four hex digits) for the w14 check-box symbol codes.
+- Small fixes after review: a backslash starts a switch only before an ASCII letter or `* # @ !` (any other character after it had survived); check-box symbol codes kept instead of randomised.
+- Decision: HYPERLINK/INCLUDETEXT/INCLUDEPICTURE targets in field instructions are scrambled unit by unit (scheme included), not through UrlRewriter, per CONTRACT 1.8 and so S-04 text lengths hold; L-05 cannot fire.
+- Assumed (fail closed): field types beyond ECMA-376 17.16.5, `\*` format keywords, DOCPROPERTY names and w14/w15 content-control types from memory.
+- Fidelity notes: bookmark names matched case-sensitively (Word ignores case); content controls bound to built-in document properties end up unbound (properties part is emptied anyway); `\* MERGEFORMATINET`, single-digit `TC \l`/`SEQ \s`/`INDEX \c`, language ids and EMBED ProgIDs are scrambled; `docPartGallery` values scrambled; VML `o:FieldCodes` outside Word parts still exits 70; a character reference inside a field keyword (`&#80;AGE`) ends with exit 7.
+
+### M3 status
+
+M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` with M6-1 (decision D5). The milestone's pull request is opened now with 21 of 24 docx fixtures green.
