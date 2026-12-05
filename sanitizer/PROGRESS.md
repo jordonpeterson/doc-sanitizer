@@ -214,3 +214,12 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - Accepted (PLAN 3e): partial-word criteria (`beginsWith`, wildcard filters) stop matching after per-unit scrambling, the same class as M4-2's `FIND`.
 - Assumed: threaded-comments schema and `providerId` (`None`, `AD` only — `Windows Live` gets scrambled) from memory of [MS-XLSX]; `&"font,style"` in headers keeps the font under D9 (a person's name used as a font survives there too); XML-mapped table columns (`xmlColumnPr/@xpath`) exit 70.
 - Note for M4-4/M4-5: VML shape ids (`_x0000_s1025`) are scrambled as TEXT; `control/@shapeId` and `oleObject/@shapeId` link to them and must map the same way.
+
+### M4-4 Caches, externals, removals — `d6f40ea`
+
+- Fixtures turned green: `xlsx/X17`, `X19`, `X20`, `X24`, `all.xlsx` (X22, X23, X25 closed in M4-1). xlsx 27/27 with an empty baseline, also on fresh seeds. Baseline expected 40, actual 40.
+- Check: `make verify` passes; 643 unit tests. Reviews (code and document): no leak in pivot caches/records/tables, external links, DDE/OLE links, connections, query tables, 20 file-path forms; removals clean; LibreOffice refreshes sanitized pivots to consistent totals.
+- Built here: the PATH kind (`url/FilePaths`: absolute paths → `https://example.invalid/…`, relative paths segment-scrambled); `PrinterSettings` (zero-filled, same size, for xlsx/docx/pptx); `KEEP_REF spid` (`rules/VmlShapeIds`); `ValueRewriter.Scope` gains an optional field.
+- Review findings fixed: DDE `ddeTopic` paths kept their shape (now PATH); `[1]'Sheet'!A1` lost its book index; calculated cache fields got inverted bounds; VML shape ids scrambled whole so Excel couldn't link controls/objects (now kept within bounds and `o:idmap`); every LibreOffice xlsx exited 6 on `workbookPr/@dateCompatibility`.
+- Assumed: connection strings and SQL scrambled whole (no keywords kept); printer settings zero-filled rather than removed (removal would dangle `pageSetup/@r:id`; Excel acceptance unverified, risk R9); four external-link-path relationship types from memory of [MS-XLSX]; `.odc` scrambled in paths.
+- Not done: Excel-written pivot tables, external links and query tables carry `xr`/`x14`/`xr16` extension markup → exit 6 (H-1); LibreOffice's `loext` extLst → exit 6 (H-1); under `--dates randomize` a cached ISO date and its serial cell shift by different offsets.
