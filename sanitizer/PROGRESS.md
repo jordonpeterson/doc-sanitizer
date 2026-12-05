@@ -71,3 +71,14 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Residue: a single word or digit run over 4096 characters across a cut; a file whose encoding detection disagrees with the gate's declared encoding is read differently from the gate.
 - Manager decision: a 16 KB file that inflates to 16 MiB is now read (bounded memory and time) rather than refused, so screenshot-heavy HTML is accepted.
 - For M1-5: wire `OriginalTokens.collect` → `engine.restrictTo(orig.legacyCharsets())` → transform → `SelfLeakCheck.check(...).applyTo(report)` with `engine.exhausted()`. A zip found inside a layer is exit 70 until M2-1. `--max-total-bytes`/`--max-ratio` are not wired into the walker yet (M2-1's Budget).
+
+### M1-5 Text handler, end to end — `9b7f1ab`
+
+- Fixtures turned green: all 19 `txt/*`. Baseline expected 108, actual 106 (two closed early in M0-2).
+- Check: `gate run --format txt --baseline /dev/null` PASS 19/19, also on fresh seeds; `make verify` passes; 293 unit tests. Document review of six txt fixtures: no leak, encoding/BOM/line endings/invalid bytes kept, CSV/TSV/JSON still parse, deterministic.
+- Review findings fixed (3 rounds): text hidden in Tag characters, circled/squared letters or Braille passed verbatim (self-check now reads them; `gate-issues/016`); a 30–40 MB text ran out of memory with exit 70 (now a 16 MiB ceiling, exit 8, OOM → exit 8; `gate-issues/017`); deny-list entries spanning allowlisted words ended in exit 7; `ˆ` in windows-1252 was exit 70 (now kept, per CONTRACT 1.7); a 16 MiB kanji text thrashed for 3 minutes (pair tokens now 64-bit, token set capped, exit 8); England/Scotland/Wales flag emoji refused; carried from M1-3: Spanish `«¿…?»` and half-width katakana beside Japanese brackets refused.
+- Engine change: a one-letter unit never maps to itself when another letter is available (signatures unchanged).
+- Remaining refusals (not leaks): Japanese with `ーーー` (`gate-issues/018`: letters with no alternative); three or more enclosed letters in a row (`ⒶⒷⒸ`, `①②③④⑤⑥⑦`); `«É»`, `ÄÖÜ` beside guillemets; UTF-8 with one stray windows-1252 quote; 8 MB of random base64 (exit 7, output space exhausted).
+- Not done: multi-megabyte CJK text with no spaces can exceed the 60 s budget; `--timeout` and the real budget arrive with M2-1.
+- Assumed: plain-text ceiling 16 MiB (`TxtHandler.MAX_BYTES`, exit 8 `E0805`); pass-1 token set capped at ~320 MiB estimated heap (exit 8 `E0807`); only the three standard subdivision flag tag sequences are exempt from the Tag reading; unsupported types no handler will ever take are exit 6 (`E0601`).
+- Owner notes from the document review: log timestamps in running text are scrambled as text (`5819-08-03A28:58:87U`), not shifted as valid dates; hex and percent runs stop being valid hex/percent. Both match the gate's reference output.
