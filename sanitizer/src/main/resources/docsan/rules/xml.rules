@@ -1,0 +1,18 @@
+format 1
+# Attributes of the XML namespace, valid on any element (XML 1.0, 2.10 and 2.12; xml:base, XML Base 1.0;
+# xml:id, xml:id 1.0). Loaded first into every rule set (docsan.rules.RuleLoader). Nothing here is taken from the
+# gate's allowlist.
+ns xml http://www.w3.org/XML/1998/namespace
+
+# XML 1.0, 2.10: the only two values xml:space may take.
+vocab xml-space default preserve
+attr * xml:space KEEP_ENUM xml-space
+
+# XML 1.0, 2.12: a language tag (BCP 47).
+attr * xml:lang KEEP_LANG
+
+# XML Base: a URI reference.
+attr * xml:base URL
+
+# xml:id 1.0: an identifier an author may choose; names are unique per document.
+attr * xml:id NAME xml-id

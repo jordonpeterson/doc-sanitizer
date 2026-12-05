@@ -1,0 +1,51 @@
+format 1
+# A test rule table over the WordprocessingML namespace: a few rules of every built kind. Test data only; the real
+# WordprocessingML table is M3-6's.
+ns w http://schemas.openxmlformats.org/wordprocessingml/2006/main
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+ns w14 http://schemas.microsoft.com/office/word/2010/wordml
+
+vocab test-jc left center right both
+vocab test-progid progid="Word.Document"
+
+element w:document
+element w:body
+element w:p
+attr w:p w:rsidR IDENT hex
+attr w:p w14:paraId IDENT hex
+element w:pPr
+element w:jc
+attr w:jc w:val KEEP_ENUM test-jc
+element w:rPr
+element w:sz
+attr w:sz w:val KEEP_INT 1..3276
+element w:color
+attr w:color w:val KEEP_COLOR
+element w:lang
+attr w:lang w:val KEEP_LANG
+element w:rFonts
+attr w:rFonts w:ascii KEEP_FONT
+element w:r
+element w:t TEXT
+element w:ins
+attr w:ins w:id KEEP_REF index
+attr w:ins w:author NAME author
+attr w:ins w:date DATE
+element w:hyperlink
+attr w:hyperlink r:id KEEP_REF rel
+attr w:hyperlink w:anchor NAME bookmark
+element w:bookmarkStart
+attr w:bookmarkStart w:id KEEP_REF index
+attr w:bookmarkStart w:name NAME bookmark
+element w:sdt
+element w:sdtPr
+element w:sdtPr/w:alias
+attr w:sdtPr/w:alias w:val TEXT
+element w:docVar
+attr w:docVar w:name NAME docvar
+attr w:docVar w:val NUMBER_DATA
+element w:fldSimple
+attr w:fldSimple w:instr FIELD
+element w:pStyle
+attr w:pStyle w:val STYLE_ID
+pi mso-application KEEP_ENUM test-progid

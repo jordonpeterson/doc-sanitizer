@@ -96,7 +96,13 @@ public final class ArchivePlan implements LayerWalker.ReadingSink, LayerWalker.R
     private long omissions;
     /** Top-level part indexes to warn about, in the order found (one per mismatching member written). */
     private final List<Integer> mismatches = new ArrayList<>();
+    /** Other warnings (M3-3, D6): one per code and top-level part, in the order first found. */
+    private final java.util.LinkedHashSet<Warning> warnings = new java.util.LinkedHashSet<>();
     private long renamed;
+
+    /** A warning of the report: its code and the top-level part it concerns. */
+    public record Warning(docsan.report.WarningCode code, int partIndex) {
+    }
 
     public ArchivePlan() {
         outOf.put(MemberPath.ROOT, MemberPath.ROOT);
@@ -148,6 +154,23 @@ public final class ArchivePlan implements LayerWalker.ReadingSink, LayerWalker.R
     /** The top-level part indexes of {@link #mismatch}, in order: the report's extension-mismatch warnings. */
     public List<Integer> mismatches() {
         return List.copyOf(mismatches);
+    }
+
+    /**
+     * A warning-class event (D6) in the part at {@code path} ({@link MemberPath#ROOT}: the input itself, part 0):
+     * reported once per code and top-level part, against the top-level part that holds it (added in M3-3).
+     */
+    public void warn(docsan.report.WarningCode code, MemberPath path) {
+        MemberPath top = path;
+        while (top.depth() > 1) {
+            top = top.parent();
+        }
+        warnings.add(new Warning(code, top.isRoot() ? 0 : top.last()));
+    }
+
+    /** The warnings of {@link #warn}, in the order first found. */
+    public List<Warning> warnings() {
+        return List.copyOf(warnings);
     }
 
     /** One more written member whose name changed, at any level. */

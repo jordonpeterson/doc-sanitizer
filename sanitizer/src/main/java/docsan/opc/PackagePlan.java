@@ -48,6 +48,8 @@ public final class PackagePlan {
     /** Per relationships part: original id to output id, for the relationships that stay. */
     private final Map<Integer, Map<String, String>> ids = new HashMap<>();
     private final Map<String, String> renames = new HashMap<>();
+    /** State part handlers share across the parts of this package (added in M3-3), one value per key. */
+    private final Map<Class<?>, Object> shared = new HashMap<>();
 
     private PackagePlan(OpcPackage pkg) {
         this.pkg = pkg;
@@ -276,6 +278,20 @@ public final class PackagePlan {
     /** How relationship {@code position} of the relationships part at {@code relsIndex} is written; null drops it. */
     public Relationships.Written written(int relsIndex, int position) {
         return written.get(relsIndex).get(position);
+    }
+
+    /**
+     * The value part handlers share across the parts of this package under {@code key}, made by {@code make} the
+     * first time it is asked for (added in M3-3: names unique per document, {@code docsan.rules.ValueRewriter}).
+     * A nested package has a plan, and so state, of its own.
+     */
+    public <T> T shared(Class<T> key, java.util.function.Supplier<? extends T> make) {
+        Object v = shared.get(key);
+        if (v == null) {
+            v = java.util.Objects.requireNonNull(make.get());
+            shared.put(key, v);
+        }
+        return key.cast(v);
     }
 
     /** Original member names to output names, for every member written (parts, folders, plumbing). */

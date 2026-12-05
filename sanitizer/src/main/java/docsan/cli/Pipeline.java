@@ -96,6 +96,9 @@ final class Pipeline implements RunController.Stages {
                 run.report().warning(WarningCode.EXTENSION_MISMATCH, part);
             }
         }
+        for (ArchivePlan.Warning w : plan.warnings()) {
+            run.report().warning(w.code(), w.partIndex());
+        }
 
         // Allowlist entries the engine used are kept on purpose: reported, and allowed through the check.
         for (Map.Entry<String, Long> e : engine.allowlistSurvivors().entrySet()) {

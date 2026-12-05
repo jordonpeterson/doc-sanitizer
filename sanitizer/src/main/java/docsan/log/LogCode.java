@@ -171,6 +171,21 @@ public enum LogCode {
      * M3-2-a): a content type is written to the output as it is, so only listed ones are. Number: index.
      */
     OPC_CONTENT_TYPE_UNKNOWN(609),
+    /**
+     * Markup with no rule inside a claimed part, under {@code --strictness strict} (D6): a known element or attribute
+     * name where no rule expects it, a text node where none expects text, or a markup-compatibility list entry with
+     * an undeclared prefix or an unknown name. Numbers: the part's index, what it is (1 element, 2 attribute, 3 text,
+     * 6 list entry).
+     */
+    MARKUP_NO_RULE(610),
+    /**
+     * A name that cannot be kept and cannot be changed (D6, M3-3, review M3-3-a): an element or attribute name the
+     * rule tables do not know (in any namespace), a processing instruction whose target has no rule, or a namespace
+     * prefix that is neither conventional nor a machine form ({@code docsan.rules.Prefixes}). Names are never
+     * rewritten (F4), so such a name could carry content into the output: refused in every strictness. Numbers: the
+     * part's index, what it is (1 element, 2 attribute, 4 instruction, 5 prefix).
+     */
+    MARKUP_FOREIGN_NAME(611),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**
@@ -268,7 +283,12 @@ public enum LogCode {
      */
     XML_UNWRITABLE(7012),
     /** The rewritten XML part does not parse, or parses to other counts than its input (D10's output check). */
-    XML_OUTPUT_CHECK(7013);
+    XML_OUTPUT_CHECK(7013),
+    /**
+     * A value of a rule kind that is not built yet (PLAN.md 2.2: never mapped to TEXT as a stopgap). Number: the
+     * kind's ordinal in {@code docsan.rules.Kind}.
+     */
+    RULE_KIND_NOT_BUILT(7014);
 
     private final int number;
 

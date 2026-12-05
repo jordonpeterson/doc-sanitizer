@@ -77,3 +77,63 @@ http://schemas.microsoft.com/office/powerpoint/2010/main
 http://schemas.microsoft.com/office/powerpoint/2012/main
 http://schemas.microsoft.com/office/drawing/2010/main
 http://schemas.microsoft.com/office/drawing/2007/8/2/chart
+
+# Microsoft Open Specifications, later extension namespaces (review M3-3-a2): Word 2015 and later ([MS-DOCX]),
+# Excel 2013 and later ([MS-XLSX]), PowerPoint 2015 and later ([MS-PPTX]), DrawingML extensions, charts, chartex,
+# SmartArt, themes, ink, 3D models ([MS-ODRAWXML]), the Office extension list ([MS-OI29500]). Office declares these on
+# part roots whether or not it uses them.
+http://schemas.microsoft.com/office/word/2015/wordml/symex
+http://schemas.microsoft.com/office/word/2016/wordml/cid
+http://schemas.microsoft.com/office/word/2018/wordml
+http://schemas.microsoft.com/office/word/2018/wordml/cex
+http://schemas.microsoft.com/office/word/2020/wordml/sdtdatahash
+http://schemas.microsoft.com/office/word/2023/wordml/word16du
+http://schemas.microsoft.com/office/word/2024/wordml/sdtformatlock
+http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac
+http://schemas.microsoft.com/office/spreadsheetml/2014/revision
+http://schemas.microsoft.com/office/spreadsheetml/2015/revision2
+http://schemas.microsoft.com/office/spreadsheetml/2016/revision3
+http://schemas.microsoft.com/office/spreadsheetml/2016/revision6
+http://schemas.microsoft.com/office/spreadsheetml/2016/revision10
+http://schemas.microsoft.com/office/spreadsheetml/2015/02/main
+http://schemas.microsoft.com/office/spreadsheetml/2018/08/main
+http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures
+http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray
+http://schemas.microsoft.com/office/spreadsheetml/2017/richdata
+http://schemas.microsoft.com/office/spreadsheetml/2017/richdata2
+http://schemas.microsoft.com/office/spreadsheetml/2016/pivotdefaultlayout
+http://schemas.microsoft.com/office/excel/2006/main
+http://schemas.microsoft.com/office/powerpoint/2015/09/main
+http://schemas.microsoft.com/office/powerpoint/2018/8/main
+http://schemas.microsoft.com/office/drawing/2012/main
+http://schemas.microsoft.com/office/drawing/2014/main
+http://schemas.microsoft.com/office/drawing/2016/11/main
+http://schemas.microsoft.com/office/drawing/2016/SVG/main
+http://schemas.microsoft.com/office/drawing/2017/decorative
+http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor
+http://schemas.microsoft.com/office/drawing/2016/ink
+http://schemas.microsoft.com/office/drawing/2017/model3d
+http://schemas.microsoft.com/office/drawing/2012/chart
+http://schemas.microsoft.com/office/drawing/2014/chart
+http://schemas.microsoft.com/office/drawing/2015/06/chart
+http://schemas.microsoft.com/office/drawing/2017/03/chart
+http://schemas.microsoft.com/office/drawing/2012/chartStyle
+http://schemas.microsoft.com/office/drawing/2014/chartex
+http://schemas.microsoft.com/office/drawing/2015/9/8/chartex
+http://schemas.microsoft.com/office/drawing/2015/10/21/chartex
+http://schemas.microsoft.com/office/drawing/2016/5/9/chartex
+http://schemas.microsoft.com/office/drawing/2016/5/10/chartex
+http://schemas.microsoft.com/office/drawing/2016/5/11/chartex
+http://schemas.microsoft.com/office/drawing/2016/5/12/chartex
+http://schemas.microsoft.com/office/drawing/2016/5/13/chartex
+http://schemas.microsoft.com/office/drawing/2016/5/14/chartex
+http://schemas.microsoft.com/office/drawing/2008/diagram
+http://schemas.microsoft.com/office/drawing/2010/diagram
+http://schemas.microsoft.com/office/thememl/2012/main
+http://schemas.microsoft.com/office/2019/extlst
+
+# Office 2008/2011 for Mac (written by its templates, which python-docx ships), and LibreOffice's OOXML extension
+# namespace (observed in LibreOffice 24.2 xlsx output). Declared on roots; their elements have no rules.
+http://schemas.microsoft.com/office/mac/office/2008/main
+urn:schemas-microsoft-com:mac:vml
+http://schemas.libreoffice.org/

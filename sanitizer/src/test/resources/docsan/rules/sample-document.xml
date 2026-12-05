@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?mso-application progid="Word.Document"?>
+<!-- Drafted by Ormsby Quelland for Vintrapolis -->
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:ns1="urn:example:quellandcorp" mc:Ignorable="w14">
+  <w:body>
+    <w:p w:rsidR="00A1B2C3" w14:paraId="1F2E3D4C">
+      <w:pPr><w:jc w:val="center"/></w:pPr>
+      <w:r><w:rPr><w:rFonts w:ascii="Garamondish"/><w:sz w:val="24"/><w:color w:val="1F497D"/><w:lang w:val="en-US"/></w:rPr><w:t xml:space="preserve">Thrandle meadows &amp; Pexworth </w:t></w:r>
+      <w:ins w:id="7" w:author="Ormsby Quelland" w:date="2021-04-05T10:11:12Z"><w:r><w:t>Vintrapolis ledger 4417829</w:t></w:r></w:ins>
+      <w:bookmarkStart w:id="0" w:name="Quarterly_Brisket"/>
+      <w:hyperlink r:id="rId7" w:anchor="Quarterly_Brisket"><w:r><w:t>see Brisket</w:t></w:r></w:hyperlink>
+      <mc:AlternateContent>
+        <mc:Choice Requires="w14"><w:r><w:t>Choicewords Halvering</w:t></w:r></mc:Choice>
+        <mc:Fallback><w:r><w:t><![CDATA[Fallbackish Morrowind]]></w:t></w:r></mc:Fallback>
+      </mc:AlternateContent>
+      <w:sdt><w:sdtPr><w:alias w:val="Customer Ledgerton"/></w:sdtPr></w:sdt>
+      <w:docVar w:name="Tallowmere" w:val="-123456.75"/>
+    </w:p>
+  </w:body>
+</w:document>

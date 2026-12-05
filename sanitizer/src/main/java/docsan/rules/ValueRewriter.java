@@ -1,0 +1,227 @@
+package docsan.rules;
+
+import docsan.container.HandlerContext;
+import docsan.core.ExitCode;
+import docsan.core.SanitizeException;
+import docsan.leak.KeptTokens;
+import docsan.log.LogCode;
+import docsan.opc.PackagePlan;
+import docsan.scramble.Idents;
+import docsan.scramble.ScrambleEngine;
+import docsan.text.Uni;
+import docsan.url.UrlRewriter;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+
+/**
+ * Rewrites one value by its rule (PLAN.md 2.2, 2.7, 3i): the generic kinds, built in M3-3.
+ *
+ * <ul>
+ *   <li>{@code TEXT}: scrambled unit by unit by the run's engine.</li>
+ *   <li>{@code NAME}: scrambled as text (so a name maps as it does in running text, F7), and unique within its
+ *       scope in this document: when two different names (compared after NFC and case folding) would come out
+ *       equal, the later is re-drawn in its shape. One instance per document ({@link #of}), so names of a scope are
+ *       unique per document and the same name maps the same in every part of it.</li>
+ *   <li>{@code NUMBER_DATA}: an XML Schema decimal or double lexical form is scrambled as a number (sign, digit
+ *       counts, separators, exponent kept; {@code --numbers}); anything else is scrambled as text.</li>
+ *   <li>{@code DATE}: shifted by the run's offset in its form ({@code --dates}); what does not parse is scrambled.</li>
+ *   <li>{@code IDENT}: a value of the rule's shape is regenerated in it (C9); a value that is not of the shape
+ *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.</li>
+ *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
+ *       host; a relative one stays relative with every name scrambled ({@link UrlRewriter}).</li>
+ *   <li>{@code KEEP_*}: kept as it is, and its tokens recorded in {@link KeptTokens} with the kind, when the value
+ *       has the shape of the kind ({@link Keep}) and holds no deny-list entry; otherwise scrambled as text, never
+ *       kept. {@code KEEP_REF rel} is mapped through the package plan's relationship ids instead of kept.</li>
+ * </ul>
+ * A kind that is not built ends the run with exit 70 ({@link LogCode#RULE_KIND_NOT_BUILT}) unless the item that
+ * builds it has {@link #plug plugged} its rewriter in. An empty value stays empty.
+ *
+ * <p>When the result equals the value for {@code NUMBER_DATA} or {@code DATE} ({@code --numbers keep},
+ * {@code --dates keep}, or nothing to change), the value is recorded as kept: the user asked for it.
+ */
+public final class ValueRewriter {
+    /**
+     * What a value needs from where it stands.
+     *
+     * @param prefixes      prefix to namespace URI in scope, null when undeclared (markup compatibility)
+     * @param relationships relationship id of this part to its output id, null when dropped or absent; null when the
+     *                      part has no relationships
+     * @param names         the expanded names the rule set knows ({@code KEEP_NS qnames} keeps only those); null:
+     *                      none
+     */
+    public record Scope(UnaryOperator<String> prefixes, UnaryOperator<String> relationships,
+                        java.util.function.Predicate<javax.xml.namespace.QName> names) {
+    }
+
+    /** The rewriter of a kind built after M3-3. */
+    @FunctionalInterface
+    public interface KindRewriter {
+        String rewrite(Rule rule, String value, Scope scope) throws SanitizeException;
+    }
+
+    /** XML Schema {@code xsd:decimal} and {@code xsd:double} lexical forms (no INF or NaN: those are text). */
+    private static final Pattern NUMBER = Pattern.compile("[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?");
+    private static final Pattern HEX = Pattern.compile("[0-9A-Fa-f]+");
+    private static final Pattern GUID = Pattern.compile(
+            "\\{?[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}}?");
+    private static final Pattern DECIMAL = Pattern.compile("\\d+");
+
+    private final ScrambleEngine engine;
+    private final KeptTokens kept;
+    private final UrlRewriter urls;
+    private final Map<Kind, KindRewriter> plugged = new EnumMap<>(Kind.class);
+    /** scope to original name to output */
+    private final Map<String, Map<String, String>> names = new HashMap<>();
+    /** scope to normalized output to the normalized original that took it */
+    private final Map<String, Map<String, String>> taken = new HashMap<>();
+
+    public ValueRewriter(ScrambleEngine engine, KeptTokens kept) {
+        this.engine = engine;
+        this.kept = kept;
+        this.urls = new UrlRewriter(engine, kept);
+    }
+
+    /** The rewriter of the document {@code plan} describes: one per package, shared by its part handlers. */
+    public static ValueRewriter of(HandlerContext ctx, PackagePlan plan) {
+        return plan.shared(ValueRewriter.class, () -> new ValueRewriter(ctx.engine(), ctx.kept()));
+    }
+
+    /** Lets the item that builds {@code kind} supply its rewriter. Only for kinds not built here. */
+    public ValueRewriter plug(Kind kind, KindRewriter rewriter) {
+        if (kind.built()) {
+            throw new IllegalArgumentException("kind is built in");
+        }
+        plugged.put(kind, rewriter);
+        return this;
+    }
+
+    /** The run's engine. */
+    public ScrambleEngine engine() {
+        return engine;
+    }
+
+    /** The value {@code value} becomes under {@code rule}. */
+    public String rewrite(Rule rule, String value, Scope scope) throws SanitizeException {
+        if (value.isEmpty()) {
+            return value;
+        }
+        Kind k = rule.kind();
+        if (!k.built()) {
+            KindRewriter p = plugged.get(k);
+            if (p == null) {
+                throw notBuilt(k);
+            }
+            return p.rewrite(rule, value, scope);
+        }
+        return switch (k) {
+            case TEXT -> engine.text(value);
+            case NAME -> name(rule.scope(), value);
+            case NUMBER_DATA -> keptIfSame(NUMBER.matcher(value).matches() ? engine.number(value)
+                    : engine.text(value), value, k);
+            case DATE -> keptIfSame(engine.dateTime(value, rule.form()), value, k);
+            case IDENT -> shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
+            case URL -> value.isBlank() ? value
+                    : UrlRewriter.absolute(value) ? urls.external(value) : urls.relative(value);
+            case KEEP_REF -> ref(rule, value, scope);
+            default -> keep(rule, value, scope);
+        };
+    }
+
+    /** The exception a value of a kind not built yet ends the run with (exit 70, never TEXT as a stopgap). */
+    public static SanitizeException notBuilt(Kind k) {
+        return new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.RULE_KIND_NOT_BUILT, k.ordinal());
+    }
+
+    // ---- kinds ------------------------------------------------------------------------------------------------------
+
+    /** A name of {@code scope}: its text scramble, re-drawn only if another name of the scope already came out so. */
+    public String name(String scope, String value) {
+        if (value.isEmpty()) {
+            return value;
+        }
+        Map<String, String> memo = names.computeIfAbsent(scope, s -> new HashMap<>());
+        String m = memo.get(value);
+        if (m != null) {
+            return m;
+        }
+        Map<String, String> owners = taken.computeIfAbsent(scope, s -> new HashMap<>());
+        String self = Uni.norm(value);
+        String out = engine.text(value);
+        String owner = owners.get(Uni.norm(out));
+        if (owner != null && !owner.equals(self)) {
+            out = engine.memberNameRedraw(value, n -> {
+                String o = owners.get(n);
+                return o == null || o.equals(self);
+            });
+        }
+        owners.putIfAbsent(Uni.norm(out), self);
+        memo.put(value, out);
+        return out;
+    }
+
+    private String keptIfSame(String out, String value, Kind k) {
+        if (out.equals(value)) {
+            kept.keep(value, k.name());
+        }
+        return out;
+    }
+
+    private static boolean shaped(Idents.Shape shape, String v) {
+        return switch (shape) {
+            case HEX -> HEX.matcher(v).matches();
+            case GUID -> GUID.matcher(v).matches();
+            case DECIMAL -> DECIMAL.matcher(v).matches();
+            case ALNUM -> true;
+        };
+    }
+
+    private String ref(Rule rule, String value, Scope scope) {
+        if (rule.ref() == Rule.Ref.REL) {
+            String mapped = scope.relationships() == null ? null : scope.relationships().apply(value);
+            if (mapped == null || engine.denied(mapped)) {
+                return engine.text(value);
+            }
+            kept.keep(mapped, Kind.KEEP_REF.name());
+            return mapped;
+        }
+        boolean ok = switch (rule.ref()) {
+            case CELL -> Keep.cell(value);
+            case CELLS -> Keep.cells(value);
+            case INDEX -> Keep.index(value);
+            default -> false;
+        };
+        return kept(ok, value, Kind.KEEP_REF);
+    }
+
+    private String keep(Rule rule, String value, Scope scope) {
+        boolean ok = switch (rule.kind()) {
+            case KEEP_ENUM -> Keep.enumValue(value, rule.vocabulary(), rule.list());
+            case KEEP_BOOL -> Keep.bool(value);
+            case KEEP_INT -> Keep.integer(value, rule.min(), rule.max());
+            case KEEP_MEASURE -> Keep.measure(value);
+            case KEEP_COLOR -> Keep.color(value);
+            case KEEP_LANG -> Keep.lang(value);
+            case KEEP_FONT -> Keep.font(value);
+            case KEEP_NS -> switch (rule.ns()) {
+                case URI -> Keep.nsUri(value);
+                case PREFIXES -> scope.prefixes() != null && Keep.prefixes(value, scope.prefixes());
+                case QNAMES -> scope.prefixes() != null && Keep.qnames(value, scope.prefixes(), scope.names());
+            };
+            default -> throw new IllegalStateException("not a keep kind");
+        };
+        return kept(ok, value, rule.kind());
+    }
+
+    /** Keeps {@code value} when it passed its validator and holds no deny-list entry; scrambles it otherwise. */
+    private String kept(boolean valid, String value, Kind k) {
+        if (valid && !engine.denied(value)) {
+            kept.keep(value, k.name());
+            return value;
+        }
+        return engine.text(value);
+    }
+}
