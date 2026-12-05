@@ -128,6 +128,23 @@ public final class Keep {
         }
     }
 
+    private static final Pattern WIDTH = Pattern.compile("(\\d{1,3})(?:\\.(\\d{1,10}))?");
+
+    /**
+     * A SpreadsheetML column width in characters (added in M4-1, review M4-1-b finding 1; rule argument
+     * {@code KEEP_MEASURE chars}): an unsigned decimal from 0 to 255 (the widest column Excel allows; ECMA-376 Part
+     * 1, col, measures widths in characters of the default font), with up to ten decimals, because Excel stores
+     * widths in 1/256 of a character and writes up to eight ({@code 10.7109375}).
+     */
+    public static boolean columnWidth(String v) {
+        Matcher m = WIDTH.matcher(v);
+        if (!m.matches()) {
+            return false;
+        }
+        int in = Integer.parseInt(m.group(1));
+        return in < 255 || in == 255 && (m.group(2) == null || m.group(2).chars().allMatch(c -> c == '0'));
+    }
+
     // ---- colours ----------------------------------------------------------------------------------------------------
 
     /**

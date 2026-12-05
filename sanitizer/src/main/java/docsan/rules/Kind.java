@@ -38,12 +38,13 @@ public enum Kind {
      */
     FIELD(false, false),
     /**
-     * A number format code. Spreadsheet formats (rules without arguments) are not built yet (M4). With the argument
+     * A number format code. Spreadsheet formats (rules without arguments, {@code sml.rules}) are not built yet (M4-3;
+     * M4-1 only reads them, to tell date formats). With the argument
      * {@code wml-level}, the level text of a WordprocessingML numbering level ({@code wml.rules}): built in M3-6 by
      * {@code docsan.ooxml.wml.LevelText} and plugged for that argument only, so {@link #built()} stays false.
      */
     NUMFMT(false, false),
-    /** A header or footer with {@code &} codes. Not built yet (M4). */
+    /** A header or footer with {@code &} codes. Not built yet (M4-3; {@code sml.rules} uses it without arguments). */
     HEADER_FOOTER(false, false),
     /** Base64 data. Not built yet. */
     BASE64(false, false),
@@ -60,7 +61,10 @@ public enum Kind {
     /**
      * A WordprocessingML style ID or style name (D9), named by the argument {@code id} or {@code name}. Built in M3-6
      * by {@code docsan.ooxml.wml.StyleIds} and plugged per argument by {@code docsan.ooxml.wml.WmlParts}, so
-     * {@link #built()} stays false: a rule set used without that plug still ends with exit 70.
+     * {@link #built()} stays false: a rule set used without that plug still ends with exit 70. Added in M4-1: the
+     * arguments {@code cell-style} and {@code table-style} ({@code sml.rules}), a SpreadsheetML cell style's or
+     * table style's name, built by {@code docsan.ooxml.sml.StyleNames} and plugged per argument by
+     * {@code docsan.ooxml.sml.SmlParts}.
      */
     STYLE_ID(false, false),
     /**

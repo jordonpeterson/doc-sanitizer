@@ -119,7 +119,11 @@ public final class SelfLeakCheck {
 
         @Override
         public void text(CharSequence decoded, LayerKind kind, int partIndex, long offset) {
-            OriginalTokens.tokens(decoded, kind, scratch, t -> {
+            // Review M4-1-a finding 1, as amended in M4-1-a2: a raw reading of markup decodes the well-formed
+            // references in element text and attribute values in place, where the gate decodes them; everything
+            // else (plain text, comments, CDATA, instructions) is read raw, as the gate reads it (MarkupReading).
+            CharSequence read = kind == LayerKind.RAW ? MarkupReading.of(decoded) : decoded;
+            OriginalTokens.tokens(read, kind, scratch, t -> {
                 // A placeholder's constants count as kept inside generated members only (review M3-4-a2).
                 boolean ok = kept.test(t) || kind == LayerKind.GENERATED && kept instanceof KeptTokens k
                         && k.testGenerated(t);

@@ -4,11 +4,6 @@
  "entries": [
   {
    "check": "*",
-   "fixture": "docx/D14-embedded-workbook.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "docx/D21-altchunk.docx",
    "location": "*"
   },
@@ -199,36 +194,6 @@
   },
   {
    "check": "*",
-   "fixture": "xlsx/X01-shared-strings.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X02-unreferenced-strings.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X03-rich-text.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X04-phonetic.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X05-inline-strings.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X06-numbers.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "xlsx/X07-formula-literals.xlsx",
    "location": "*"
   },
@@ -274,11 +239,6 @@
   },
   {
    "check": "*",
-   "fixture": "xlsx/X16-autofilter.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "xlsx/X17-pivot-cache.xlsx",
    "location": "*"
   },
@@ -294,27 +254,7 @@
   },
   {
    "check": "*",
-   "fixture": "xlsx/X21-hidden.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X22-vba.xlsm",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X23-properties.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "xlsx/X24-printer-settings.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X25-image.xlsx",
    "location": "*"
   },
   {

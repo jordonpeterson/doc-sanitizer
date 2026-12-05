@@ -326,8 +326,12 @@ public class OpcHandlerTest {
     public void nestedPackagesGoToTheirOwnHandlerOneLevelDown() throws Exception {
         ZipMaker inner = new ZipMaker();
         inner.add("[Content_Types].xml", types(def("rels", OpcKit.RELS_TYPE),
-                over("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml")));
+                over("/xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"),
+                over("/xl/quillborne.xml", "application/x-vantreck+xml")));
         inner.add("_rels/.rels", rels(rel("rId1", T + "officeDocument", "xl/workbook.xml")));
+        // M4-1 claims the workbook part: a part of an invented content type, at the index the workbook had, is the
+        // unclaimed part now (the property tested is unchanged: the inner package's own handler runs and refuses)
+        inner.add("xl/quillborne.xml", "<q xmlns=\"urn:s\"/>");
         inner.add("xl/workbook.xml", "<workbook xmlns=\"urn:s\"/>");
         ZipMaker outer = OpcKit.minimal(def("xlsx", OpcKit.XLSX_TYPE));
         outer.add("word/_rels/document.xml.rels", rels(rel("rId1", T + "package", "embeddings/Vantreck.xlsx")));
@@ -366,7 +370,7 @@ public class OpcHandlerTest {
         SanitizeException e = Check.fails(SanitizeException.class,
                 () -> OpcKit.run(new OpcHandler(nestedOnly), outer.bytes(), "s", counting), "inner refused");
         Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "the inner package's own handler ran");
-        Check.eq(LogCode.POLICY_UNCLAIMED, e.reason(), "its workbook part is unclaimed (M4-1)");
+        Check.eq(LogCode.POLICY_UNCLAIMED, e.reason(), "its unclaimed part");
         Check.eq(2L, e.numbers()[0], "inner index");
         Check.eq(1, depth[1], "one nesting level entered");
         Check.eq(0, depth[0], "and left");

@@ -246,4 +246,46 @@ public class SelfLeakCheckTest {
                 "inside the placeholder the constants are kept");
         Check.isFalse(kept.testGenerated("jfif"), "only constants of six or more characters are kept");
     }
+
+    /**
+     * Review M4-1-a finding 1: a value kept as written, spelled with numeric character references, holds reference
+     * syntax ({@code &#xFF2D;} spells {@code xff}, {@code &#80;AGE} spells {@code age}). Pass 3 reads markup as the
+     * gate does, with references decoded in place, so that syntax is no survivor; the decoded text still is checked.
+     */
+    @Test
+    public void referenceSyntaxInCopiedMarkupIsNoSurvivor() throws Exception {
+        String part = "<f typeface=\"&#xFF2D;&#xFF33; &#xACE0;&#xB515;\" k=\"&#80;AGE\"/>";
+        byte[] in = ("<r>" + part + "<t>Quillborne</t></r>").getBytes(StandardCharsets.UTF_8);
+        byte[] out = ("<r>" + part + "<t>Xbmmtqrnf</t></r>").getBytes(StandardCharsets.UTF_8);
+        Set<String> kept = new java.util.HashSet<>(OriginalTokens.tokensOf(List.of("\uFF2D\uFF33 \uACE0\uB515")));
+        kept.add("page");
+        kept.addAll(Set.of("r", "f", "typeface", "k", "t"));
+        SelfLeakCheck.Result r = check(in, out, key(3), UserLists.NONE, kept, 0);
+        Check.isTrue(r.passed(), "reference spellings are not content: " + r.found());
+        byte[] leaky = ("<r>" + part + "<t>&#x51;uillborne</t></r>").getBytes(StandardCharsets.UTF_8);
+        Check.isFalse(check(in, leaky, key(3), UserLists.NONE, kept, 0).passed(),
+                "a word spelled partly with a reference is still found");
+    }
+
+    /**
+     * Review M4-1-a2: pass 3 decodes references only where the gate does (element text and attribute values of
+     * markup); in plain text, comments, CDATA sections and processing instructions an ampersand is no reference, so
+     * a word after it, or a number in what looks like one, is still found. Each of these pairs ends with exit 7.
+     */
+    @Test
+    public void ampersandsOutsideMarkupValuesHideNothing() throws Exception {
+        String[][] pairs = {
+                {"Order 8364 from Quillborne notably", "Xbhwq &#8364; xkgz Mbzzqvhxpn &notably"},
+                {"Account 836412 for Quillborne", "Xbhwqvf &#836412; xkg Mbzzqvhxpn"},
+                {"Equilibrium partners\n", "Xbhwqvfmzsl &Equilibrium;\n"},
+                {"<r><t>Quillborne notably</t></r>", "<r><t><![CDATA[Xbzzqvhxpn &notably]]></t><!-- &copyright --></r>"},
+                {"<r><t>Quillborne copyright 836412</t></r>", "<r><!-- &copyright &#836412; --><t>Xbzzqvhxpn</t></r>"},
+                {"<r><t>Quillborne notably</t></r>", "<r><?pi &notably?><t>Xbzzqvhxpn</t></r>"},
+                {"<r><t>Quillborne notably</t></r>", "<r><t>Xbzzqvhxpn &notably</t></r>"}};
+        for (String[] p : pairs) {
+            SelfLeakCheck.Result r = check(p[0].getBytes(StandardCharsets.UTF_8), p[1].getBytes(StandardCharsets.UTF_8),
+                    key(4), UserLists.NONE, Set.of(), 0);
+            Check.isFalse(r.passed(), "found: " + p[1]);
+        }
+    }
 }

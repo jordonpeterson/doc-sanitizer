@@ -214,11 +214,13 @@ public final class ValueRewriter {
 
     private String keep(Rule rule, String value, Scope scope) {
         boolean ok = switch (rule.kind()) {
-            case KEEP_ENUM -> Keep.enumValue(value, rule.vocabulary(), rule.list());
+            case KEEP_ENUM -> rule.args().contains("fragment")
+                    ? value.startsWith("#") && Keep.enumValue(value.substring(1), rule.vocabulary(), false)
+                    : Keep.enumValue(value, rule.vocabulary(), rule.list());
             case KEEP_BOOL -> Keep.bool(value);
             case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
                     : Keep.integer(value, rule.min(), rule.max());
-            case KEEP_MEASURE -> Keep.measure(value);
+            case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value) : Keep.measure(value);
             case KEEP_COLOR -> Keep.color(value);
             case KEEP_LANG -> Keep.lang(value);
             case KEEP_FONT -> Keep.font(value);

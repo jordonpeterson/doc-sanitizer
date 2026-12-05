@@ -535,4 +535,46 @@ public class DrawingRulesTest {
         Check.eq(null, r.handlerFor("application/vnd.openxmlformats-officedocument.drawingml.chart+xml", List.of(),
                 n), "charts are not claimed yet");
     }
+
+    /**
+     * Review M4-1-b finding 2: an OLE object's ProgID names the server that opens it (Excel.Sheet.12 makes the
+     * embedded workbook a spreadsheet again); the ProgIDs Office and LibreOffice register are kept, any other is
+     * scrambled. The built-in VML shape types (_x0000_t0 to _x0000_t202, such as the picture frame _x0000_t75) are
+     * kept in a shape's type and a shapetype's id alike, so the reference holds whether or not the part defines it.
+     */
+    @Test
+    public void oleProgIdsAndBuiltInShapeTypesAreKept() throws Exception {
+        String o = "urn:schemas-microsoft-com:office:office";
+        String v = "urn:schemas-microsoft-com:vml";
+        String w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        String x = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        KeptTokens kept = new KeptTokens();
+        ValueRewriter values = new ValueRewriter(new ScrambleEngine(RunKey.fromSeed(new byte[] {5}),
+                AvoidSet.ofText("Quorvath Server Excel Sheet")), kept);
+        QName none = null;
+        RuleSet vml = DrawingRules.load();
+        RuleSet wml = DrawingRules.load("math", "wml");
+        RuleSet sml = DrawingRules.load("sml");
+        List<Rule> progIds = List.of(vml.attrRule(none, new QName(o, "OLEObject"), new QName("", "ProgID")),
+                wml.attrRule(none, new QName(w, "objectEmbed"), new QName(w, "progId")),
+                wml.attrRule(none, new QName(w, "objectLink"), new QName(w, "progId")),
+                sml.attrRule(none, new QName(x, "oleObject"), new QName("", "progId")),
+                sml.attrRule(none, new QName(x, "oleLink"), new QName("", "progId")));
+        for (Rule r : progIds) {
+            Check.eq(progIds.get(0).vocabulary(), r.vocabulary(), "one ProgID list in every table");
+            for (String id : List.of("Excel.Sheet.12", "Excel.Sheet.8", "Excel.SheetMacroEnabled.12",
+                    "Word.Document.12", "PowerPoint.Show.12", "Package", "Equation.3")) {
+                Check.eq(id, values.rewrite(r, id, null), "kept: " + id);
+            }
+            Check.isFalse(values.rewrite(r, "Quorvath.Server.1", null).contains("Quorvath"), "any other scrambled");
+        }
+        Rule type = vml.attrRule(none, new QName(v, "shape"), new QName("", "type"));
+        Rule id = vml.attrRule(none, new QName(v, "shapetype"), new QName("", "id"));
+        Check.eq("#_x0000_t75", values.rewrite(type, "#_x0000_t75", null), "the picture frame");
+        Check.eq("#_x0000_t202", values.rewrite(type, "#_x0000_t202", null), "the text box");
+        Check.eq("_x0000_t75", values.rewrite(id, "_x0000_t75", null), "its definition");
+        Check.isFalse(values.rewrite(type, "#_x0000_t203", null).equals("#_x0000_t203"), "not a built-in type");
+        Check.eq(values.rewrite(type, "#Quorvath1", null).substring(1), values.rewrite(id, "Quorvath1", null),
+                "a custom shapetype and its use still map alike");
+    }
 }
