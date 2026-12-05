@@ -1,0 +1,57 @@
+package docsan.opc;
+
+import docsan.ooxml.common.DocumentProperties;
+import docsan.ooxml.common.DrawingParts;
+import docsan.ooxml.common.EmbeddedFonts;
+import docsan.ooxml.common.ImagePart;
+import docsan.ooxml.wml.WmlParts;
+
+import java.util.List;
+
+/**
+ * Which {@link PartHandler} takes which part of a package (PLAN.md 2.6 "Claiming", 2.7). Handlers are asked in
+ * order, so the removal handler comes first: a part CONTRACT 1.8 lets the tool remove is removed whatever else would
+ * claim it. The package plumbing ({@code [Content_Types].xml} and relationships parts) is claimed by the package
+ * handler itself and never offered here.
+ */
+public final class PartRegistry {
+    private final List<PartHandler> handlers;
+
+    public PartRegistry(List<PartHandler> handlers) {
+        this.handlers = List.copyOf(handlers);
+    }
+
+    /**
+     * The handlers built so far: removals and embedded packages (M3-2); images, thumbnails and document properties
+     * (M3-4); themes, VML drawings and worksheet drawings (M3-5); the WordprocessingML stories, styles, numbering
+     * and settings (M3-6); comments, people, the comment extension parts and the font table, and the refusal of
+     * embedded fonts (M3-7). Every other part is unclaimed (exit 6).
+     */
+    public static PartRegistry standard() {
+        return new PartRegistry(List.of(new RemovalHandler(), new EmbeddedFonts(), new NestedPackageHandler(),
+                new ImagePart(), new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom(),
+                new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing(),
+                new WmlParts()));
+    }
+
+    /**
+     * The handler for a part of {@code contentType} named {@code name} that relationships of {@code types} point at
+     * (in the order they were found; empty when none does), or null when none claims it.
+     */
+    public PartHandler handlerFor(String contentType, List<String> types, PartName name) {
+        for (PartHandler h : handlers) {
+            if (types.isEmpty()) {
+                if (h.claims(contentType, null, name)) {
+                    return h;
+                }
+                continue;
+            }
+            for (String t : types) {
+                if (h.claims(contentType, t, name)) {
+                    return h;
+                }
+            }
+        }
+        return null;
+    }
+}

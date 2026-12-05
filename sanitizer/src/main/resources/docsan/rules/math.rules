@@ -1,0 +1,483 @@
+format 1
+# Office Math rules (PLAN.md 3i, work item M3-6): the Office Math namespace (m:), which WordprocessingML holds in
+# equations (m:oMath, m:oMathPara inside paragraphs) and in every settings part Word writes (m:mathPr, the document's
+# equation defaults). Loaded with wml.rules by docsan.ooxml.wml.WmlParts.
+#
+# Source. Elements, attributes and value types are those of the transitional schema file of ISO/IEC 29500-4:2016
+# (ECMA-376 Part 4, 5th edition): shared-math.xsd, with shared-commonSimpleTypes.xsd. Every element declared in the
+# math namespace, and every attribute of its type, has a rule, generated from the schema file and reviewed by hand;
+# the comment after each rule names the schema type that justifies it. The WordprocessingML elements an equation
+# holds (w:rPr, w:t, w:ins, ...) are in wml.rules. Nothing here is taken from the gate's allowlist or written for a
+# fixture.
+#
+# How a schema type becomes a kind: an enumeration KEEP_ENUM over exactly its values (vocab math.<prefix>.<type>); a
+# bounded integer KEEP_INT over its range; w:ST_DecimalNumber KEEP_INT -2147483648..2147483647 (as in wml.rules);
+# s:ST_TwipsMeasure KEEP_MEASURE; s:ST_OnOff KEEP_BOOL; m:ST_Char (one character: an accent, a delimiter, a group
+# character) and other strings TEXT, so a letter used as a delimiter is scrambled as any letter is; the equation font
+# (m:mathFont) KEEP_FONT (decision 8, D9). The text of an equation (m:t) is TEXT.
+
+ns m http://schemas.openxmlformats.org/officeDocument/2006/math
+
+# ---- vocabularies ----------------------------------------------------------------------------------------------------
+
+# s:ST_YAlign
+vocab math.s.ST_YAlign inline top center bottom inside outside
+# m:ST_BreakBin
+vocab math.m.ST_BreakBin before after repeat
+# m:ST_BreakBinSub
+vocab math.m.ST_BreakBinSub -- -+ +-
+# m:ST_Jc
+vocab math.m.ST_Jc left right center centerGroup
+# m:ST_LimLoc
+vocab math.m.ST_LimLoc undOvr subSup
+# s:ST_XAlign
+vocab math.s.ST_XAlign left center right inside outside
+# m:ST_TopBot
+vocab math.m.ST_TopBot top bot
+# m:ST_Script
+vocab math.m.ST_Script roman script fraktur double-struck sans-serif monospace
+# m:ST_Shp
+vocab math.m.ST_Shp centered match
+# m:ST_Style
+vocab math.m.ST_Style p b i bi
+# m:ST_FType
+vocab math.m.ST_FType bar skw lin noBar
+
+# ---- elements --------------------------------------------------------------------------------------------------------
+
+# m:acc: m:CT_Acc
+element m:acc
+
+# m:accPr: m:CT_AccPr
+element m:accPr
+
+# m:aln: m:CT_OnOff
+element m:aln
+attr m:aln m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:alnScr: m:CT_OnOff
+element m:alnScr
+attr m:alnScr m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:argPr: m:CT_OMathArgPr
+element m:argPr
+
+# m:argSz: m:CT_Integer2
+element m:argSz
+attr m:argSz m:val KEEP_INT -2..2   # m:ST_Integer2
+
+# m:bar: m:CT_Bar
+element m:bar
+
+# m:barPr: m:CT_BarPr
+element m:barPr
+
+# m:baseJc: m:CT_YAlign
+element m:baseJc
+attr m:baseJc m:val KEEP_ENUM math.s.ST_YAlign   # s:ST_YAlign
+
+# m:begChr: m:CT_Char
+element m:begChr
+attr m:begChr m:val TEXT   # m:ST_Char
+
+# m:borderBox: m:CT_BorderBox
+element m:borderBox
+
+# m:borderBoxPr: m:CT_BorderBoxPr
+element m:borderBoxPr
+
+# m:box: m:CT_Box
+element m:box
+
+# m:boxPr: m:CT_BoxPr
+element m:boxPr
+
+# m:brk: m:CT_ManualBreak
+element m:brk
+attr m:brk m:alnAt KEEP_INT 1..255   # m:ST_Integer255
+
+# m:brkBin: m:CT_BreakBin
+element m:brkBin
+attr m:brkBin m:val KEEP_ENUM math.m.ST_BreakBin   # m:ST_BreakBin
+
+# m:brkBinSub: m:CT_BreakBinSub
+element m:brkBinSub
+attr m:brkBinSub m:val KEEP_ENUM math.m.ST_BreakBinSub   # m:ST_BreakBinSub
+
+# m:cGp: m:CT_UnSignedInteger
+element m:cGp
+attr m:cGp m:val KEEP_INT 0..4294967295   # m:ST_UnSignedInteger
+
+# m:cGpRule: m:CT_SpacingRule
+element m:cGpRule
+attr m:cGpRule m:val KEEP_INT 0..4   # m:ST_SpacingRule
+
+# m:cSp: m:CT_UnSignedInteger
+element m:cSp
+attr m:cSp m:val KEEP_INT 0..4294967295   # m:ST_UnSignedInteger
+
+# m:chr: m:CT_Char
+element m:chr
+attr m:chr m:val TEXT   # m:ST_Char
+
+# m:count: m:CT_Integer255
+element m:count
+attr m:count m:val KEEP_INT 1..255   # m:ST_Integer255
+
+# m:ctrlPr: m:CT_CtrlPr
+element m:ctrlPr
+
+# m:d: m:CT_D
+element m:d
+
+# m:dPr: m:CT_DPr
+element m:dPr
+
+# m:defJc: m:CT_OMathJc
+element m:defJc
+attr m:defJc m:val KEEP_ENUM math.m.ST_Jc   # m:ST_Jc
+
+# m:deg: m:CT_OMathArg
+element m:deg
+
+# m:degHide: m:CT_OnOff
+element m:degHide
+attr m:degHide m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:den: m:CT_OMathArg
+element m:den
+
+# m:diff: m:CT_OnOff
+element m:diff
+attr m:diff m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:dispDef: m:CT_OnOff
+element m:dispDef
+attr m:dispDef m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:e: m:CT_OMathArg
+element m:e
+
+# m:endChr: m:CT_Char
+element m:endChr
+attr m:endChr m:val TEXT   # m:ST_Char
+
+# m:eqArr: m:CT_EqArr
+element m:eqArr
+
+# m:eqArrPr: m:CT_EqArrPr
+element m:eqArrPr
+
+# m:f: m:CT_F
+element m:f
+
+# m:fName: m:CT_OMathArg
+element m:fName
+
+# m:fPr: m:CT_FPr
+element m:fPr
+
+# m:func: m:CT_Func
+element m:func
+
+# m:funcPr: m:CT_FuncPr
+element m:funcPr
+
+# m:groupChr: m:CT_GroupChr
+element m:groupChr
+
+# m:groupChrPr: m:CT_GroupChrPr
+element m:groupChrPr
+
+# m:grow: m:CT_OnOff
+element m:grow
+attr m:grow m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:hideBot: m:CT_OnOff
+element m:hideBot
+attr m:hideBot m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:hideLeft: m:CT_OnOff
+element m:hideLeft
+attr m:hideLeft m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:hideRight: m:CT_OnOff
+element m:hideRight
+attr m:hideRight m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:hideTop: m:CT_OnOff
+element m:hideTop
+attr m:hideTop m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:intLim: m:CT_LimLoc
+element m:intLim
+attr m:intLim m:val KEEP_ENUM math.m.ST_LimLoc   # m:ST_LimLoc
+
+# m:interSp: m:CT_TwipsMeasure
+element m:interSp
+attr m:interSp m:val KEEP_MEASURE   # s:ST_TwipsMeasure
+
+# m:intraSp: m:CT_TwipsMeasure
+element m:intraSp
+attr m:intraSp m:val KEEP_MEASURE   # s:ST_TwipsMeasure
+
+# m:jc: m:CT_OMathJc
+element m:jc
+attr m:jc m:val KEEP_ENUM math.m.ST_Jc   # m:ST_Jc
+
+# m:lMargin: m:CT_TwipsMeasure
+element m:lMargin
+attr m:lMargin m:val KEEP_MEASURE   # s:ST_TwipsMeasure
+
+# m:lim: m:CT_OMathArg
+element m:lim
+
+# m:limLoc: m:CT_LimLoc
+element m:limLoc
+attr m:limLoc m:val KEEP_ENUM math.m.ST_LimLoc   # m:ST_LimLoc
+
+# m:limLow: m:CT_LimLow
+element m:limLow
+
+# m:limLowPr: m:CT_LimLowPr
+element m:limLowPr
+
+# m:limUpp: m:CT_LimUpp
+element m:limUpp
+
+# m:limUppPr: m:CT_LimUppPr
+element m:limUppPr
+
+# m:lit: m:CT_OnOff
+element m:lit
+attr m:lit m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:m: m:CT_M
+element m:m
+
+# m:mPr: m:CT_MPr
+element m:mPr
+
+# m:mathFont: m:CT_String
+element m:mathFont
+attr m:mathFont m:val KEEP_FONT   # s:ST_String: the font of the document's equations (decision 8, D9)
+
+# m:mathPr: m:CT_MathPr
+element m:mathPr
+
+# m:maxDist: m:CT_OnOff
+element m:maxDist
+attr m:maxDist m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:mc: m:CT_MC
+element m:mc
+
+# m:mcJc: m:CT_XAlign
+element m:mcJc
+attr m:mcJc m:val KEEP_ENUM math.s.ST_XAlign   # s:ST_XAlign
+
+# m:mcPr: m:CT_MCPr
+element m:mcPr
+
+# m:mcs: m:CT_MCS
+element m:mcs
+
+# m:mr: m:CT_MR
+element m:mr
+
+# m:nary: m:CT_Nary
+element m:nary
+
+# m:naryLim: m:CT_LimLoc
+element m:naryLim
+attr m:naryLim m:val KEEP_ENUM math.m.ST_LimLoc   # m:ST_LimLoc
+
+# m:naryPr: m:CT_NaryPr
+element m:naryPr
+
+# m:noBreak: m:CT_OnOff
+element m:noBreak
+attr m:noBreak m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:nor: m:CT_OnOff
+element m:nor
+attr m:nor m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:num: m:CT_OMathArg
+element m:num
+
+# m:oMath: m:CT_OMath
+element m:oMath
+
+# m:oMathPara: m:CT_OMathPara
+element m:oMathPara
+
+# m:oMathParaPr: m:CT_OMathParaPr
+element m:oMathParaPr
+
+# m:objDist: m:CT_OnOff
+element m:objDist
+attr m:objDist m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:opEmu: m:CT_OnOff
+element m:opEmu
+attr m:opEmu m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:phant: m:CT_Phant
+element m:phant
+
+# m:phantPr: m:CT_PhantPr
+element m:phantPr
+
+# m:plcHide: m:CT_OnOff
+element m:plcHide
+attr m:plcHide m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:pos: m:CT_TopBot
+element m:pos
+attr m:pos m:val KEEP_ENUM math.m.ST_TopBot   # m:ST_TopBot
+
+# m:postSp: m:CT_TwipsMeasure
+element m:postSp
+attr m:postSp m:val KEEP_MEASURE   # s:ST_TwipsMeasure
+
+# m:preSp: m:CT_TwipsMeasure
+element m:preSp
+attr m:preSp m:val KEEP_MEASURE   # s:ST_TwipsMeasure
+
+# m:r: m:CT_R
+element m:r
+
+# m:rMargin: m:CT_TwipsMeasure
+element m:rMargin
+attr m:rMargin m:val KEEP_MEASURE   # s:ST_TwipsMeasure
+
+# m:rPr: m:CT_RPR
+element m:rPr
+
+# m:rSp: m:CT_UnSignedInteger
+element m:rSp
+attr m:rSp m:val KEEP_INT 0..4294967295   # m:ST_UnSignedInteger
+
+# m:rSpRule: m:CT_SpacingRule
+element m:rSpRule
+attr m:rSpRule m:val KEEP_INT 0..4   # m:ST_SpacingRule
+
+# m:rad: m:CT_Rad
+element m:rad
+
+# m:radPr: m:CT_RadPr
+element m:radPr
+
+# m:sPre: m:CT_SPre
+element m:sPre
+
+# m:sPrePr: m:CT_SPrePr
+element m:sPrePr
+
+# m:sSub: m:CT_SSub
+element m:sSub
+
+# m:sSubPr: m:CT_SSubPr
+element m:sSubPr
+
+# m:sSubSup: m:CT_SSubSup
+element m:sSubSup
+
+# m:sSubSupPr: m:CT_SSubSupPr
+element m:sSubSupPr
+
+# m:sSup: m:CT_SSup
+element m:sSup
+
+# m:sSupPr: m:CT_SSupPr
+element m:sSupPr
+
+# m:scr: m:CT_Script
+element m:scr
+attr m:scr m:val KEEP_ENUM math.m.ST_Script   # m:ST_Script
+
+# m:sepChr: m:CT_Char
+element m:sepChr
+attr m:sepChr m:val TEXT   # m:ST_Char
+
+# m:show: m:CT_OnOff
+element m:show
+attr m:show m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:shp: m:CT_Shp
+element m:shp
+attr m:shp m:val KEEP_ENUM math.m.ST_Shp   # m:ST_Shp
+
+# m:smallFrac: m:CT_OnOff
+element m:smallFrac
+attr m:smallFrac m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:strikeBLTR: m:CT_OnOff
+element m:strikeBLTR
+attr m:strikeBLTR m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:strikeH: m:CT_OnOff
+element m:strikeH
+attr m:strikeH m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:strikeTLBR: m:CT_OnOff
+element m:strikeTLBR
+attr m:strikeTLBR m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:strikeV: m:CT_OnOff
+element m:strikeV
+attr m:strikeV m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:sty: m:CT_Style
+element m:sty
+attr m:sty m:val KEEP_ENUM math.m.ST_Style   # m:ST_Style
+
+# m:sub: m:CT_OMathArg
+element m:sub
+
+# m:subHide: m:CT_OnOff
+element m:subHide
+attr m:subHide m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:sup: m:CT_OMathArg
+element m:sup
+
+# m:supHide: m:CT_OnOff
+element m:supHide
+attr m:supHide m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:t: m:CT_Text
+element m:t TEXT   # s:ST_String
+
+# m:transp: m:CT_OnOff
+element m:transp
+attr m:transp m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:type: m:CT_FType
+element m:type
+attr m:type m:val KEEP_ENUM math.m.ST_FType   # m:ST_FType
+
+# m:vertJc: m:CT_TopBot
+element m:vertJc
+attr m:vertJc m:val KEEP_ENUM math.m.ST_TopBot   # m:ST_TopBot
+
+# m:wrapIndent: m:CT_TwipsMeasure
+element m:wrapIndent
+attr m:wrapIndent m:val KEEP_MEASURE   # s:ST_TwipsMeasure
+
+# m:wrapRight: m:CT_OnOff
+element m:wrapRight
+attr m:wrapRight m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:zeroAsc: m:CT_OnOff
+element m:zeroAsc
+attr m:zeroAsc m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:zeroDesc: m:CT_OnOff
+element m:zeroDesc
+attr m:zeroDesc m:val KEEP_BOOL   # s:ST_OnOff
+
+# m:zeroWid: m:CT_OnOff
+element m:zeroWid
+attr m:zeroWid m:val KEEP_BOOL   # s:ST_OnOff

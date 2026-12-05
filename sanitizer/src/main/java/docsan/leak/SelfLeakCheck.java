@@ -106,7 +106,8 @@ public final class SelfLeakCheck {
      */
     public Result check(Blob output, LayerWalker walker, Budget budget, long exhausted) throws SanitizeException, IOException {
         Finder f = new Finder();
-        walker.pinnedTo(original.encoding()).walk(output, f, budget);
+        LayerWalker w = kept instanceof KeptTokens k ? walker.withGenerated(k::isGenerated) : walker;
+        w.pinnedTo(original.encoding()).walk(output, f, budget);
         return new Result(original.size(), f.distinct.size(), exhausted, f.locations);
     }
 
@@ -119,7 +120,10 @@ public final class SelfLeakCheck {
         @Override
         public void text(CharSequence decoded, LayerKind kind, int partIndex, long offset) {
             OriginalTokens.tokens(decoded, kind, scratch, t -> {
-                if (original.contains(t) && !kept.test(t)) {
+                // A placeholder's constants count as kept inside generated members only (review M3-4-a2).
+                boolean ok = kept.test(t) || kind == LayerKind.GENERATED && kept instanceof KeptTokens k
+                        && k.testGenerated(t);
+                if (original.contains(t) && !ok) {
                     found("t" + t, t, partIndex, offset);
                 }
             });

@@ -1,0 +1,25 @@
+format 1
+# Markup Compatibility and Extensibility, ECMA-376 Part 3 (5th edition). Loaded into every rule set after
+# xml.rules. Nothing here is taken from the gate's allowlist.
+ns mc http://schemas.openxmlformats.org/markup-compatibility/2006
+
+# Part 3, "AlternateContent": the AlternateContent element holds Choice elements and at most one Fallback. Both branches are
+# walked like any markup (their content is content, whichever a consumer would pick), so the three elements
+# carry no text of their own.
+element mc:AlternateContent
+element mc:Choice
+element mc:Fallback
+
+# Part 3, "Choice": its Requires attribute, "a whitespace-delimited list of namespace prefixes".
+attr mc:Choice Requires KEEP_NS prefixes
+
+# Part 3, the Ignorable and MustUnderstand attributes: whitespace-delimited lists of namespace prefixes; attributes of
+# the markup-compatibility namespace, valid on any element.
+attr * mc:Ignorable KEEP_NS prefixes
+attr * mc:MustUnderstand KEEP_NS prefixes
+
+# Part 3, the ProcessContent, PreserveElements and PreserveAttributes attributes: whitespace-delimited lists of
+# qualified names, prefix:local or prefix:*.
+attr * mc:ProcessContent KEEP_NS qnames
+attr * mc:PreserveElements KEEP_NS qnames
+attr * mc:PreserveAttributes KEEP_NS qnames

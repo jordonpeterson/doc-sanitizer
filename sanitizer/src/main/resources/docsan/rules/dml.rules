@@ -1,0 +1,2286 @@
+format 1
+# Shared DrawingML rules (PLAN.md 3i, work item M3-5): the DrawingML main namespace (a:), pictures (pic:), Word
+# drawing anchors (wp:), spreadsheet drawing anchors (xdr:), Word shapes and groups (wps:, wpg:), and the DrawingML
+# extensions Office writes on nearly every drawing and theme (a14:, a16:, adec:, wp14:, thm15:). Loaded by every Office handler that
+# meets drawings, through docsan.ooxml.common.DrawingRules (which also builds the VML_STYLE kind of vml.rules).
+#
+# Source. Elements, attributes and value types are those of the transitional schema files of ISO/IEC 29500-4:2016
+# (ECMA-376 Part 4, 5th edition, which repeats the Part 1 DrawingML schemas): dml-main.xsd, dml-picture.xsd,
+# dml-wordprocessingDrawing.xsd, dml-spreadsheetDrawing.xsd, with shared-commonSimpleTypes.xsd and
+# shared-relationshipReference.xsd. Every element declared in those namespaces, and every attribute of its type, has
+# a rule, generated from the schema files and reviewed by hand; the comment after each rule names the schema type
+# that justifies it. The wps:, wpg: and extension rules at the end are written from [MS-ODRAWXML] and [MS-DOCX].
+# Nothing here is taken from the gate's allowlist or written for a fixture.
+#
+# How a schema type becomes a kind:
+#   xsd:boolean, s:ST_OnOff                           KEEP_BOOL
+#   an enumeration                                    KEEP_ENUM over exactly its values (vocab dml.<prefix>.<type>)
+#   an integer type with bounds (xsd:int, xsd:unsignedInt, a restriction with min/max)
+#                                                     KEEP_INT over the type's range
+#   a coordinate, percentage or measure (a union with s:ST_UniversalMeasure or s:ST_Percentage, xsd:long EMUs,
+#     xsd:decimal, xsd:float)                         KEEP_MEASURE
+#   s:ST_HexColorRGB                                  KEEP_COLOR
+#   s:ST_Lang                                         KEEP_LANG
+#   a:ST_TextTypeface                                 KEEP_FONT (decision 8, D9)
+#   r:ST_RelationshipId                               KEEP_REF rel (mapped through the package plan's new ids)
+#   a:ST_DrawingElementId, a:ST_StyleMatrixColumnIndex KEEP_REF index (ids and indexes the application assigns)
+#   s:ST_Guid, s:ST_Panose (10 bytes of hexBinary)    IDENT guid / IDENT hex: regenerated in shape (C9)
+#   a:ST_GeomGuideName, a:ST_GeomGuideFormula, a:ST_AdjCoordinate, a:ST_AdjAngle
+#                                                     FORMULA dml-guide name|formula|coordinate|angle: shape guides
+#                                                     have a closed grammar of their own (ECMA-376 Part 1, 20.1.9.11
+#                                                     gd: an operator and up to three arguments, guide names or
+#                                                     numbers). Built by docsan.ooxml.common.ShapeGuides and plugged
+#                                                     for the argument dml-guide only: operators, built-in and preset
+#                                                     guide names and numbers in range kept, other names scrambled the
+#                                                     same way everywhere in the document
+#   xsd:string, xsd:token and other strings           TEXT, unless the specification's text gives the value a
+#                                                     meaning: shape names (NAME dml-shape), hyperlink actions,
+#                                                     field types, script codes, graphic-data URIs (KEEP_ENUM over
+#                                                     the values listed with the vocabulary), extension URIs (IDENT
+#                                                     guid), URLs (URL), spreadsheet formulas (FORMULA, exit 70 until
+#                                                     M4-2). Each such rule says why in its comment.
+# A value that fails its kind's check is scrambled as text, never kept (PLAN.md 2.7).
+#
+# Elements are declared by name, with the union of the attributes of the types that name has; a name whose types
+# disagree on an attribute's kind or on its text is declared under each parent (wp:align). Elements of other
+# namespaces that use these types (p:spPr, c:spPr, w:drawing, ...) belong to their own tables.
+
+ns a http://schemas.openxmlformats.org/drawingml/2006/main
+ns pic http://schemas.openxmlformats.org/drawingml/2006/picture
+ns wp http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing
+ns xdr http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+ns wps http://schemas.microsoft.com/office/word/2010/wordprocessingShape
+ns wpg http://schemas.microsoft.com/office/word/2010/wordprocessingGroup
+ns a14 http://schemas.microsoft.com/office/drawing/2010/main
+ns a16 http://schemas.microsoft.com/office/drawing/2014/main
+ns adec http://schemas.microsoft.com/office/drawing/2017/decorative
+ns wp14 http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing
+ns thm15 http://schemas.microsoft.com/office/thememl/2012/main
+
+# ---- vocabularies ----------------------------------------------------------------------------------------------------
+
+# ECMA-376 Part 1, 21.1.2.3.5 hlinkClick (and hlinkHover, hlinkMouseOver): action is an xsd:string; the verbs the
+# PresentationML hyperlink model defines without parameters. A verb with parameters (a slide, a file, a macro or a
+# program) is scrambled as text.
+vocab dml.hlink-action ppaction://noaction ppaction://hlinksldjump ppaction://hlinkfile ppaction://hlinkpres ppaction://customshow ppaction://media ppaction://ole ppaction://program ppaction://macro ppaction://hlinkshowjump?jump=firstslide ppaction://hlinkshowjump?jump=lastslide ppaction://hlinkshowjump?jump=nextslide ppaction://hlinkshowjump?jump=previousslide ppaction://hlinkshowjump?jump=endshow ppaction://hlinkshowjump?jump=lastslideviewed
+# ECMA-376 Part 1, 21.1.2.2.4 fld: type is an xsd:string; the field types the clause lists.
+vocab dml.field-type slidenum datetime datetime1 datetime2 datetime3 datetime4 datetime5 datetime6 datetime7 datetime8 datetime9 datetime10 datetime11 datetime12 datetime13
+# ECMA-376 Part 1, 20.1.4.1.16 font: script is an xsd:string holding an ISO 15924 script code. These are ISO 15924 codes;
+# a value that is not one (Office also writes Viet and Uigh, which are not) is scrambled as text.
+vocab dml.script Arab Armn Beng Bopo Brai Bugi Cans Cher Copt Cyrl Deva Ethi Geor Goth Grek Gujr Guru Hang Hani Hans Hant Hebr Hira Java Jpan Kana Khmr Knda Kore Laoo Latn Lisu Mlym Mong Mymr Nkoo Olck Orya Osma Phag Sinh Sora Syrc Tale Talu Taml Telu Tfng Thaa Thai Tibt Yiii Zmth Zsym
+# ECMA-376 Part 1, 20.1.2.2.17 graphicData: uri (xsd:token) names the kind of graphic object it holds: the namespace
+# of the object's root element (picture, chart, diagram, locked canvas, the Office extensions for Word shapes, groups,
+# canvases, ink, chartex and slicers), or the URIs that name a DrawingML table (21.1.3) and a PresentationML OLE object.
+vocab dml.graphic-uri http://schemas.openxmlformats.org/drawingml/2006/picture http://schemas.openxmlformats.org/drawingml/2006/chart http://schemas.openxmlformats.org/drawingml/2006/diagram http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas http://schemas.openxmlformats.org/drawingml/2006/table http://schemas.openxmlformats.org/presentationml/2006/ole http://schemas.microsoft.com/office/word/2010/wordprocessingShape http://schemas.microsoft.com/office/word/2010/wordprocessingGroup http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas http://schemas.microsoft.com/office/word/2010/wordprocessingInk http://schemas.microsoft.com/office/drawing/2014/chartex http://schemas.microsoft.com/office/drawing/2010/slicer
+
+# a:ST_BevelPresetType
+vocab dml.a.ST_BevelPresetType relaxedInset circle slope cross angle softRound convex coolSlant divot riblet hardEdge artDeco
+# a:ST_AnimationChartBuildType
+vocab dml.a.ST_AnimationChartBuildType allAtOnce series category seriesEl categoryEl
+# a:ST_AnimationDgmBuildType
+vocab dml.a.ST_AnimationDgmBuildType allAtOnce one lvlOne lvlAtOnce
+# a:ST_BlendMode
+vocab dml.a.ST_BlendMode over mult screen darken lighten
+# a:ST_BlipCompression
+vocab dml.a.ST_BlipCompression email screen print hqprint none
+# a:ST_TextVertOverflowType
+vocab dml.a.ST_TextVertOverflowType overflow ellipsis clip
+# a:ST_TextHorzOverflowType
+vocab dml.a.ST_TextHorzOverflowType overflow clip
+# a:ST_TextVerticalType
+vocab dml.a.ST_TextVerticalType horz vert vert270 wordArtVert eaVert mongolianVert wordArtVertRtl
+# a:ST_TextWrappingType
+vocab dml.a.ST_TextWrappingType none square
+# a:ST_TextAnchoringType
+vocab dml.a.ST_TextAnchoringType t ctr b just dist
+# a:ST_TextAutonumberScheme
+vocab dml.a.ST_TextAutonumberScheme alphaLcParenBoth alphaUcParenBoth alphaLcParenR alphaUcParenR alphaLcPeriod alphaUcPeriod arabicParenBoth arabicParenR arabicPeriod arabicPlain romanLcParenBoth romanUcParenBoth romanLcParenR romanUcParenR romanLcPeriod romanUcPeriod circleNumDbPlain circleNumWdBlackPlain circleNumWdWhitePlain arabicDbPeriod arabicDbPlain ea1ChsPeriod ea1ChsPlain ea1ChtPeriod ea1ChtPlain ea1JpnChsDbPeriod ea1JpnKorPlain ea1JpnKorPeriod arabic1Minus arabic2Minus hebrew2Minus thaiAlphaPeriod thaiAlphaParenR thaiAlphaParenBoth thaiNumPeriod thaiNumParenR thaiNumParenBoth hindiAlphaPeriod hindiNumPeriod hindiNumParenR hindiAlpha1Period
+# a:ST_PitchFamily; with the same values without a leading zero, as Office writes them (pitchFamily="2"): ECMA-376 1st edition typed the attribute xsd:byte
+vocab dml.a.ST_PitchFamily 00 01 02 16 17 18 32 33 34 48 49 50 64 65 66 80 81 82 0 1 2
+# a:ST_PresetCameraType
+vocab dml.a.ST_PresetCameraType legacyObliqueTopLeft legacyObliqueTop legacyObliqueTopRight legacyObliqueLeft legacyObliqueFront legacyObliqueRight legacyObliqueBottomLeft legacyObliqueBottom legacyObliqueBottomRight legacyPerspectiveTopLeft legacyPerspectiveTop legacyPerspectiveTopRight legacyPerspectiveLeft legacyPerspectiveFront legacyPerspectiveRight legacyPerspectiveBottomLeft legacyPerspectiveBottom legacyPerspectiveBottomRight orthographicFront isometricTopUp isometricTopDown isometricBottomUp isometricBottomDown isometricLeftUp isometricLeftDown isometricRightUp isometricRightDown isometricOffAxis1Left isometricOffAxis1Right isometricOffAxis1Top isometricOffAxis2Left isometricOffAxis2Right isometricOffAxis2Top isometricOffAxis3Left isometricOffAxis3Right isometricOffAxis3Bottom isometricOffAxis4Left isometricOffAxis4Right isometricOffAxis4Bottom obliqueTopLeft obliqueTop obliqueTopRight obliqueLeft obliqueRight obliqueBottomLeft obliqueBottom obliqueBottomRight perspectiveFront perspectiveLeft perspectiveRight perspectiveAbove perspectiveBelow perspectiveAboveLeftFacing perspectiveAboveRightFacing perspectiveContrastingLeftFacing perspectiveContrastingRightFacing perspectiveHeroicLeftFacing perspectiveHeroicRightFacing perspectiveHeroicExtremeLeftFacing perspectiveHeroicExtremeRightFacing perspectiveRelaxed perspectiveRelaxedModerately
+# a:ST_PresetMaterialType
+vocab dml.a.ST_PresetMaterialType legacyMatte legacyPlastic legacyMetal legacyWireframe matte plastic metal warmMatte translucentPowder powder dkEdge softEdge clear flat softmetal
+# a:ST_ChartBuildStep
+vocab dml.a.ST_ChartBuildStep category ptInCategory series ptInSeries allPts gridLegend
+# a:ST_ColorSchemeIndex
+vocab dml.a.ST_ColorSchemeIndex dk1 lt1 dk2 lt2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink
+# a:ST_EffectContainerType
+vocab dml.a.ST_EffectContainerType sib tree
+# a:ST_TextAlignType
+vocab dml.a.ST_TextAlignType l ctr r just justLow dist thaiDist
+# a:ST_TextFontAlignType
+vocab dml.a.ST_TextFontAlignType auto t ctr base b
+# a:ST_TextUnderlineType
+vocab dml.a.ST_TextUnderlineType none words sng dbl heavy dotted dottedHeavy dash dashHeavy dashLong dashLongHeavy dotDash dotDashHeavy dotDotDash dotDotDashHeavy wavy wavyHeavy wavyDbl
+# a:ST_TextStrikeType
+vocab dml.a.ST_TextStrikeType noStrike sngStrike dblStrike
+# a:ST_TextCapsType
+vocab dml.a.ST_TextCapsType none small all
+# a:ST_DgmBuildStep
+vocab dml.a.ST_DgmBuildStep sp bg
+# a:ST_FontCollectionIndex
+vocab dml.a.ST_FontCollectionIndex major minor none
+# a:ST_TileFlipMode
+vocab dml.a.ST_TileFlipMode none x y xy
+# a:ST_BlackWhiteMode
+vocab dml.a.ST_BlackWhiteMode clr auto gray ltGray invGray grayWhite blackGray blackWhite black white hidden
+# a:ST_LineEndType
+vocab dml.a.ST_LineEndType none triangle stealth diamond oval arrow
+# a:ST_LineEndWidth
+vocab dml.a.ST_LineEndWidth sm med lg
+# a:ST_LineEndLength
+vocab dml.a.ST_LineEndLength sm med lg
+# a:ST_LightRigType
+vocab dml.a.ST_LightRigType legacyFlat1 legacyFlat2 legacyFlat3 legacyFlat4 legacyNormal1 legacyNormal2 legacyNormal3 legacyNormal4 legacyHarsh1 legacyHarsh2 legacyHarsh3 legacyHarsh4 threePt balanced soft harsh flood contrasting morning sunrise sunset chilly freezing flat twoPt glow brightRoom
+# a:ST_LightRigDirection
+vocab dml.a.ST_LightRigDirection tl t tr l r bl b br
+# a:ST_LineCap
+vocab dml.a.ST_LineCap rnd sq flat
+# a:ST_CompoundLine
+vocab dml.a.ST_CompoundLine sng dbl thickThin thinThick tri
+# a:ST_PenAlignment
+vocab dml.a.ST_PenAlignment ctr in
+# a:ST_RectAlignment
+vocab dml.a.ST_RectAlignment tl t tr l ctr r bl b br
+# a:ST_PathShadeType
+vocab dml.a.ST_PathShadeType shape circle rect
+# a:ST_PathFillMode
+vocab dml.a.ST_PathFillMode none norm lighten lightenLess darken darkenLess
+# a:ST_PresetPatternVal
+vocab dml.a.ST_PresetPatternVal pct5 pct10 pct20 pct25 pct30 pct40 pct50 pct60 pct70 pct75 pct80 pct90 horz vert ltHorz ltVert dkHorz dkVert narHorz narVert dashHorz dashVert cross dnDiag upDiag ltDnDiag ltUpDiag dkDnDiag dkUpDiag wdDnDiag wdUpDiag dashDnDiag dashUpDiag diagCross smCheck lgCheck smGrid lgGrid dotGrid smConfetti lgConfetti horzBrick diagBrick solidDmnd openDmnd dotDmnd plaid sphere weave divot shingle wave trellis zigZag
+# a:ST_PresetColorVal
+vocab dml.a.ST_PresetColorVal aliceBlue antiqueWhite aqua aquamarine azure beige bisque black blanchedAlmond blue blueViolet brown burlyWood cadetBlue chartreuse chocolate coral cornflowerBlue cornsilk crimson cyan darkBlue darkCyan darkGoldenrod darkGray darkGrey darkGreen darkKhaki darkMagenta darkOliveGreen darkOrange darkOrchid darkRed darkSalmon darkSeaGreen darkSlateBlue darkSlateGray darkSlateGrey darkTurquoise darkViolet dkBlue dkCyan dkGoldenrod dkGray dkGrey dkGreen dkKhaki dkMagenta dkOliveGreen dkOrange dkOrchid dkRed dkSalmon dkSeaGreen dkSlateBlue dkSlateGray dkSlateGrey dkTurquoise dkViolet deepPink deepSkyBlue dimGray dimGrey dodgerBlue firebrick floralWhite forestGreen fuchsia gainsboro ghostWhite gold goldenrod gray grey green greenYellow honeydew hotPink indianRed indigo ivory khaki lavender lavenderBlush lawnGreen lemonChiffon lightBlue lightCoral lightCyan lightGoldenrodYellow lightGray lightGrey lightGreen lightPink lightSalmon lightSeaGreen lightSkyBlue lightSlateGray lightSlateGrey lightSteelBlue lightYellow ltBlue ltCoral ltCyan ltGoldenrodYellow ltGray ltGrey ltGreen ltPink ltSalmon ltSeaGreen ltSkyBlue ltSlateGray ltSlateGrey ltSteelBlue ltYellow lime limeGreen linen magenta maroon medAquamarine medBlue medOrchid medPurple medSeaGreen medSlateBlue medSpringGreen medTurquoise medVioletRed mediumAquamarine mediumBlue mediumOrchid mediumPurple mediumSeaGreen mediumSlateBlue mediumSpringGreen mediumTurquoise mediumVioletRed midnightBlue mintCream mistyRose moccasin navajoWhite navy oldLace olive oliveDrab orange orangeRed orchid paleGoldenrod paleGreen paleTurquoise paleVioletRed papayaWhip peachPuff peru pink plum powderBlue purple red rosyBrown royalBlue saddleBrown salmon sandyBrown seaGreen seaShell sienna silver skyBlue slateBlue slateGray slateGrey snow springGreen steelBlue tan teal thistle tomato turquoise violet wheat white whiteSmoke yellow yellowGreen
+# a:ST_PresetLineDashVal
+vocab dml.a.ST_PresetLineDashVal solid dot dash lgDash dashDot lgDashDot lgDashDotDot sysDash sysDot sysDashDot sysDashDotDot
+# a:ST_ShapeType
+vocab dml.a.ST_ShapeType line lineInv triangle rtTriangle rect diamond parallelogram trapezoid nonIsoscelesTrapezoid pentagon hexagon heptagon octagon decagon dodecagon star4 star5 star6 star7 star8 star10 star12 star16 star24 star32 roundRect round1Rect round2SameRect round2DiagRect snipRoundRect snip1Rect snip2SameRect snip2DiagRect plaque ellipse teardrop homePlate chevron pieWedge pie blockArc donut noSmoking rightArrow leftArrow upArrow downArrow stripedRightArrow notchedRightArrow bentUpArrow leftRightArrow upDownArrow leftUpArrow leftRightUpArrow quadArrow leftArrowCallout rightArrowCallout upArrowCallout downArrowCallout leftRightArrowCallout upDownArrowCallout quadArrowCallout bentArrow uturnArrow circularArrow leftCircularArrow leftRightCircularArrow curvedRightArrow curvedLeftArrow curvedUpArrow curvedDownArrow swooshArrow cube can lightningBolt heart sun moon smileyFace irregularSeal1 irregularSeal2 foldedCorner bevel frame halfFrame corner diagStripe chord arc leftBracket rightBracket leftBrace rightBrace bracketPair bracePair straightConnector1 bentConnector2 bentConnector3 bentConnector4 bentConnector5 curvedConnector2 curvedConnector3 curvedConnector4 curvedConnector5 callout1 callout2 callout3 accentCallout1 accentCallout2 accentCallout3 borderCallout1 borderCallout2 borderCallout3 accentBorderCallout1 accentBorderCallout2 accentBorderCallout3 wedgeRectCallout wedgeRoundRectCallout wedgeEllipseCallout cloudCallout cloud ribbon ribbon2 ellipseRibbon ellipseRibbon2 leftRightRibbon verticalScroll horizontalScroll wave doubleWave plus flowChartProcess flowChartDecision flowChartInputOutput flowChartPredefinedProcess flowChartInternalStorage flowChartDocument flowChartMultidocument flowChartTerminator flowChartPreparation flowChartManualInput flowChartManualOperation flowChartConnector flowChartPunchedCard flowChartPunchedTape flowChartSummingJunction flowChartOr flowChartCollate flowChartSort flowChartExtract flowChartMerge flowChartOfflineStorage flowChartOnlineStorage flowChartMagneticTape flowChartMagneticDisk flowChartMagneticDrum flowChartDisplay flowChartDelay flowChartAlternateProcess flowChartOffpageConnector actionButtonBlank actionButtonHome actionButtonHelp actionButtonInformation actionButtonForwardNext actionButtonBackPrevious actionButtonEnd actionButtonBeginning actionButtonReturn actionButtonDocument actionButtonSound actionButtonMovie gear6 gear9 funnel mathPlus mathMinus mathMultiply mathDivide mathEqual mathNotEqual cornerTabs squareTabs plaqueTabs chartX chartStar chartPlus
+# a:ST_PresetShadowVal
+vocab dml.a.ST_PresetShadowVal shdw1 shdw2 shdw3 shdw4 shdw5 shdw6 shdw7 shdw8 shdw9 shdw10 shdw11 shdw12 shdw13 shdw14 shdw15 shdw16 shdw17 shdw18 shdw19 shdw20
+# a:ST_TextShapeType
+vocab dml.a.ST_TextShapeType textNoShape textPlain textStop textTriangle textTriangleInverted textChevron textChevronInverted textRingInside textRingOutside textArchUp textArchDown textCircle textButton textArchUpPour textArchDownPour textCirclePour textButtonPour textCurveUp textCurveDown textCanUp textCanDown textWave1 textWave2 textDoubleWave1 textWave4 textInflate textDeflate textInflateBottom textDeflateBottom textInflateTop textDeflateTop textDeflateInflate textDeflateInflateDeflate textFadeRight textFadeLeft textFadeUp textFadeDown textSlantUp textSlantDown textCascadeUp textCascadeDown
+# a:ST_SchemeColorVal
+vocab dml.a.ST_SchemeColorVal bg1 tx1 bg2 tx2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink phClr dk1 lt1 dk2 lt2
+# a:ST_SystemColorVal
+vocab dml.a.ST_SystemColorVal scrollBar background activeCaption inactiveCaption menu window windowFrame menuText windowText captionText activeBorder inactiveBorder appWorkspace highlight highlightText btnFace btnShadow grayText btnText inactiveCaptionText btnHighlight 3dDkShadow 3dLight infoText infoBk hotLight gradientActiveCaption gradientInactiveCaption menuHighlight menuBar
+# a:ST_TextTabAlignType
+vocab dml.a.ST_TextTabAlignType l ctr r dec
+# a:ST_OnOffStyleType
+vocab dml.a.ST_OnOffStyleType on off def
+# wp:ST_AlignV
+vocab dml.wp.ST_AlignV top bottom center inside outside
+# wp:ST_AlignH
+vocab dml.wp.ST_AlignH left right center inside outside
+# wp:ST_RelFromH
+vocab dml.wp.ST_RelFromH margin page column character leftMargin rightMargin insideMargin outsideMargin
+# wp:ST_RelFromV
+vocab dml.wp.ST_RelFromV margin page paragraph line topMargin bottomMargin insideMargin outsideMargin
+# wp:ST_WrapText
+vocab dml.wp.ST_WrapText bothSides left right largest
+# xdr:ST_EditAs
+vocab dml.xdr.ST_EditAs twoCell oneCell absolute
+
+# ---- elements and attributes ---------------------------------------------------------------------------------------
+
+# a:accent1: a:CT_Color
+element a:accent1
+
+# a:accent2: a:CT_Color
+element a:accent2
+
+# a:accent3: a:CT_Color
+element a:accent3
+
+# a:accent4: a:CT_Color
+element a:accent4
+
+# a:accent5: a:CT_Color
+element a:accent5
+
+# a:accent6: a:CT_Color
+element a:accent6
+
+# a:ahLst: a:CT_AdjustHandleList
+element a:ahLst
+
+# a:ahPolar: a:CT_PolarAdjustHandle
+element a:ahPolar
+attr a:ahPolar gdRefR FORMULA dml-guide name   # a:ST_GeomGuideName
+attr a:ahPolar minR FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:ahPolar maxR FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:ahPolar gdRefAng FORMULA dml-guide name   # a:ST_GeomGuideName
+attr a:ahPolar minAng FORMULA dml-guide angle   # a:ST_AdjAngle
+attr a:ahPolar maxAng FORMULA dml-guide angle   # a:ST_AdjAngle
+
+# a:ahXY: a:CT_XYAdjustHandle
+element a:ahXY
+attr a:ahXY gdRefX FORMULA dml-guide name   # a:ST_GeomGuideName
+attr a:ahXY minX FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:ahXY maxX FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:ahXY gdRefY FORMULA dml-guide name   # a:ST_GeomGuideName
+attr a:ahXY minY FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:ahXY maxY FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+
+# a:alpha: a:CT_PositiveFixedPercentage
+element a:alpha
+attr a:alpha val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+
+# a:alphaBiLevel: a:CT_AlphaBiLevelEffect
+element a:alphaBiLevel
+attr a:alphaBiLevel thresh KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+
+# a:alphaCeiling: a:CT_AlphaCeilingEffect
+element a:alphaCeiling
+
+# a:alphaFloor: a:CT_AlphaFloorEffect
+element a:alphaFloor
+
+# a:alphaInv: a:CT_AlphaInverseEffect
+element a:alphaInv
+
+# a:alphaMod: a:CT_AlphaModulateEffect, a:CT_PositivePercentage
+element a:alphaMod
+attr a:alphaMod val KEEP_MEASURE   # a:ST_PositivePercentage
+
+# a:alphaModFix: a:CT_AlphaModulateFixedEffect
+element a:alphaModFix
+attr a:alphaModFix amt KEEP_MEASURE   # a:ST_PositivePercentage
+
+# a:alphaOff: a:CT_FixedPercentage
+element a:alphaOff
+attr a:alphaOff val KEEP_MEASURE   # a:ST_FixedPercentage
+
+# a:alphaOutset: a:CT_AlphaOutsetEffect
+element a:alphaOutset
+attr a:alphaOutset rad KEEP_MEASURE   # a:ST_Coordinate
+
+# a:alphaRepl: a:CT_AlphaReplaceEffect
+element a:alphaRepl
+attr a:alphaRepl a KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+
+# a:anchor: a:CT_Point3D
+element a:anchor
+attr a:anchor x KEEP_MEASURE   # a:ST_Coordinate
+attr a:anchor y KEEP_MEASURE   # a:ST_Coordinate
+attr a:anchor z KEEP_MEASURE   # a:ST_Coordinate
+
+# a:arcTo: a:CT_Path2DArcTo
+element a:arcTo
+attr a:arcTo wR FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:arcTo hR FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:arcTo stAng FORMULA dml-guide angle   # a:ST_AdjAngle
+attr a:arcTo swAng FORMULA dml-guide angle   # a:ST_AdjAngle
+
+# a:avLst: a:CT_GeomGuideList
+element a:avLst
+
+# a:backdrop: a:CT_Backdrop
+element a:backdrop
+
+# a:band1H: a:CT_TablePartStyle
+element a:band1H
+
+# a:band1V: a:CT_TablePartStyle
+element a:band1V
+
+# a:band2H: a:CT_TablePartStyle
+element a:band2H
+
+# a:band2V: a:CT_TablePartStyle
+element a:band2V
+
+# a:bevel: a:CT_Bevel, a:CT_LineJoinBevel
+element a:bevel
+attr a:bevel w KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:bevel h KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:bevel prst KEEP_ENUM dml.a.ST_BevelPresetType   # a:ST_BevelPresetType
+
+# a:bevelB: a:CT_Bevel
+element a:bevelB
+attr a:bevelB w KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:bevelB h KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:bevelB prst KEEP_ENUM dml.a.ST_BevelPresetType   # a:ST_BevelPresetType
+
+# a:bevelT: a:CT_Bevel
+element a:bevelT
+attr a:bevelT w KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:bevelT h KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:bevelT prst KEEP_ENUM dml.a.ST_BevelPresetType   # a:ST_BevelPresetType
+
+# a:bgClr: a:CT_Color
+element a:bgClr
+
+# a:bgFillStyleLst: a:CT_BackgroundFillStyleList
+element a:bgFillStyleLst
+
+# a:biLevel: a:CT_BiLevelEffect
+element a:biLevel
+attr a:biLevel thresh KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+
+# a:bldChart: a:CT_AnimationChartBuildProperties
+element a:bldChart
+attr a:bldChart bld KEEP_ENUM dml.a.ST_AnimationChartBuildType   # a:ST_AnimationChartBuildType
+attr a:bldChart animBg KEEP_BOOL   # xsd:boolean
+
+# a:bldDgm: a:CT_AnimationDgmBuildProperties
+element a:bldDgm
+attr a:bldDgm bld KEEP_ENUM dml.a.ST_AnimationDgmBuildType   # a:ST_AnimationDgmBuildType
+attr a:bldDgm rev KEEP_BOOL   # xsd:boolean
+
+# a:blend: a:CT_BlendEffect
+element a:blend
+attr a:blend blend KEEP_ENUM dml.a.ST_BlendMode   # a:ST_BlendMode
+
+# a:blip: a:CT_Blip
+element a:blip
+attr a:blip r:embed KEEP_REF rel   # r:ST_RelationshipId
+attr a:blip r:link KEEP_REF rel   # r:ST_RelationshipId
+attr a:blip cstate KEEP_ENUM dml.a.ST_BlipCompression   # a:ST_BlipCompression
+
+# a:blipFill: a:CT_BlipFillProperties
+element a:blipFill
+attr a:blipFill dpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr a:blipFill rotWithShape KEEP_BOOL   # xsd:boolean
+
+# a:blue: a:CT_Percentage
+element a:blue
+attr a:blue val KEEP_MEASURE   # a:ST_Percentage
+
+# a:blueMod: a:CT_Percentage
+element a:blueMod
+attr a:blueMod val KEEP_MEASURE   # a:ST_Percentage
+
+# a:blueOff: a:CT_Percentage
+element a:blueOff
+attr a:blueOff val KEEP_MEASURE   # a:ST_Percentage
+
+# a:blur: a:CT_BlurEffect
+element a:blur
+attr a:blur rad KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:blur grow KEEP_BOOL   # xsd:boolean
+
+# a:bodyPr: a:CT_TextBodyProperties
+element a:bodyPr
+attr a:bodyPr rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr a:bodyPr spcFirstLastPara KEEP_BOOL   # xsd:boolean
+attr a:bodyPr vertOverflow KEEP_ENUM dml.a.ST_TextVertOverflowType   # a:ST_TextVertOverflowType
+attr a:bodyPr horzOverflow KEEP_ENUM dml.a.ST_TextHorzOverflowType   # a:ST_TextHorzOverflowType
+attr a:bodyPr vert KEEP_ENUM dml.a.ST_TextVerticalType   # a:ST_TextVerticalType
+attr a:bodyPr wrap KEEP_ENUM dml.a.ST_TextWrappingType   # a:ST_TextWrappingType
+attr a:bodyPr lIns KEEP_MEASURE   # a:ST_Coordinate32
+attr a:bodyPr tIns KEEP_MEASURE   # a:ST_Coordinate32
+attr a:bodyPr rIns KEEP_MEASURE   # a:ST_Coordinate32
+attr a:bodyPr bIns KEEP_MEASURE   # a:ST_Coordinate32
+attr a:bodyPr numCol KEEP_INT 1..16   # a:ST_TextColumnCount
+attr a:bodyPr spcCol KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+attr a:bodyPr rtlCol KEEP_BOOL   # xsd:boolean
+attr a:bodyPr fromWordArt KEEP_BOOL   # xsd:boolean
+attr a:bodyPr anchor KEEP_ENUM dml.a.ST_TextAnchoringType   # a:ST_TextAnchoringType
+attr a:bodyPr anchorCtr KEEP_BOOL   # xsd:boolean
+attr a:bodyPr forceAA KEEP_BOOL   # xsd:boolean
+attr a:bodyPr upright KEEP_BOOL   # xsd:boolean
+attr a:bodyPr compatLnSpc KEEP_BOOL   # xsd:boolean
+
+# a:bottom: a:CT_ThemeableLineStyle
+element a:bottom
+
+# a:br: a:CT_TextLineBreak
+element a:br
+
+# a:buAutoNum: a:CT_TextAutonumberBullet
+element a:buAutoNum
+attr a:buAutoNum type KEEP_ENUM dml.a.ST_TextAutonumberScheme   # a:ST_TextAutonumberScheme
+attr a:buAutoNum startAt KEEP_INT 1..32767   # a:ST_TextBulletStartAtNum
+
+# a:buBlip: a:CT_TextBlipBullet
+element a:buBlip
+
+# a:buChar: a:CT_TextCharBullet
+element a:buChar
+attr a:buChar char TEXT   # xsd:string
+
+# a:buClr: a:CT_Color
+element a:buClr
+
+# a:buClrTx: a:CT_TextBulletColorFollowText
+element a:buClrTx
+
+# a:buFont: a:CT_TextFont
+element a:buFont
+attr a:buFont typeface KEEP_FONT   # a:ST_TextTypeface
+attr a:buFont panose IDENT hex   # s:ST_Panose
+attr a:buFont pitchFamily KEEP_ENUM dml.a.ST_PitchFamily   # a:ST_PitchFamily
+attr a:buFont charset KEEP_INT -128..127   # xsd:byte
+
+# a:buFontTx: a:CT_TextBulletTypefaceFollowText
+element a:buFontTx
+
+# a:buNone: a:CT_TextNoBullet
+element a:buNone
+
+# a:buSzPct: a:CT_TextBulletSizePercent
+element a:buSzPct
+attr a:buSzPct val KEEP_MEASURE   # a:ST_TextBulletSizePercent
+
+# a:buSzPts: a:CT_TextBulletSizePoint
+element a:buSzPts
+attr a:buSzPts val KEEP_INT 100..400000   # a:ST_TextFontSize
+
+# a:buSzTx: a:CT_TextBulletSizeFollowText
+element a:buSzTx
+
+# a:cNvCxnSpPr: a:CT_NonVisualConnectorProperties
+element a:cNvCxnSpPr
+
+# a:cNvGraphicFramePr: a:CT_NonVisualGraphicFrameProperties
+element a:cNvGraphicFramePr
+
+# a:cNvGrpSpPr: a:CT_NonVisualGroupDrawingShapeProps
+element a:cNvGrpSpPr
+
+# a:cNvPicPr: a:CT_NonVisualPictureProperties
+element a:cNvPicPr
+attr a:cNvPicPr preferRelativeResize KEEP_BOOL   # xsd:boolean
+
+# a:cNvPr: a:CT_NonVisualDrawingProps
+element a:cNvPr
+attr a:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr a:cNvPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct
+attr a:cNvPr descr TEXT   # xsd:string: alternative text
+attr a:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr a:cNvPr title TEXT   # xsd:string: title (alternative text)
+
+# a:cNvSpPr: a:CT_NonVisualDrawingShapeProps
+element a:cNvSpPr
+attr a:cNvSpPr txBox KEEP_BOOL   # xsd:boolean
+
+# a:camera: a:CT_Camera
+element a:camera
+attr a:camera prst KEEP_ENUM dml.a.ST_PresetCameraType   # a:ST_PresetCameraType
+attr a:camera fov KEEP_INT 0..10800000   # a:ST_FOVAngle
+attr a:camera zoom KEEP_MEASURE   # a:ST_PositivePercentage
+
+# a:cell3D: a:CT_Cell3D
+element a:cell3D
+attr a:cell3D prstMaterial KEEP_ENUM dml.a.ST_PresetMaterialType   # a:ST_PresetMaterialType
+
+# a:chExt: a:CT_PositiveSize2D
+element a:chExt
+attr a:chExt cx KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:chExt cy KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# a:chOff: a:CT_Point2D
+element a:chOff
+attr a:chOff x KEEP_MEASURE   # a:ST_Coordinate
+attr a:chOff y KEEP_MEASURE   # a:ST_Coordinate
+
+# a:chart: a:CT_AnimationChartElement
+element a:chart
+attr a:chart seriesIdx KEEP_INT -2147483648..2147483647   # xsd:int
+attr a:chart categoryIdx KEEP_INT -2147483648..2147483647   # xsd:int
+attr a:chart bldStep KEEP_ENUM dml.a.ST_ChartBuildStep   # a:ST_ChartBuildStep
+
+# a:close: a:CT_Path2DClose
+element a:close
+
+# a:clrChange: a:CT_ColorChangeEffect
+element a:clrChange
+attr a:clrChange useA KEEP_BOOL   # xsd:boolean
+
+# a:clrFrom: a:CT_Color
+element a:clrFrom
+
+# a:clrMap: a:CT_ColorMapping
+element a:clrMap
+attr a:clrMap bg1 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap tx1 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap bg2 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap tx2 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap accent1 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap accent2 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap accent3 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap accent4 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap accent5 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap accent6 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap hlink KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:clrMap folHlink KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+
+# a:clrRepl: a:CT_ColorReplaceEffect
+element a:clrRepl
+
+# a:clrScheme: a:CT_ColorScheme
+element a:clrScheme
+attr a:clrScheme name TEXT   # xsd:string
+
+# a:clrTo: a:CT_Color
+element a:clrTo
+
+# a:comp: a:CT_ComplementTransform
+element a:comp
+
+# a:cont: a:CT_EffectContainer
+element a:cont
+attr a:cont type KEEP_ENUM dml.a.ST_EffectContainerType   # a:ST_EffectContainerType
+attr a:cont name TEXT   # xsd:token
+
+# a:contourClr: a:CT_Color
+element a:contourClr
+
+# a:cpLocks: a:CT_ContentPartLocking
+element a:cpLocks
+attr a:cpLocks noGrp KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noSelect KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noRot KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noChangeAspect KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noMove KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noResize KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noEditPoints KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noAdjustHandles KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noChangeArrowheads KEEP_BOOL   # xsd:boolean
+attr a:cpLocks noChangeShapeType KEEP_BOOL   # xsd:boolean
+
+# a:cs: a:CT_TextFont
+element a:cs
+attr a:cs typeface KEEP_FONT   # a:ST_TextTypeface
+attr a:cs panose IDENT hex   # s:ST_Panose
+attr a:cs pitchFamily KEEP_ENUM dml.a.ST_PitchFamily   # a:ST_PitchFamily
+attr a:cs charset KEEP_INT -128..127   # xsd:byte
+
+# a:cubicBezTo: a:CT_Path2DCubicBezierTo
+element a:cubicBezTo
+
+# a:custClr: a:CT_CustomColor
+element a:custClr
+attr a:custClr name TEXT   # xsd:string
+
+# a:custClrLst: a:CT_CustomColorList
+element a:custClrLst
+
+# a:custDash: a:CT_DashStopList
+element a:custDash
+
+# a:custGeom: a:CT_CustomGeometry2D
+element a:custGeom
+
+# a:cxn: a:CT_ConnectionSite
+element a:cxn
+attr a:cxn ang FORMULA dml-guide angle   # a:ST_AdjAngle
+
+# a:cxnLst: a:CT_ConnectionSiteList
+element a:cxnLst
+
+# a:cxnSp: a:CT_GvmlConnector
+element a:cxnSp
+
+# a:cxnSpLocks: a:CT_ConnectorLocking
+element a:cxnSpLocks
+attr a:cxnSpLocks noGrp KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noSelect KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noRot KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noChangeAspect KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noMove KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noResize KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noEditPoints KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noAdjustHandles KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noChangeArrowheads KEEP_BOOL   # xsd:boolean
+attr a:cxnSpLocks noChangeShapeType KEEP_BOOL   # xsd:boolean
+
+# a:defPPr: a:CT_TextParagraphProperties
+element a:defPPr
+attr a:defPPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:defPPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:defPPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:defPPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:defPPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:defPPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:defPPr rtl KEEP_BOOL   # xsd:boolean
+attr a:defPPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:defPPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:defPPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:defPPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:defRPr: a:CT_TextCharacterProperties
+element a:defRPr
+attr a:defRPr kumimoji KEEP_BOOL   # xsd:boolean
+attr a:defRPr lang KEEP_LANG   # s:ST_Lang
+attr a:defRPr altLang KEEP_LANG   # s:ST_Lang
+attr a:defRPr sz KEEP_INT 100..400000   # a:ST_TextFontSize
+attr a:defRPr b KEEP_BOOL   # xsd:boolean
+attr a:defRPr i KEEP_BOOL   # xsd:boolean
+attr a:defRPr u KEEP_ENUM dml.a.ST_TextUnderlineType   # a:ST_TextUnderlineType
+attr a:defRPr strike KEEP_ENUM dml.a.ST_TextStrikeType   # a:ST_TextStrikeType
+attr a:defRPr kern KEEP_INT 0..400000   # a:ST_TextNonNegativePoint
+attr a:defRPr cap KEEP_ENUM dml.a.ST_TextCapsType   # a:ST_TextCapsType
+attr a:defRPr spc KEEP_MEASURE   # a:ST_TextPoint
+attr a:defRPr normalizeH KEEP_BOOL   # xsd:boolean
+attr a:defRPr baseline KEEP_MEASURE   # a:ST_Percentage
+attr a:defRPr noProof KEEP_BOOL   # xsd:boolean
+attr a:defRPr dirty KEEP_BOOL   # xsd:boolean
+attr a:defRPr err KEEP_BOOL   # xsd:boolean
+attr a:defRPr smtClean KEEP_BOOL   # xsd:boolean
+attr a:defRPr smtId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr a:defRPr bmk TEXT   # xsd:string
+
+# a:dgm: a:CT_AnimationDgmElement
+element a:dgm
+attr a:dgm id IDENT guid   # s:ST_Guid
+attr a:dgm bldStep KEEP_ENUM dml.a.ST_DgmBuildStep   # a:ST_DgmBuildStep
+
+# a:dk1: a:CT_Color
+element a:dk1
+
+# a:dk2: a:CT_Color
+element a:dk2
+
+# a:ds: a:CT_DashStop
+element a:ds
+attr a:ds d KEEP_MEASURE   # a:ST_PositivePercentage
+attr a:ds sp KEEP_MEASURE   # a:ST_PositivePercentage
+
+# a:duotone: a:CT_DuotoneEffect
+element a:duotone
+
+# a:ea: a:CT_TextFont
+element a:ea
+attr a:ea typeface KEEP_FONT   # a:ST_TextTypeface
+attr a:ea panose IDENT hex   # s:ST_Panose
+attr a:ea pitchFamily KEEP_ENUM dml.a.ST_PitchFamily   # a:ST_PitchFamily
+attr a:ea charset KEEP_INT -128..127   # xsd:byte
+
+# a:effect: a:CT_EffectProperties, a:CT_EffectReference
+element a:effect
+attr a:effect ref TEXT   # xsd:token
+
+# a:effectDag: a:CT_EffectContainer
+element a:effectDag
+attr a:effectDag type KEEP_ENUM dml.a.ST_EffectContainerType   # a:ST_EffectContainerType
+attr a:effectDag name TEXT   # xsd:token
+
+# a:effectLst: a:CT_EffectList
+element a:effectLst
+
+# a:effectRef: a:CT_StyleMatrixReference
+element a:effectRef
+attr a:effectRef idx KEEP_REF index   # a:ST_StyleMatrixColumnIndex
+
+# a:effectStyle: a:CT_EffectStyleItem
+element a:effectStyle
+
+# a:effectStyleLst: a:CT_EffectStyleList
+element a:effectStyleLst
+
+# a:end: a:CT_AudioCDTime
+element a:end
+attr a:end track KEEP_INT 0..255   # xsd:unsignedByte
+attr a:end time KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# a:endCxn: a:CT_Connection
+element a:endCxn
+attr a:endCxn id KEEP_REF index   # a:ST_DrawingElementId
+attr a:endCxn idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# a:endParaRPr: a:CT_TextCharacterProperties
+element a:endParaRPr
+attr a:endParaRPr kumimoji KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr lang KEEP_LANG   # s:ST_Lang
+attr a:endParaRPr altLang KEEP_LANG   # s:ST_Lang
+attr a:endParaRPr sz KEEP_INT 100..400000   # a:ST_TextFontSize
+attr a:endParaRPr b KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr i KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr u KEEP_ENUM dml.a.ST_TextUnderlineType   # a:ST_TextUnderlineType
+attr a:endParaRPr strike KEEP_ENUM dml.a.ST_TextStrikeType   # a:ST_TextStrikeType
+attr a:endParaRPr kern KEEP_INT 0..400000   # a:ST_TextNonNegativePoint
+attr a:endParaRPr cap KEEP_ENUM dml.a.ST_TextCapsType   # a:ST_TextCapsType
+attr a:endParaRPr spc KEEP_MEASURE   # a:ST_TextPoint
+attr a:endParaRPr normalizeH KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr baseline KEEP_MEASURE   # a:ST_Percentage
+attr a:endParaRPr noProof KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr dirty KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr err KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr smtClean KEEP_BOOL   # xsd:boolean
+attr a:endParaRPr smtId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr a:endParaRPr bmk TEXT   # xsd:string
+
+# a:ext: a:CT_OfficeArtExtension, a:CT_PositiveSize2D
+element a:ext
+attr a:ext uri IDENT guid   # xsd:token: the GUID that names an extension; regenerated in shape
+attr a:ext cx KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:ext cy KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# a:extLst: a:CT_OfficeArtExtensionList
+element a:extLst
+
+# a:extraClrScheme: a:CT_ColorSchemeAndMapping
+element a:extraClrScheme
+
+# a:extraClrSchemeLst: a:CT_ColorSchemeList
+element a:extraClrSchemeLst
+
+# a:extrusionClr: a:CT_Color
+element a:extrusionClr
+
+# a:fgClr: a:CT_Color
+element a:fgClr
+
+# a:fill: a:CT_FillEffect, a:CT_FillProperties
+element a:fill
+
+# a:fillOverlay: a:CT_FillOverlayEffect
+element a:fillOverlay
+attr a:fillOverlay blend KEEP_ENUM dml.a.ST_BlendMode   # a:ST_BlendMode
+
+# a:fillRect: a:CT_RelativeRect
+element a:fillRect
+attr a:fillRect l KEEP_MEASURE   # a:ST_Percentage
+attr a:fillRect t KEEP_MEASURE   # a:ST_Percentage
+attr a:fillRect r KEEP_MEASURE   # a:ST_Percentage
+attr a:fillRect b KEEP_MEASURE   # a:ST_Percentage
+
+# a:fillRef: a:CT_StyleMatrixReference
+element a:fillRef
+attr a:fillRef idx KEEP_REF index   # a:ST_StyleMatrixColumnIndex
+
+# a:fillStyleLst: a:CT_FillStyleList
+element a:fillStyleLst
+
+# a:fillToRect: a:CT_RelativeRect
+element a:fillToRect
+attr a:fillToRect l KEEP_MEASURE   # a:ST_Percentage
+attr a:fillToRect t KEEP_MEASURE   # a:ST_Percentage
+attr a:fillToRect r KEEP_MEASURE   # a:ST_Percentage
+attr a:fillToRect b KEEP_MEASURE   # a:ST_Percentage
+
+# a:firstCol: a:CT_TablePartStyle
+element a:firstCol
+
+# a:firstRow: a:CT_TablePartStyle
+element a:firstRow
+
+# a:flatTx: a:CT_FlatText
+element a:flatTx
+attr a:flatTx z KEEP_MEASURE   # a:ST_Coordinate
+
+# a:fld: a:CT_TextField
+element a:fld
+attr a:fld id IDENT guid   # s:ST_Guid
+attr a:fld type KEEP_ENUM dml.field-type   # xsd:string: the field types listed above
+
+# a:fmtScheme: a:CT_StyleMatrix
+element a:fmtScheme
+attr a:fmtScheme name TEXT   # xsd:string
+
+# a:folHlink: a:CT_Color
+element a:folHlink
+
+# a:font: a:CT_FontCollection, a:CT_SupplementalFont
+element a:font
+attr a:font script KEEP_ENUM dml.script   # xsd:string: an ISO 15924 script code
+attr a:font typeface KEEP_FONT   # a:ST_TextTypeface
+
+# a:fontRef: a:CT_FontReference
+element a:fontRef
+attr a:fontRef idx KEEP_ENUM dml.a.ST_FontCollectionIndex   # a:ST_FontCollectionIndex
+
+# a:fontScheme: a:CT_FontScheme
+element a:fontScheme
+attr a:fontScheme name TEXT   # xsd:string
+
+# a:gamma: a:CT_GammaTransform
+element a:gamma
+
+# a:gd: a:CT_GeomGuide
+element a:gd
+attr a:gd name FORMULA dml-guide name   # a:ST_GeomGuideName
+attr a:gd fmla FORMULA dml-guide formula   # a:ST_GeomGuideFormula
+
+# a:gdLst: a:CT_GeomGuideList
+element a:gdLst
+
+# a:glow: a:CT_GlowEffect
+element a:glow
+attr a:glow rad KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# a:gradFill: a:CT_GradientFillProperties
+element a:gradFill
+attr a:gradFill flip KEEP_ENUM dml.a.ST_TileFlipMode   # a:ST_TileFlipMode
+attr a:gradFill rotWithShape KEEP_BOOL   # xsd:boolean
+
+# a:graphic: a:CT_GraphicalObject
+element a:graphic
+
+# a:graphicData: a:CT_GraphicalObjectData
+element a:graphicData
+attr a:graphicData uri KEEP_ENUM dml.graphic-uri   # xsd:token: the kind of graphic object, one of the URIs above
+
+# a:graphicFrame: a:CT_GvmlGraphicalObjectFrame
+element a:graphicFrame
+
+# a:graphicFrameLocks: a:CT_GraphicalObjectFrameLocking
+element a:graphicFrameLocks
+attr a:graphicFrameLocks noGrp KEEP_BOOL   # xsd:boolean
+attr a:graphicFrameLocks noDrilldown KEEP_BOOL   # xsd:boolean
+attr a:graphicFrameLocks noSelect KEEP_BOOL   # xsd:boolean
+attr a:graphicFrameLocks noChangeAspect KEEP_BOOL   # xsd:boolean
+attr a:graphicFrameLocks noMove KEEP_BOOL   # xsd:boolean
+attr a:graphicFrameLocks noResize KEEP_BOOL   # xsd:boolean
+
+# a:gray: a:CT_GrayscaleTransform
+element a:gray
+
+# a:grayscl: a:CT_GrayscaleEffect
+element a:grayscl
+
+# a:green: a:CT_Percentage
+element a:green
+attr a:green val KEEP_MEASURE   # a:ST_Percentage
+
+# a:greenMod: a:CT_Percentage
+element a:greenMod
+attr a:greenMod val KEEP_MEASURE   # a:ST_Percentage
+
+# a:greenOff: a:CT_Percentage
+element a:greenOff
+attr a:greenOff val KEEP_MEASURE   # a:ST_Percentage
+
+# a:gridCol: a:CT_TableCol
+element a:gridCol
+attr a:gridCol w KEEP_MEASURE   # a:ST_Coordinate
+
+# a:grpFill: a:CT_GroupFillProperties
+element a:grpFill
+
+# a:grpSp: a:CT_GvmlGroupShape
+element a:grpSp
+
+# a:grpSpLocks: a:CT_GroupLocking
+element a:grpSpLocks
+attr a:grpSpLocks noGrp KEEP_BOOL   # xsd:boolean
+attr a:grpSpLocks noUngrp KEEP_BOOL   # xsd:boolean
+attr a:grpSpLocks noSelect KEEP_BOOL   # xsd:boolean
+attr a:grpSpLocks noRot KEEP_BOOL   # xsd:boolean
+attr a:grpSpLocks noChangeAspect KEEP_BOOL   # xsd:boolean
+attr a:grpSpLocks noMove KEEP_BOOL   # xsd:boolean
+attr a:grpSpLocks noResize KEEP_BOOL   # xsd:boolean
+
+# a:grpSpPr: a:CT_GroupShapeProperties
+element a:grpSpPr
+attr a:grpSpPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# a:gs: a:CT_GradientStop
+element a:gs
+attr a:gs pos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+
+# a:gsLst: a:CT_GradientStopList
+element a:gsLst
+
+# a:headEnd: a:CT_LineEndProperties
+element a:headEnd
+attr a:headEnd type KEEP_ENUM dml.a.ST_LineEndType   # a:ST_LineEndType
+attr a:headEnd w KEEP_ENUM dml.a.ST_LineEndWidth   # a:ST_LineEndWidth
+attr a:headEnd len KEEP_ENUM dml.a.ST_LineEndLength   # a:ST_LineEndLength
+
+# a:header: xsd:string
+element a:header TEXT   # xsd:string
+
+# a:headers: a:CT_Headers
+element a:headers
+
+# a:highlight: a:CT_Color
+element a:highlight
+
+# a:hlink: a:CT_Color
+element a:hlink
+
+# a:hlinkClick: a:CT_Hyperlink
+element a:hlinkClick
+attr a:hlinkClick r:id KEEP_REF rel   # r:ST_RelationshipId
+attr a:hlinkClick invalidUrl URL   # xsd:string: a URL the producer found invalid
+attr a:hlinkClick action KEEP_ENUM dml.hlink-action   # xsd:string: the ppaction verbs listed above; anything else is scrambled
+attr a:hlinkClick tgtFrame TEXT   # xsd:string
+attr a:hlinkClick tooltip TEXT   # xsd:string
+attr a:hlinkClick history KEEP_BOOL   # xsd:boolean
+attr a:hlinkClick highlightClick KEEP_BOOL   # xsd:boolean
+attr a:hlinkClick endSnd KEEP_BOOL   # xsd:boolean
+
+# a:hlinkHover: a:CT_Hyperlink
+element a:hlinkHover
+attr a:hlinkHover r:id KEEP_REF rel   # r:ST_RelationshipId
+attr a:hlinkHover invalidUrl URL   # xsd:string: a URL the producer found invalid
+attr a:hlinkHover action KEEP_ENUM dml.hlink-action   # xsd:string: the ppaction verbs listed above; anything else is scrambled
+attr a:hlinkHover tgtFrame TEXT   # xsd:string
+attr a:hlinkHover tooltip TEXT   # xsd:string
+attr a:hlinkHover history KEEP_BOOL   # xsd:boolean
+attr a:hlinkHover highlightClick KEEP_BOOL   # xsd:boolean
+attr a:hlinkHover endSnd KEEP_BOOL   # xsd:boolean
+
+# a:hlinkMouseOver: a:CT_Hyperlink
+element a:hlinkMouseOver
+attr a:hlinkMouseOver r:id KEEP_REF rel   # r:ST_RelationshipId
+attr a:hlinkMouseOver invalidUrl URL   # xsd:string: a URL the producer found invalid
+attr a:hlinkMouseOver action KEEP_ENUM dml.hlink-action   # xsd:string: the ppaction verbs listed above; anything else is scrambled
+attr a:hlinkMouseOver tgtFrame TEXT   # xsd:string
+attr a:hlinkMouseOver tooltip TEXT   # xsd:string
+attr a:hlinkMouseOver history KEEP_BOOL   # xsd:boolean
+attr a:hlinkMouseOver highlightClick KEEP_BOOL   # xsd:boolean
+attr a:hlinkMouseOver endSnd KEEP_BOOL   # xsd:boolean
+
+# a:hsl: a:CT_HSLEffect
+element a:hsl
+attr a:hsl hue KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:hsl sat KEEP_MEASURE   # a:ST_FixedPercentage
+attr a:hsl lum KEEP_MEASURE   # a:ST_FixedPercentage
+
+# a:hslClr: a:CT_HslColor
+element a:hslClr
+attr a:hslClr hue KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:hslClr sat KEEP_MEASURE   # a:ST_Percentage
+attr a:hslClr lum KEEP_MEASURE   # a:ST_Percentage
+
+# a:hue: a:CT_PositiveFixedAngle
+element a:hue
+attr a:hue val KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+
+# a:hueMod: a:CT_PositivePercentage
+element a:hueMod
+attr a:hueMod val KEEP_MEASURE   # a:ST_PositivePercentage
+
+# a:hueOff: a:CT_Angle
+element a:hueOff
+attr a:hueOff val KEEP_INT -2147483648..2147483647   # a:ST_Angle
+
+# a:innerShdw: a:CT_InnerShadowEffect
+element a:innerShdw
+attr a:innerShdw blurRad KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:innerShdw dist KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:innerShdw dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+
+# a:insideH: a:CT_ThemeableLineStyle
+element a:insideH
+
+# a:insideV: a:CT_ThemeableLineStyle
+element a:insideV
+
+# a:inv: a:CT_InverseTransform
+element a:inv
+
+# a:invGamma: a:CT_InverseGammaTransform
+element a:invGamma
+
+# a:lastCol: a:CT_TablePartStyle
+element a:lastCol
+
+# a:lastRow: a:CT_TablePartStyle
+element a:lastRow
+
+# a:latin: a:CT_TextFont
+element a:latin
+attr a:latin typeface KEEP_FONT   # a:ST_TextTypeface
+attr a:latin panose IDENT hex   # s:ST_Panose
+attr a:latin pitchFamily KEEP_ENUM dml.a.ST_PitchFamily   # a:ST_PitchFamily
+attr a:latin charset KEEP_INT -128..127   # xsd:byte
+
+# a:left: a:CT_ThemeableLineStyle
+element a:left
+
+# a:lightRig: a:CT_LightRig
+element a:lightRig
+attr a:lightRig rig KEEP_ENUM dml.a.ST_LightRigType   # a:ST_LightRigType
+attr a:lightRig dir KEEP_ENUM dml.a.ST_LightRigDirection   # a:ST_LightRigDirection
+
+# a:lin: a:CT_LinearShadeProperties
+element a:lin
+attr a:lin ang KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:lin scaled KEEP_BOOL   # xsd:boolean
+
+# a:ln: a:CT_LineProperties
+element a:ln
+attr a:ln w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:ln cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:ln cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:ln algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:lnB: a:CT_LineProperties
+element a:lnB
+attr a:lnB w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:lnB cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:lnB cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:lnB algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:lnBlToTr: a:CT_LineProperties
+element a:lnBlToTr
+attr a:lnBlToTr w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:lnBlToTr cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:lnBlToTr cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:lnBlToTr algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:lnDef: a:CT_DefaultShapeDefinition
+element a:lnDef
+
+# a:lnL: a:CT_LineProperties
+element a:lnL
+attr a:lnL w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:lnL cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:lnL cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:lnL algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:lnR: a:CT_LineProperties
+element a:lnR
+attr a:lnR w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:lnR cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:lnR cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:lnR algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:lnRef: a:CT_StyleMatrixReference
+element a:lnRef
+attr a:lnRef idx KEEP_REF index   # a:ST_StyleMatrixColumnIndex
+
+# a:lnSpc: a:CT_TextSpacing
+element a:lnSpc
+
+# a:lnStyleLst: a:CT_LineStyleList
+element a:lnStyleLst
+
+# a:lnT: a:CT_LineProperties
+element a:lnT
+attr a:lnT w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:lnT cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:lnT cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:lnT algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:lnTlToBr: a:CT_LineProperties
+element a:lnTlToBr
+attr a:lnTlToBr w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:lnTlToBr cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:lnTlToBr cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:lnTlToBr algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:lnTo: a:CT_Path2DLineTo
+element a:lnTo
+
+# a:lstStyle: a:CT_TextListStyle
+element a:lstStyle
+
+# a:lt1: a:CT_Color
+element a:lt1
+
+# a:lt2: a:CT_Color
+element a:lt2
+
+# a:lum: a:CT_LuminanceEffect, a:CT_Percentage
+element a:lum
+attr a:lum val KEEP_MEASURE   # a:ST_Percentage
+attr a:lum bright KEEP_MEASURE   # a:ST_FixedPercentage
+attr a:lum contrast KEEP_MEASURE   # a:ST_FixedPercentage
+
+# a:lumMod: a:CT_Percentage
+element a:lumMod
+attr a:lumMod val KEEP_MEASURE   # a:ST_Percentage
+
+# a:lumOff: a:CT_Percentage
+element a:lumOff
+attr a:lumOff val KEEP_MEASURE   # a:ST_Percentage
+
+# a:lvl1pPr: a:CT_TextParagraphProperties
+element a:lvl1pPr
+attr a:lvl1pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl1pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl1pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl1pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl1pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl1pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl1pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl1pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl1pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl1pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl1pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl2pPr: a:CT_TextParagraphProperties
+element a:lvl2pPr
+attr a:lvl2pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl2pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl2pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl2pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl2pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl2pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl2pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl2pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl2pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl2pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl2pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl3pPr: a:CT_TextParagraphProperties
+element a:lvl3pPr
+attr a:lvl3pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl3pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl3pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl3pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl3pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl3pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl3pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl3pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl3pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl3pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl3pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl4pPr: a:CT_TextParagraphProperties
+element a:lvl4pPr
+attr a:lvl4pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl4pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl4pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl4pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl4pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl4pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl4pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl4pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl4pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl4pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl4pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl5pPr: a:CT_TextParagraphProperties
+element a:lvl5pPr
+attr a:lvl5pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl5pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl5pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl5pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl5pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl5pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl5pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl5pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl5pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl5pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl5pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl6pPr: a:CT_TextParagraphProperties
+element a:lvl6pPr
+attr a:lvl6pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl6pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl6pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl6pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl6pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl6pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl6pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl6pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl6pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl6pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl6pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl7pPr: a:CT_TextParagraphProperties
+element a:lvl7pPr
+attr a:lvl7pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl7pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl7pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl7pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl7pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl7pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl7pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl7pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl7pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl7pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl7pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl8pPr: a:CT_TextParagraphProperties
+element a:lvl8pPr
+attr a:lvl8pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl8pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl8pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl8pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl8pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl8pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl8pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl8pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl8pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl8pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl8pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:lvl9pPr: a:CT_TextParagraphProperties
+element a:lvl9pPr
+attr a:lvl9pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl9pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:lvl9pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:lvl9pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:lvl9pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:lvl9pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:lvl9pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:lvl9pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl9pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:lvl9pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:lvl9pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:majorFont: a:CT_FontCollection
+element a:majorFont
+
+# a:masterClrMapping: a:CT_EmptyElement
+element a:masterClrMapping
+
+# a:minorFont: a:CT_FontCollection
+element a:minorFont
+
+# a:miter: a:CT_LineJoinMiterProperties
+element a:miter
+attr a:miter lim KEEP_MEASURE   # a:ST_PositivePercentage
+
+# a:moveTo: a:CT_Path2DMoveTo
+element a:moveTo
+
+# a:neCell: a:CT_TablePartStyle
+element a:neCell
+
+# a:noAutofit: a:CT_TextNoAutofit
+element a:noAutofit
+
+# a:noFill: a:CT_NoFillProperties
+element a:noFill
+
+# a:norm: a:CT_Vector3D
+element a:norm
+attr a:norm dx KEEP_MEASURE   # a:ST_Coordinate
+attr a:norm dy KEEP_MEASURE   # a:ST_Coordinate
+attr a:norm dz KEEP_MEASURE   # a:ST_Coordinate
+
+# a:normAutofit: a:CT_TextNormalAutofit
+element a:normAutofit
+attr a:normAutofit fontScale KEEP_MEASURE   # a:ST_TextFontScalePercentOrPercentString
+attr a:normAutofit lnSpcReduction KEEP_MEASURE   # a:ST_TextSpacingPercentOrPercentString
+
+# a:nvCxnSpPr: a:CT_GvmlConnectorNonVisual
+element a:nvCxnSpPr
+
+# a:nvGraphicFramePr: a:CT_GvmlGraphicFrameNonVisual
+element a:nvGraphicFramePr
+
+# a:nvGrpSpPr: a:CT_GvmlGroupShapeNonVisual
+element a:nvGrpSpPr
+
+# a:nvPicPr: a:CT_GvmlPictureNonVisual
+element a:nvPicPr
+
+# a:nvSpPr: a:CT_GvmlShapeNonVisual
+element a:nvSpPr
+
+# a:nwCell: a:CT_TablePartStyle
+element a:nwCell
+
+# a:objectDefaults: a:CT_ObjectStyleDefaults
+element a:objectDefaults
+
+# a:off: a:CT_Point2D
+element a:off
+attr a:off x KEEP_MEASURE   # a:ST_Coordinate
+attr a:off y KEEP_MEASURE   # a:ST_Coordinate
+
+# a:outerShdw: a:CT_OuterShadowEffect
+element a:outerShdw
+attr a:outerShdw blurRad KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:outerShdw dist KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:outerShdw dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:outerShdw sx KEEP_MEASURE   # a:ST_Percentage
+attr a:outerShdw sy KEEP_MEASURE   # a:ST_Percentage
+attr a:outerShdw kx KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr a:outerShdw ky KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr a:outerShdw algn KEEP_ENUM dml.a.ST_RectAlignment   # a:ST_RectAlignment
+attr a:outerShdw rotWithShape KEEP_BOOL   # xsd:boolean
+
+# a:overrideClrMapping: a:CT_ColorMapping
+element a:overrideClrMapping
+attr a:overrideClrMapping bg1 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping tx1 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping bg2 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping tx2 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping accent1 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping accent2 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping accent3 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping accent4 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping accent5 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping accent6 KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping hlink KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr a:overrideClrMapping folHlink KEEP_ENUM dml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+
+# a:p: a:CT_TextParagraph
+element a:p
+
+# a:pPr: a:CT_TextParagraphProperties
+element a:pPr
+attr a:pPr marL KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:pPr marR KEEP_INT 0..51206400   # a:ST_TextMargin
+attr a:pPr lvl KEEP_INT 0..8   # a:ST_TextIndentLevelType
+attr a:pPr indent KEEP_INT -51206400..51206400   # a:ST_TextIndent
+attr a:pPr algn KEEP_ENUM dml.a.ST_TextAlignType   # a:ST_TextAlignType
+attr a:pPr defTabSz KEEP_MEASURE   # a:ST_Coordinate32
+attr a:pPr rtl KEEP_BOOL   # xsd:boolean
+attr a:pPr eaLnBrk KEEP_BOOL   # xsd:boolean
+attr a:pPr fontAlgn KEEP_ENUM dml.a.ST_TextFontAlignType   # a:ST_TextFontAlignType
+attr a:pPr latinLnBrk KEEP_BOOL   # xsd:boolean
+attr a:pPr hangingPunct KEEP_BOOL   # xsd:boolean
+
+# a:path: a:CT_Path2D, a:CT_PathShadeProperties
+element a:path
+attr a:path path KEEP_ENUM dml.a.ST_PathShadeType   # a:ST_PathShadeType
+attr a:path w KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:path h KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:path fill KEEP_ENUM dml.a.ST_PathFillMode   # a:ST_PathFillMode
+attr a:path stroke KEEP_BOOL   # xsd:boolean
+attr a:path extrusionOk KEEP_BOOL   # xsd:boolean
+
+# a:pathLst: a:CT_Path2DList
+element a:pathLst
+
+# a:pattFill: a:CT_PatternFillProperties
+element a:pattFill
+attr a:pattFill prst KEEP_ENUM dml.a.ST_PresetPatternVal   # a:ST_PresetPatternVal
+
+# a:pic: a:CT_GvmlPicture
+element a:pic
+
+# a:picLocks: a:CT_PictureLocking
+element a:picLocks
+attr a:picLocks noGrp KEEP_BOOL   # xsd:boolean
+attr a:picLocks noSelect KEEP_BOOL   # xsd:boolean
+attr a:picLocks noRot KEEP_BOOL   # xsd:boolean
+attr a:picLocks noChangeAspect KEEP_BOOL   # xsd:boolean
+attr a:picLocks noMove KEEP_BOOL   # xsd:boolean
+attr a:picLocks noResize KEEP_BOOL   # xsd:boolean
+attr a:picLocks noEditPoints KEEP_BOOL   # xsd:boolean
+attr a:picLocks noAdjustHandles KEEP_BOOL   # xsd:boolean
+attr a:picLocks noChangeArrowheads KEEP_BOOL   # xsd:boolean
+attr a:picLocks noChangeShapeType KEEP_BOOL   # xsd:boolean
+attr a:picLocks noCrop KEEP_BOOL   # xsd:boolean
+
+# a:pos: a:CT_AdjPoint2D
+element a:pos
+attr a:pos x FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:pos y FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+
+# a:prstClr: a:CT_PresetColor
+element a:prstClr
+attr a:prstClr val KEEP_ENUM dml.a.ST_PresetColorVal   # a:ST_PresetColorVal
+
+# a:prstDash: a:CT_PresetLineDashProperties
+element a:prstDash
+attr a:prstDash val KEEP_ENUM dml.a.ST_PresetLineDashVal   # a:ST_PresetLineDashVal
+
+# a:prstGeom: a:CT_PresetGeometry2D
+element a:prstGeom
+attr a:prstGeom prst KEEP_ENUM dml.a.ST_ShapeType   # a:ST_ShapeType
+
+# a:prstShdw: a:CT_PresetShadowEffect
+element a:prstShdw
+attr a:prstShdw prst KEEP_ENUM dml.a.ST_PresetShadowVal   # a:ST_PresetShadowVal
+attr a:prstShdw dist KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:prstShdw dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+
+# a:prstTxWarp: a:CT_PresetTextShape
+element a:prstTxWarp
+attr a:prstTxWarp prst KEEP_ENUM dml.a.ST_TextShapeType   # a:ST_TextShapeType
+
+# a:pt: a:CT_AdjPoint2D
+element a:pt
+attr a:pt x FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:pt y FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+
+# a:quadBezTo: a:CT_Path2DQuadBezierTo
+element a:quadBezTo
+
+# a:r: a:CT_RegularTextRun
+element a:r
+
+# a:rPr: a:CT_TextCharacterProperties
+element a:rPr
+attr a:rPr kumimoji KEEP_BOOL   # xsd:boolean
+attr a:rPr lang KEEP_LANG   # s:ST_Lang
+attr a:rPr altLang KEEP_LANG   # s:ST_Lang
+attr a:rPr sz KEEP_INT 100..400000   # a:ST_TextFontSize
+attr a:rPr b KEEP_BOOL   # xsd:boolean
+attr a:rPr i KEEP_BOOL   # xsd:boolean
+attr a:rPr u KEEP_ENUM dml.a.ST_TextUnderlineType   # a:ST_TextUnderlineType
+attr a:rPr strike KEEP_ENUM dml.a.ST_TextStrikeType   # a:ST_TextStrikeType
+attr a:rPr kern KEEP_INT 0..400000   # a:ST_TextNonNegativePoint
+attr a:rPr cap KEEP_ENUM dml.a.ST_TextCapsType   # a:ST_TextCapsType
+attr a:rPr spc KEEP_MEASURE   # a:ST_TextPoint
+attr a:rPr normalizeH KEEP_BOOL   # xsd:boolean
+attr a:rPr baseline KEEP_MEASURE   # a:ST_Percentage
+attr a:rPr noProof KEEP_BOOL   # xsd:boolean
+attr a:rPr dirty KEEP_BOOL   # xsd:boolean
+attr a:rPr err KEEP_BOOL   # xsd:boolean
+attr a:rPr smtClean KEEP_BOOL   # xsd:boolean
+attr a:rPr smtId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr a:rPr bmk TEXT   # xsd:string
+
+# a:rect: a:CT_GeomRect
+element a:rect
+attr a:rect l FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:rect t FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:rect r FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+attr a:rect b FORMULA dml-guide coordinate   # a:ST_AdjCoordinate
+
+# a:red: a:CT_Percentage
+element a:red
+attr a:red val KEEP_MEASURE   # a:ST_Percentage
+
+# a:redMod: a:CT_Percentage
+element a:redMod
+attr a:redMod val KEEP_MEASURE   # a:ST_Percentage
+
+# a:redOff: a:CT_Percentage
+element a:redOff
+attr a:redOff val KEEP_MEASURE   # a:ST_Percentage
+
+# a:reflection: a:CT_ReflectionEffect
+element a:reflection
+attr a:reflection blurRad KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:reflection stA KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr a:reflection stPos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr a:reflection endA KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr a:reflection endPos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr a:reflection dist KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:reflection dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:reflection fadeDir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:reflection sx KEEP_MEASURE   # a:ST_Percentage
+attr a:reflection sy KEEP_MEASURE   # a:ST_Percentage
+attr a:reflection kx KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr a:reflection ky KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr a:reflection algn KEEP_ENUM dml.a.ST_RectAlignment   # a:ST_RectAlignment
+attr a:reflection rotWithShape KEEP_BOOL   # xsd:boolean
+
+# a:relOff: a:CT_RelativeOffsetEffect
+element a:relOff
+attr a:relOff tx KEEP_MEASURE   # a:ST_Percentage
+attr a:relOff ty KEEP_MEASURE   # a:ST_Percentage
+
+# a:right: a:CT_ThemeableLineStyle
+element a:right
+
+# a:rot: a:CT_SphereCoords
+element a:rot
+attr a:rot lat KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:rot lon KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:rot rev KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+
+# a:round: a:CT_LineJoinRound
+element a:round
+
+# a:rtl: a:CT_Boolean
+element a:rtl
+attr a:rtl val KEEP_BOOL   # s:ST_OnOff
+
+# a:sat: a:CT_Percentage
+element a:sat
+attr a:sat val KEEP_MEASURE   # a:ST_Percentage
+
+# a:satMod: a:CT_Percentage
+element a:satMod
+attr a:satMod val KEEP_MEASURE   # a:ST_Percentage
+
+# a:satOff: a:CT_Percentage
+element a:satOff
+attr a:satOff val KEEP_MEASURE   # a:ST_Percentage
+
+# a:scene3d: a:CT_Scene3D
+element a:scene3d
+
+# a:schemeClr: a:CT_SchemeColor
+element a:schemeClr
+attr a:schemeClr val KEEP_ENUM dml.a.ST_SchemeColorVal   # a:ST_SchemeColorVal
+
+# a:scrgbClr: a:CT_ScRgbColor
+element a:scrgbClr
+attr a:scrgbClr r KEEP_MEASURE   # a:ST_Percentage
+attr a:scrgbClr g KEEP_MEASURE   # a:ST_Percentage
+attr a:scrgbClr b KEEP_MEASURE   # a:ST_Percentage
+
+# a:seCell: a:CT_TablePartStyle
+element a:seCell
+
+# a:shade: a:CT_PositiveFixedPercentage
+element a:shade
+attr a:shade val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+
+# a:snd: a:CT_EmbeddedWAVAudioFile
+element a:snd
+attr a:snd r:embed KEEP_REF rel   # r:ST_RelationshipId
+attr a:snd name TEXT   # xsd:string
+
+# a:softEdge: a:CT_SoftEdgesEffect
+element a:softEdge
+attr a:softEdge rad KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# a:solidFill: a:CT_SolidColorFillProperties
+element a:solidFill
+
+# a:sp: a:CT_GvmlShape
+element a:sp
+
+# a:sp3d: a:CT_Shape3D
+element a:sp3d
+attr a:sp3d z KEEP_MEASURE   # a:ST_Coordinate
+attr a:sp3d extrusionH KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:sp3d contourW KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a:sp3d prstMaterial KEEP_ENUM dml.a.ST_PresetMaterialType   # a:ST_PresetMaterialType
+
+# a:spAutoFit: a:CT_TextShapeAutofit
+element a:spAutoFit
+
+# a:spDef: a:CT_DefaultShapeDefinition
+element a:spDef
+
+# a:spLocks: a:CT_ShapeLocking
+element a:spLocks
+attr a:spLocks noGrp KEEP_BOOL   # xsd:boolean
+attr a:spLocks noSelect KEEP_BOOL   # xsd:boolean
+attr a:spLocks noRot KEEP_BOOL   # xsd:boolean
+attr a:spLocks noChangeAspect KEEP_BOOL   # xsd:boolean
+attr a:spLocks noMove KEEP_BOOL   # xsd:boolean
+attr a:spLocks noResize KEEP_BOOL   # xsd:boolean
+attr a:spLocks noEditPoints KEEP_BOOL   # xsd:boolean
+attr a:spLocks noAdjustHandles KEEP_BOOL   # xsd:boolean
+attr a:spLocks noChangeArrowheads KEEP_BOOL   # xsd:boolean
+attr a:spLocks noChangeShapeType KEEP_BOOL   # xsd:boolean
+attr a:spLocks noTextEdit KEEP_BOOL   # xsd:boolean
+
+# a:spPr: a:CT_ShapeProperties
+element a:spPr
+attr a:spPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# a:spcAft: a:CT_TextSpacing
+element a:spcAft
+
+# a:spcBef: a:CT_TextSpacing
+element a:spcBef
+
+# a:spcPct: a:CT_TextSpacingPercent
+element a:spcPct
+attr a:spcPct val KEEP_MEASURE   # a:ST_TextSpacingPercentOrPercentString
+
+# a:spcPts: a:CT_TextSpacingPoint
+element a:spcPts
+attr a:spcPts val KEEP_INT 0..158400   # a:ST_TextSpacingPoint
+
+# a:srcRect: a:CT_RelativeRect
+element a:srcRect
+attr a:srcRect l KEEP_MEASURE   # a:ST_Percentage
+attr a:srcRect t KEEP_MEASURE   # a:ST_Percentage
+attr a:srcRect r KEEP_MEASURE   # a:ST_Percentage
+attr a:srcRect b KEEP_MEASURE   # a:ST_Percentage
+
+# a:srgbClr: a:CT_SRgbColor
+element a:srgbClr
+attr a:srgbClr val KEEP_COLOR   # s:ST_HexColorRGB
+
+# a:st: a:CT_AudioCDTime
+element a:st
+attr a:st track KEEP_INT 0..255   # xsd:unsignedByte
+attr a:st time KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# a:stCxn: a:CT_Connection
+element a:stCxn
+attr a:stCxn id KEEP_REF index   # a:ST_DrawingElementId
+attr a:stCxn idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# a:stretch: a:CT_StretchInfoProperties
+element a:stretch
+
+# a:style: a:CT_ShapeStyle
+element a:style
+
+# a:swCell: a:CT_TablePartStyle
+element a:swCell
+
+# a:sx: a:CT_Ratio
+element a:sx
+attr a:sx n KEEP_MEASURE   # xsd:long
+attr a:sx d KEEP_MEASURE   # xsd:long
+
+# a:sy: a:CT_Ratio
+element a:sy
+attr a:sy n KEEP_MEASURE   # xsd:long
+attr a:sy d KEEP_MEASURE   # xsd:long
+
+# a:sym: a:CT_TextFont
+element a:sym
+attr a:sym typeface KEEP_FONT   # a:ST_TextTypeface
+attr a:sym panose IDENT hex   # s:ST_Panose
+attr a:sym pitchFamily KEEP_ENUM dml.a.ST_PitchFamily   # a:ST_PitchFamily
+attr a:sym charset KEEP_INT -128..127   # xsd:byte
+
+# a:sysClr: a:CT_SystemColor
+element a:sysClr
+attr a:sysClr val KEEP_ENUM dml.a.ST_SystemColorVal   # a:ST_SystemColorVal
+attr a:sysClr lastClr KEEP_COLOR   # s:ST_HexColorRGB
+
+# a:t: xsd:string
+element a:t TEXT   # xsd:string
+
+# a:tab: a:CT_TextTabStop
+element a:tab
+attr a:tab pos KEEP_MEASURE   # a:ST_Coordinate32
+attr a:tab algn KEEP_ENUM dml.a.ST_TextTabAlignType   # a:ST_TextTabAlignType
+
+# a:tabLst: a:CT_TextTabStopList
+element a:tabLst
+
+# a:tableStyle: a:CT_TableStyle
+element a:tableStyle
+attr a:tableStyle styleId IDENT guid   # s:ST_Guid
+attr a:tableStyle styleName TEXT   # xsd:string
+
+# a:tableStyleId: s:ST_Guid
+element a:tableStyleId IDENT guid   # s:ST_Guid
+
+# a:tailEnd: a:CT_LineEndProperties
+element a:tailEnd
+attr a:tailEnd type KEEP_ENUM dml.a.ST_LineEndType   # a:ST_LineEndType
+attr a:tailEnd w KEEP_ENUM dml.a.ST_LineEndWidth   # a:ST_LineEndWidth
+attr a:tailEnd len KEEP_ENUM dml.a.ST_LineEndLength   # a:ST_LineEndLength
+
+# a:tbl: a:CT_Table
+element a:tbl
+
+# a:tblBg: a:CT_TableBackgroundStyle
+element a:tblBg
+
+# a:tblGrid: a:CT_TableGrid
+element a:tblGrid
+
+# a:tblPr: a:CT_TableProperties
+element a:tblPr
+attr a:tblPr rtl KEEP_BOOL   # xsd:boolean
+attr a:tblPr firstRow KEEP_BOOL   # xsd:boolean
+attr a:tblPr firstCol KEEP_BOOL   # xsd:boolean
+attr a:tblPr lastRow KEEP_BOOL   # xsd:boolean
+attr a:tblPr lastCol KEEP_BOOL   # xsd:boolean
+attr a:tblPr bandRow KEEP_BOOL   # xsd:boolean
+attr a:tblPr bandCol KEEP_BOOL   # xsd:boolean
+
+# a:tblStyle: a:CT_TableStyle
+element a:tblStyle
+attr a:tblStyle styleId IDENT guid   # s:ST_Guid
+attr a:tblStyle styleName TEXT   # xsd:string
+
+# a:tblStyleLst: a:CT_TableStyleList
+element a:tblStyleLst
+attr a:tblStyleLst def IDENT guid   # s:ST_Guid
+
+# a:tc: a:CT_TableCell
+element a:tc
+attr a:tc rowSpan KEEP_INT -2147483648..2147483647   # xsd:int
+attr a:tc gridSpan KEEP_INT -2147483648..2147483647   # xsd:int
+attr a:tc hMerge KEEP_BOOL   # xsd:boolean
+attr a:tc vMerge KEEP_BOOL   # xsd:boolean
+attr a:tc id TEXT   # xsd:string
+
+# a:tcBdr: a:CT_TableCellBorderStyle
+element a:tcBdr
+
+# a:tcPr: a:CT_TableCellProperties
+element a:tcPr
+attr a:tcPr marL KEEP_MEASURE   # a:ST_Coordinate32
+attr a:tcPr marR KEEP_MEASURE   # a:ST_Coordinate32
+attr a:tcPr marT KEEP_MEASURE   # a:ST_Coordinate32
+attr a:tcPr marB KEEP_MEASURE   # a:ST_Coordinate32
+attr a:tcPr vert KEEP_ENUM dml.a.ST_TextVerticalType   # a:ST_TextVerticalType
+attr a:tcPr anchor KEEP_ENUM dml.a.ST_TextAnchoringType   # a:ST_TextAnchoringType
+attr a:tcPr anchorCtr KEEP_BOOL   # xsd:boolean
+attr a:tcPr horzOverflow KEEP_ENUM dml.a.ST_TextHorzOverflowType   # a:ST_TextHorzOverflowType
+
+# a:tcStyle: a:CT_TableStyleCellStyle
+element a:tcStyle
+
+# a:tcTxStyle: a:CT_TableStyleTextStyle
+element a:tcTxStyle
+attr a:tcTxStyle b KEEP_ENUM dml.a.ST_OnOffStyleType   # a:ST_OnOffStyleType
+attr a:tcTxStyle i KEEP_ENUM dml.a.ST_OnOffStyleType   # a:ST_OnOffStyleType
+
+# a:theme: a:CT_OfficeStyleSheet
+element a:theme
+attr a:theme name TEXT   # xsd:string
+
+# a:themeElements: a:CT_BaseStyles
+element a:themeElements
+
+# a:themeManager: a:CT_EmptyElement
+element a:themeManager
+
+# a:themeOverride: a:CT_BaseStylesOverride
+element a:themeOverride
+
+# a:tile: a:CT_TileInfoProperties
+element a:tile
+attr a:tile tx KEEP_MEASURE   # a:ST_Coordinate
+attr a:tile ty KEEP_MEASURE   # a:ST_Coordinate
+attr a:tile sx KEEP_MEASURE   # a:ST_Percentage
+attr a:tile sy KEEP_MEASURE   # a:ST_Percentage
+attr a:tile flip KEEP_ENUM dml.a.ST_TileFlipMode   # a:ST_TileFlipMode
+attr a:tile algn KEEP_ENUM dml.a.ST_RectAlignment   # a:ST_RectAlignment
+
+# a:tileRect: a:CT_RelativeRect
+element a:tileRect
+attr a:tileRect l KEEP_MEASURE   # a:ST_Percentage
+attr a:tileRect t KEEP_MEASURE   # a:ST_Percentage
+attr a:tileRect r KEEP_MEASURE   # a:ST_Percentage
+attr a:tileRect b KEEP_MEASURE   # a:ST_Percentage
+
+# a:tint: a:CT_PositiveFixedPercentage, a:CT_TintEffect
+element a:tint
+attr a:tint val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr a:tint hue KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr a:tint amt KEEP_MEASURE   # a:ST_FixedPercentage
+
+# a:tl2br: a:CT_ThemeableLineStyle
+element a:tl2br
+
+# a:top: a:CT_ThemeableLineStyle
+element a:top
+
+# a:tr: a:CT_TableRow
+element a:tr
+attr a:tr h KEEP_MEASURE   # a:ST_Coordinate
+
+# a:tr2bl: a:CT_ThemeableLineStyle
+element a:tr2bl
+
+# a:txBody: a:CT_TextBody
+element a:txBody
+
+# a:txDef: a:CT_DefaultShapeDefinition
+element a:txDef
+
+# a:txSp: a:CT_GvmlTextShape
+element a:txSp
+
+# a:uFill: a:CT_TextUnderlineFillGroupWrapper
+element a:uFill
+
+# a:uFillTx: a:CT_TextUnderlineFillFollowText
+element a:uFillTx
+
+# a:uLn: a:CT_LineProperties
+element a:uLn
+attr a:uLn w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a:uLn cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a:uLn cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a:uLn algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+
+# a:uLnTx: a:CT_TextUnderlineLineFollowText
+element a:uLnTx
+
+# a:up: a:CT_Vector3D
+element a:up
+attr a:up dx KEEP_MEASURE   # a:ST_Coordinate
+attr a:up dy KEEP_MEASURE   # a:ST_Coordinate
+attr a:up dz KEEP_MEASURE   # a:ST_Coordinate
+
+# a:useSpRect: a:CT_GvmlUseShapeRectangle
+element a:useSpRect
+
+# a:videoFile: a:CT_VideoFile
+element a:videoFile
+attr a:videoFile r:link KEEP_REF rel   # r:ST_RelationshipId
+attr a:videoFile contentType TEXT   # xsd:string
+
+# a:wholeTbl: a:CT_TablePartStyle
+element a:wholeTbl
+
+# a:xfrm: a:CT_GroupTransform2D, a:CT_Transform2D, a:CT_TransformEffect
+element a:xfrm
+attr a:xfrm sx KEEP_MEASURE   # a:ST_Percentage
+attr a:xfrm sy KEEP_MEASURE   # a:ST_Percentage
+attr a:xfrm kx KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr a:xfrm ky KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr a:xfrm tx KEEP_MEASURE   # a:ST_Coordinate
+attr a:xfrm ty KEEP_MEASURE   # a:ST_Coordinate
+attr a:xfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr a:xfrm flipH KEEP_BOOL   # xsd:boolean
+attr a:xfrm flipV KEEP_BOOL   # xsd:boolean
+
+# pic:blipFill: a:CT_BlipFillProperties
+element pic:blipFill
+attr pic:blipFill dpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr pic:blipFill rotWithShape KEEP_BOOL   # xsd:boolean
+
+# pic:cNvPicPr: a:CT_NonVisualPictureProperties
+element pic:cNvPicPr
+attr pic:cNvPicPr preferRelativeResize KEEP_BOOL   # xsd:boolean
+
+# pic:cNvPr: a:CT_NonVisualDrawingProps
+element pic:cNvPr
+attr pic:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr pic:cNvPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct
+attr pic:cNvPr descr TEXT   # xsd:string: alternative text
+attr pic:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr pic:cNvPr title TEXT   # xsd:string: title (alternative text)
+
+# pic:nvPicPr: pic:CT_PictureNonVisual
+element pic:nvPicPr
+
+# pic:pic: pic:CT_Picture
+element pic:pic
+
+# pic:spPr: a:CT_ShapeProperties
+element pic:spPr
+attr pic:spPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# wp:align: wp:ST_AlignH, wp:ST_AlignV; the types differ by parent, so it is declared under each parent
+element wp:positionV/wp:align KEEP_ENUM dml.wp.ST_AlignV   # wp:ST_AlignV
+element wp:positionH/wp:align KEEP_ENUM dml.wp.ST_AlignH   # wp:ST_AlignH
+
+# wp:anchor: wp:CT_Anchor
+element wp:anchor
+attr wp:anchor distT KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:anchor distB KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:anchor distL KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:anchor distR KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:anchor simplePos KEEP_BOOL   # xsd:boolean
+attr wp:anchor relativeHeight KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr wp:anchor behindDoc KEEP_BOOL   # xsd:boolean
+attr wp:anchor locked KEEP_BOOL   # xsd:boolean
+attr wp:anchor layoutInCell KEEP_BOOL   # xsd:boolean
+attr wp:anchor hidden KEEP_BOOL   # xsd:boolean
+attr wp:anchor allowOverlap KEEP_BOOL   # xsd:boolean
+
+# wp:bg: a:CT_BackgroundFormatting
+element wp:bg
+
+# wp:bodyPr: a:CT_TextBodyProperties
+element wp:bodyPr
+attr wp:bodyPr rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr wp:bodyPr spcFirstLastPara KEEP_BOOL   # xsd:boolean
+attr wp:bodyPr vertOverflow KEEP_ENUM dml.a.ST_TextVertOverflowType   # a:ST_TextVertOverflowType
+attr wp:bodyPr horzOverflow KEEP_ENUM dml.a.ST_TextHorzOverflowType   # a:ST_TextHorzOverflowType
+attr wp:bodyPr vert KEEP_ENUM dml.a.ST_TextVerticalType   # a:ST_TextVerticalType
+attr wp:bodyPr wrap KEEP_ENUM dml.a.ST_TextWrappingType   # a:ST_TextWrappingType
+attr wp:bodyPr lIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wp:bodyPr tIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wp:bodyPr rIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wp:bodyPr bIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wp:bodyPr numCol KEEP_INT 1..16   # a:ST_TextColumnCount
+attr wp:bodyPr spcCol KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+attr wp:bodyPr rtlCol KEEP_BOOL   # xsd:boolean
+attr wp:bodyPr fromWordArt KEEP_BOOL   # xsd:boolean
+attr wp:bodyPr anchor KEEP_ENUM dml.a.ST_TextAnchoringType   # a:ST_TextAnchoringType
+attr wp:bodyPr anchorCtr KEEP_BOOL   # xsd:boolean
+attr wp:bodyPr forceAA KEEP_BOOL   # xsd:boolean
+attr wp:bodyPr upright KEEP_BOOL   # xsd:boolean
+attr wp:bodyPr compatLnSpc KEEP_BOOL   # xsd:boolean
+
+# wp:cNvCnPr: a:CT_NonVisualConnectorProperties
+element wp:cNvCnPr
+
+# wp:cNvContentPartPr: a:CT_NonVisualContentPartProperties
+element wp:cNvContentPartPr
+attr wp:cNvContentPartPr isComment KEEP_BOOL   # xsd:boolean
+
+# wp:cNvFrPr: a:CT_NonVisualGraphicFrameProperties
+element wp:cNvFrPr
+
+# wp:cNvGraphicFramePr: a:CT_NonVisualGraphicFrameProperties
+element wp:cNvGraphicFramePr
+
+# wp:cNvGrpSpPr: a:CT_NonVisualGroupDrawingShapeProps
+element wp:cNvGrpSpPr
+
+# wp:cNvPr: a:CT_NonVisualDrawingProps
+element wp:cNvPr
+attr wp:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr wp:cNvPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct
+attr wp:cNvPr descr TEXT   # xsd:string: alternative text
+attr wp:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr wp:cNvPr title TEXT   # xsd:string: title (alternative text)
+
+# wp:cNvSpPr: a:CT_NonVisualDrawingShapeProps
+element wp:cNvSpPr
+attr wp:cNvSpPr txBox KEEP_BOOL   # xsd:boolean
+
+# wp:contentPart: wp:CT_WordprocessingContentPart
+element wp:contentPart
+attr wp:contentPart bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+attr wp:contentPart r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# wp:docPr: a:CT_NonVisualDrawingProps
+element wp:docPr
+attr wp:docPr id KEEP_REF index   # a:ST_DrawingElementId
+attr wp:docPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct
+attr wp:docPr descr TEXT   # xsd:string: alternative text
+attr wp:docPr hidden KEEP_BOOL   # xsd:boolean
+attr wp:docPr title TEXT   # xsd:string: title (alternative text)
+
+# wp:effectExtent: wp:CT_EffectExtent
+element wp:effectExtent
+attr wp:effectExtent l KEEP_MEASURE   # a:ST_Coordinate
+attr wp:effectExtent t KEEP_MEASURE   # a:ST_Coordinate
+attr wp:effectExtent r KEEP_MEASURE   # a:ST_Coordinate
+attr wp:effectExtent b KEEP_MEASURE   # a:ST_Coordinate
+
+# wp:extLst: a:CT_OfficeArtExtensionList
+element wp:extLst
+
+# wp:extent: a:CT_PositiveSize2D
+element wp:extent
+attr wp:extent cx KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr wp:extent cy KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# wp:graphicFrame: wp:CT_GraphicFrame
+element wp:graphicFrame
+
+# wp:grpSp: wp:CT_WordprocessingGroup
+element wp:grpSp
+
+# wp:grpSpPr: a:CT_GroupShapeProperties
+element wp:grpSpPr
+attr wp:grpSpPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# wp:inline: wp:CT_Inline
+element wp:inline
+attr wp:inline distT KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:inline distB KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:inline distL KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:inline distR KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+
+# wp:lineTo: a:CT_Point2D
+element wp:lineTo
+attr wp:lineTo x KEEP_MEASURE   # a:ST_Coordinate
+attr wp:lineTo y KEEP_MEASURE   # a:ST_Coordinate
+
+# wp:linkedTxbx: wp:CT_LinkedTextboxInformation
+element wp:linkedTxbx
+attr wp:linkedTxbx id KEEP_INT 0..65535   # xsd:unsignedShort
+attr wp:linkedTxbx seq KEEP_INT 0..65535   # xsd:unsignedShort
+
+# wp:nvContentPartPr: wp:CT_WordprocessingContentPartNonVisual
+element wp:nvContentPartPr
+
+# wp:posOffset: wp:ST_PositionOffset
+element wp:posOffset KEEP_INT -2147483648..2147483647   # wp:ST_PositionOffset
+
+# wp:positionH: wp:CT_PosH
+element wp:positionH
+attr wp:positionH relativeFrom KEEP_ENUM dml.wp.ST_RelFromH   # wp:ST_RelFromH
+
+# wp:positionV: wp:CT_PosV
+element wp:positionV
+attr wp:positionV relativeFrom KEEP_ENUM dml.wp.ST_RelFromV   # wp:ST_RelFromV
+
+# wp:simplePos: a:CT_Point2D
+element wp:simplePos
+attr wp:simplePos x KEEP_MEASURE   # a:ST_Coordinate
+attr wp:simplePos y KEEP_MEASURE   # a:ST_Coordinate
+
+# wp:spPr: a:CT_ShapeProperties
+element wp:spPr
+attr wp:spPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# wp:start: a:CT_Point2D
+element wp:start
+attr wp:start x KEEP_MEASURE   # a:ST_Coordinate
+attr wp:start y KEEP_MEASURE   # a:ST_Coordinate
+
+# wp:style: a:CT_ShapeStyle
+element wp:style
+
+# wp:txbx: wp:CT_TextboxInfo
+element wp:txbx
+attr wp:txbx id KEEP_INT 0..65535   # xsd:unsignedShort
+
+# wp:txbxContent: wp:CT_TxbxContent
+element wp:txbxContent
+
+# wp:wgp: wp:CT_WordprocessingGroup
+element wp:wgp
+
+# wp:whole: a:CT_WholeE2oFormatting
+element wp:whole
+
+# wp:wpc: wp:CT_WordprocessingCanvas
+element wp:wpc
+
+# wp:wrapNone: wp:CT_WrapNone
+element wp:wrapNone
+
+# wp:wrapPolygon: wp:CT_WrapPath
+element wp:wrapPolygon
+attr wp:wrapPolygon edited KEEP_BOOL   # xsd:boolean
+
+# wp:wrapSquare: wp:CT_WrapSquare
+element wp:wrapSquare
+attr wp:wrapSquare wrapText KEEP_ENUM dml.wp.ST_WrapText   # wp:ST_WrapText
+attr wp:wrapSquare distT KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:wrapSquare distB KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:wrapSquare distL KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:wrapSquare distR KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+
+# wp:wrapThrough: wp:CT_WrapThrough
+element wp:wrapThrough
+attr wp:wrapThrough wrapText KEEP_ENUM dml.wp.ST_WrapText   # wp:ST_WrapText
+attr wp:wrapThrough distL KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:wrapThrough distR KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+
+# wp:wrapTight: wp:CT_WrapTight
+element wp:wrapTight
+attr wp:wrapTight wrapText KEEP_ENUM dml.wp.ST_WrapText   # wp:ST_WrapText
+attr wp:wrapTight distL KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:wrapTight distR KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+
+# wp:wrapTopAndBottom: wp:CT_WrapTopBottom
+element wp:wrapTopAndBottom
+attr wp:wrapTopAndBottom distT KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+attr wp:wrapTopAndBottom distB KEEP_INT 0..4294967295   # wp:ST_WrapDistance
+
+# wp:wsp: wp:CT_WordprocessingShape
+element wp:wsp
+attr wp:wsp normalEastAsianFlow KEEP_BOOL   # xsd:boolean
+
+# wp:xfrm: a:CT_Transform2D
+element wp:xfrm
+attr wp:xfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr wp:xfrm flipH KEEP_BOOL   # xsd:boolean
+attr wp:xfrm flipV KEEP_BOOL   # xsd:boolean
+
+# xdr:absoluteAnchor: xdr:CT_AbsoluteAnchor
+element xdr:absoluteAnchor
+
+# xdr:blipFill: a:CT_BlipFillProperties
+element xdr:blipFill
+attr xdr:blipFill dpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr xdr:blipFill rotWithShape KEEP_BOOL   # xsd:boolean
+
+# xdr:cNvCxnSpPr: a:CT_NonVisualConnectorProperties
+element xdr:cNvCxnSpPr
+
+# xdr:cNvGraphicFramePr: a:CT_NonVisualGraphicFrameProperties
+element xdr:cNvGraphicFramePr
+
+# xdr:cNvGrpSpPr: a:CT_NonVisualGroupDrawingShapeProps
+element xdr:cNvGrpSpPr
+
+# xdr:cNvPicPr: a:CT_NonVisualPictureProperties
+element xdr:cNvPicPr
+attr xdr:cNvPicPr preferRelativeResize KEEP_BOOL   # xsd:boolean
+
+# xdr:cNvPr: a:CT_NonVisualDrawingProps
+element xdr:cNvPr
+attr xdr:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr xdr:cNvPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct
+attr xdr:cNvPr descr TEXT   # xsd:string: alternative text
+attr xdr:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr xdr:cNvPr title TEXT   # xsd:string: title (alternative text)
+
+# xdr:cNvSpPr: a:CT_NonVisualDrawingShapeProps
+element xdr:cNvSpPr
+attr xdr:cNvSpPr txBox KEEP_BOOL   # xsd:boolean
+
+# xdr:clientData: xdr:CT_AnchorClientData
+element xdr:clientData
+attr xdr:clientData fLocksWithSheet KEEP_BOOL   # xsd:boolean
+attr xdr:clientData fPrintsWithSheet KEEP_BOOL   # xsd:boolean
+
+# xdr:col: xdr:ST_ColID
+element xdr:col KEEP_INT 0..2147483647   # xdr:ST_ColID
+
+# xdr:colOff: a:ST_Coordinate
+element xdr:colOff KEEP_MEASURE   # a:ST_Coordinate
+
+# xdr:contentPart: xdr:CT_Rel
+element xdr:contentPart
+attr xdr:contentPart r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# xdr:cxnSp: xdr:CT_Connector
+element xdr:cxnSp
+attr xdr:cxnSp macro FORMULA   # xsd:string: a formula naming the macro the object runs
+attr xdr:cxnSp fPublished KEEP_BOOL   # xsd:boolean
+
+# xdr:ext: a:CT_PositiveSize2D
+element xdr:ext
+attr xdr:ext cx KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr xdr:ext cy KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# xdr:from: xdr:CT_Marker
+element xdr:from
+
+# xdr:graphicFrame: xdr:CT_GraphicalObjectFrame
+element xdr:graphicFrame
+attr xdr:graphicFrame macro FORMULA   # xsd:string: a formula naming the macro the object runs
+attr xdr:graphicFrame fPublished KEEP_BOOL   # xsd:boolean
+
+# xdr:grpSp: xdr:CT_GroupShape
+element xdr:grpSp
+
+# xdr:grpSpPr: a:CT_GroupShapeProperties
+element xdr:grpSpPr
+attr xdr:grpSpPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# xdr:nvCxnSpPr: xdr:CT_ConnectorNonVisual
+element xdr:nvCxnSpPr
+
+# xdr:nvGraphicFramePr: xdr:CT_GraphicalObjectFrameNonVisual
+element xdr:nvGraphicFramePr
+
+# xdr:nvGrpSpPr: xdr:CT_GroupShapeNonVisual
+element xdr:nvGrpSpPr
+
+# xdr:nvPicPr: xdr:CT_PictureNonVisual
+element xdr:nvPicPr
+
+# xdr:nvSpPr: xdr:CT_ShapeNonVisual
+element xdr:nvSpPr
+
+# xdr:oneCellAnchor: xdr:CT_OneCellAnchor
+element xdr:oneCellAnchor
+
+# xdr:pic: xdr:CT_Picture
+element xdr:pic
+attr xdr:pic macro FORMULA   # xsd:string: a formula naming the macro the object runs
+attr xdr:pic fPublished KEEP_BOOL   # xsd:boolean
+
+# xdr:pos: a:CT_Point2D
+element xdr:pos
+attr xdr:pos x KEEP_MEASURE   # a:ST_Coordinate
+attr xdr:pos y KEEP_MEASURE   # a:ST_Coordinate
+
+# xdr:row: xdr:ST_RowID
+element xdr:row KEEP_INT 0..2147483647   # xdr:ST_RowID
+
+# xdr:rowOff: a:ST_Coordinate
+element xdr:rowOff KEEP_MEASURE   # a:ST_Coordinate
+
+# xdr:sp: xdr:CT_Shape
+element xdr:sp
+attr xdr:sp macro FORMULA   # xsd:string: a formula naming the macro the object runs
+attr xdr:sp textlink FORMULA   # xsd:string: a formula linking the text to a cell
+attr xdr:sp fLocksText KEEP_BOOL   # xsd:boolean
+attr xdr:sp fPublished KEEP_BOOL   # xsd:boolean
+
+# xdr:spPr: a:CT_ShapeProperties
+element xdr:spPr
+attr xdr:spPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# xdr:style: a:CT_ShapeStyle
+element xdr:style
+
+# xdr:to: xdr:CT_Marker
+element xdr:to
+
+# xdr:twoCellAnchor: xdr:CT_TwoCellAnchor
+element xdr:twoCellAnchor
+attr xdr:twoCellAnchor editAs KEEP_ENUM dml.xdr.ST_EditAs   # xdr:ST_EditAs
+
+# xdr:txBody: a:CT_TextBody
+element xdr:txBody
+
+# xdr:wsDr: xdr:CT_Drawing
+element xdr:wsDr
+
+# xdr:xfrm: a:CT_Transform2D
+element xdr:xfrm
+attr xdr:xfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr xdr:xfrm flipH KEEP_BOOL   # xsd:boolean
+attr xdr:xfrm flipV KEEP_BOOL   # xsd:boolean
+
+# ---- WordprocessingShape and WordprocessingGroup ([MS-ODRAWXML] 2.6, wps and wpg schemas) ----------------------------
+# Their elements carry the DrawingML types named in brackets; the attributes are those types' attributes.
+# wps:wsp: CT_WordprocessingShape; normalEastAsianFlow is xsd:boolean
+element wps:wsp
+attr wps:wsp normalEastAsianFlow KEEP_BOOL   # xsd:boolean
+element wps:cNvPr   # [MS-ODRAWXML] CT_WordprocessingShape/cNvPr (a:CT_NonVisualDrawingProps)
+attr wps:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr wps:cNvPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct
+attr wps:cNvPr descr TEXT   # xsd:string: alternative text
+attr wps:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr wps:cNvPr title TEXT   # xsd:string: title (alternative text)
+element wps:cNvSpPr   # CT_WordprocessingShape/cNvSpPr (a:CT_NonVisualDrawingShapeProps)
+attr wps:cNvSpPr txBox KEEP_BOOL   # xsd:boolean
+element wps:cNvCnPr   # CT_WordprocessingShape/cNvCnPr (a:CT_NonVisualConnectorProperties)
+element wps:spPr   # CT_WordprocessingShape/spPr (a:CT_ShapeProperties)
+attr wps:spPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+element wps:style   # CT_WordprocessingShape/style (a:CT_ShapeStyle)
+element wps:extLst   # CT_WordprocessingShape/extLst (a:CT_OfficeArtExtensionList)
+element wps:bodyPr   # CT_WordprocessingShape/bodyPr (a:CT_TextBodyProperties)
+attr wps:bodyPr rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr wps:bodyPr spcFirstLastPara KEEP_BOOL   # xsd:boolean
+attr wps:bodyPr vertOverflow KEEP_ENUM dml.a.ST_TextVertOverflowType   # a:ST_TextVertOverflowType
+attr wps:bodyPr horzOverflow KEEP_ENUM dml.a.ST_TextHorzOverflowType   # a:ST_TextHorzOverflowType
+attr wps:bodyPr vert KEEP_ENUM dml.a.ST_TextVerticalType   # a:ST_TextVerticalType
+attr wps:bodyPr wrap KEEP_ENUM dml.a.ST_TextWrappingType   # a:ST_TextWrappingType
+attr wps:bodyPr lIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wps:bodyPr tIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wps:bodyPr rIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wps:bodyPr bIns KEEP_MEASURE   # a:ST_Coordinate32
+attr wps:bodyPr numCol KEEP_INT 1..16   # a:ST_TextColumnCount
+attr wps:bodyPr spcCol KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+attr wps:bodyPr rtlCol KEEP_BOOL   # xsd:boolean
+attr wps:bodyPr fromWordArt KEEP_BOOL   # xsd:boolean
+attr wps:bodyPr anchor KEEP_ENUM dml.a.ST_TextAnchoringType   # a:ST_TextAnchoringType
+attr wps:bodyPr anchorCtr KEEP_BOOL   # xsd:boolean
+attr wps:bodyPr forceAA KEEP_BOOL   # xsd:boolean
+attr wps:bodyPr upright KEEP_BOOL   # xsd:boolean
+attr wps:bodyPr compatLnSpc KEEP_BOOL   # xsd:boolean
+# wps:txbx: CT_TextboxInfo, holding w:txbxContent (WordprocessingML); id is xsd:unsignedShort
+element wps:txbx
+attr wps:txbx id KEEP_INT 0..65535   # xsd:unsignedShort
+# wps:linkedTxbx: CT_LinkedTextboxInformation; id and seq are xsd:unsignedShort
+element wps:linkedTxbx
+attr wps:linkedTxbx id KEEP_INT 0..65535   # xsd:unsignedShort
+attr wps:linkedTxbx seq KEEP_INT 0..65535   # xsd:unsignedShort
+# wpg:wgp, wpg:grpSp: CT_WordprocessingGroup (no attributes)
+element wpg:wgp
+element wpg:grpSp
+element wpg:cNvPr   # [MS-ODRAWXML] CT_WordprocessingGroup/cNvPr (a:CT_NonVisualDrawingProps)
+attr wpg:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr wpg:cNvPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct
+attr wpg:cNvPr descr TEXT   # xsd:string: alternative text
+attr wpg:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr wpg:cNvPr title TEXT   # xsd:string: title (alternative text)
+element wpg:cNvGrpSpPr   # CT_WordprocessingGroup/cNvGrpSpPr (a:CT_NonVisualGroupDrawingShapeProps)
+element wpg:grpSpPr   # CT_WordprocessingGroup/grpSpPr (a:CT_GroupShapeProperties)
+attr wpg:grpSpPr bwMode KEEP_ENUM dml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+element wpg:extLst   # CT_WordprocessingGroup/extLst (a:CT_OfficeArtExtensionList)
+# wpg:graphicFrame: CT_GraphicFrame (no attributes)
+element wpg:graphicFrame
+element wpg:cNvFrPr   # CT_GraphicFrame/cNvFrPr (a:CT_NonVisualGraphicFrameProperties)
+element wpg:xfrm   # CT_GraphicFrame/xfrm (a:CT_Transform2D)
+attr wpg:xfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr wpg:xfrm flipH KEEP_BOOL   # xsd:boolean
+attr wpg:xfrm flipV KEEP_BOOL   # xsd:boolean
+
+# ---- DrawingML extensions Office writes in a:extLst and on wp:anchor/wp:inline ([MS-ODRAWXML]) -----------------------
+# a14:useLocalDpi ([MS-ODRAWXML] CT_UseLocalDpi): val is xsd:boolean
+element a14:useLocalDpi
+attr a14:useLocalDpi val KEEP_BOOL   # xsd:boolean
+element a14:hiddenFill   # [MS-ODRAWXML] a14:hiddenFill (a:CT_FillProperties)
+element a14:hiddenLine   # [MS-ODRAWXML] a14:hiddenLine (a:CT_LineProperties)
+attr a14:hiddenLine w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr a14:hiddenLine cap KEEP_ENUM dml.a.ST_LineCap   # a:ST_LineCap
+attr a14:hiddenLine cmpd KEEP_ENUM dml.a.ST_CompoundLine   # a:ST_CompoundLine
+attr a14:hiddenLine algn KEEP_ENUM dml.a.ST_PenAlignment   # a:ST_PenAlignment
+# a16:creationId ([MS-ODRAWXML] CT_CreationId): id is an ST_Guid, regenerated in shape (C9)
+element a16:creationId
+attr a16:creationId id IDENT guid   # s:ST_Guid
+# a16:predDERef ([MS-ODRAWXML] CT_PredecessorDrawingElementReference): pred is an ST_Guid
+element a16:predDERef
+attr a16:predDERef pred IDENT guid   # s:ST_Guid
+# adec:decorative ([MS-ODRAWXML] CT_Decorative): val is xsd:boolean
+element adec:decorative
+attr adec:decorative val KEEP_BOOL   # xsd:boolean
+# thm15:themeFamily ([MS-ODRAWXML] CT_ThemeFamily, in a:extLst of a theme): name is the theme's display name (an
+# xsd:string, scrambled as a:theme/@name is, D9); id and vid are ST_Guid, regenerated in shape (C9).
+element thm15:themeFamily   # [MS-ODRAWXML] CT_ThemeFamily
+attr thm15:themeFamily name TEXT   # xsd:string
+attr thm15:themeFamily id IDENT guid   # s:ST_Guid
+attr thm15:themeFamily vid IDENT guid   # s:ST_Guid
+# wp14:anchorId, wp14:editId ([MS-DOCX] ST_LongHexNumber, 8 hex digits): ids Word assigns; regenerated in shape (C9)
+attr wp:anchor wp14:anchorId IDENT hex   # w14:ST_LongHexNumber
+attr wp:anchor wp14:editId IDENT hex   # w14:ST_LongHexNumber
+attr wp:inline wp14:anchorId IDENT hex   # w14:ST_LongHexNumber
+attr wp:inline wp14:editId IDENT hex   # w14:ST_LongHexNumber
+# wp14:sizeRelH, wp14:sizeRelV ([MS-ODRAWXML] CT_SizeRelH, CT_SizeRelV): relativeFrom is ST_SizeRelFromH / ST_SizeRelFromV
+# ST_SizeRelFromH: the enumeration of [MS-ODRAWXML]
+vocab dml.wp14.ST_SizeRelFromH margin page leftMargin rightMargin insideMargin outsideMargin
+# ST_SizeRelFromV: the enumeration of [MS-ODRAWXML]
+vocab dml.wp14.ST_SizeRelFromV margin page topMargin bottomMargin insideMargin outsideMargin
+element wp14:sizeRelH   # [MS-ODRAWXML] CT_SizeRelH
+attr wp14:sizeRelH relativeFrom KEEP_ENUM dml.wp14.ST_SizeRelFromH   # ST_SizeRelFromH
+element wp14:sizeRelV   # [MS-ODRAWXML] CT_SizeRelV
+attr wp14:sizeRelV relativeFrom KEEP_ENUM dml.wp14.ST_SizeRelFromV   # ST_SizeRelFromV
+# wp14:pctWidth, wp14:pctHeight (a:ST_PositivePercentage), wp14:pctPosHOffset, wp14:pctPosVOffset (a:ST_Percentage)
+element wp14:pctWidth KEEP_MEASURE   # a:ST_PositivePercentage
+element wp14:pctHeight KEEP_MEASURE   # a:ST_PositivePercentage
+element wp14:pctPosHOffset KEEP_MEASURE   # a:ST_Percentage
+element wp14:pctPosVOffset KEEP_MEASURE   # a:ST_Percentage

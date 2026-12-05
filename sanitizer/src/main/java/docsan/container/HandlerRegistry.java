@@ -8,8 +8,10 @@ import docsan.core.Options;
 import docsan.core.RunContext;
 import docsan.core.SanitizeException;
 import docsan.detect.DetectedType;
+import docsan.image.ImageHandler;
 import docsan.leak.KeptTokens;
 import docsan.log.LogCode;
+import docsan.opc.OpcHandler;
 import docsan.report.PartRecord;
 import docsan.report.ReportBuilder;
 import docsan.scramble.ScrambleEngine;
@@ -40,6 +42,15 @@ public final class HandlerRegistry {
         Map<DetectedType, Handler> m = new EnumMap<>(DetectedType.class);
         m.put(DetectedType.TXT, new TxtHandler());
         m.put(DetectedType.ZIP, new ArchiveHandler());
+        // M3-4: an image member of an archive gets a placeholder (D3).
+        m.put(DetectedType.IMAGE, new ImageHandler());
+        // M3-2: every Office package type goes to the package handler; its parts are claimed by part handlers.
+        OpcHandler opc = new OpcHandler();
+        for (DetectedType t : DetectedType.values()) {
+            if (t.office()) {
+                m.put(t, opc);
+            }
+        }
         return new HandlerRegistry(m);
     }
 

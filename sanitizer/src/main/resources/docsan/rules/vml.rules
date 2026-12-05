@@ -1,0 +1,1581 @@
+format 1
+# Shared VML rules (PLAN.md 3i, work item M3-5): VML (v:), the Office VML extensions (o:), Excel client data (x:),
+# Word wrapping and borders (w10:) and the PowerPoint VML extensions (pvml:). Legacy drawings: text boxes and their
+# fallbacks in Word, notes and form controls in Excel, OLE objects everywhere. Loaded through
+# docsan.ooxml.common.DrawingRules, which builds the VML_STYLE kind used below (docsan.ooxml.common.VmlStyle).
+#
+# Source. Elements, attributes and value types are those of the transitional schema files of ISO/IEC 29500-4:2016
+# (ECMA-376 Part 4, 5th edition): vml-main.xsd, vml-officeDrawing.xsd, vml-spreadsheetDrawing.xsd,
+# vml-wordprocessingDrawing.xsd, vml-presentationDrawing.xsd, with shared-commonSimpleTypes.xsd. Every element of
+# those namespaces, and every attribute of its type, has a rule, generated from the schema files and reviewed by
+# hand; the comment after each rule names the schema type and, where the type is a plain string, the meaning
+# Part 4 gives the attribute. Nothing here is taken from the gate's allowlist or written for a fixture.
+#
+# VML types most values as xsd:string and defines their syntax in prose. How a type becomes a kind:
+#   s:ST_TrueFalse, s:ST_TrueFalseBlank and other enumerations   KEEP_ENUM over exactly their values
+#   s:ST_ColorType, and the o:border*color strings              KEEP_COLOR (VML colours, see docsan.rules.Keep)
+#   xsd:decimal, xsd:float, and strings holding one number or measure (opacity, strokeweight, weight, crop*,
+#     gain, gamma, blacklevel, arcsize, extrusion depths and levels, callout distances)   KEEP_MEASURE
+#   xsd:int; xsd:integer (no bound in the schema; Office stores these as 32-bit integers) KEEP_INT
+#   r:ST_RelationshipId                                          KEEP_REF rel
+#   s:ST_Guid                                                    IDENT guid
+#   the style attribute                                          VML_STYLE style: CSS-like declarations, known
+#                                                                property names kept with checked values
+#   strings holding a list of numbers (coordsize, coordorigin, adj, points, from, to, inset, matrix, offsets,
+#     origins, positions, sizes, handle ranges, limo, textboxrect, connection sites, idmap data, colour lists,
+#     dash patterns)                                             VML_STYLE numbers
+#   path commands (v:shape/@path, v:shapetype/@path, v:path/@v)  VML_STYLE path
+#   formulas (v:f/@eqn)                                          VML_STYLE formula
+#   URLs (href, src, o:href, o:althref, sigprovurl)              URL
+#   spreadsheet formulas in client data (x:Fmla*)                FORMULA (exit 70 until M4-2)
+#   field codes (o:FieldCodes)                                   FIELD (built in M3-8 for Word parts; exit 70 elsewhere)
+#   base64 data (o:gfxdata, o:ink/@i)                            BASE64 (exit 70 until built)
+#   ids and references to them (id, type="#id", o:spid, ShapeID, idref, idsrc, ...), titles, alt text, text
+#                                                                TEXT: an id and every reference to it are
+#                                                                scrambled the same way, so they still match
+# A VML_STYLE value that does not pass its grammar's check is scrambled as text, never kept (PLAN.md 2.7).
+
+ns v urn:schemas-microsoft-com:vml
+ns o urn:schemas-microsoft-com:office:office
+ns x urn:schemas-microsoft-com:office:excel
+ns w10 urn:schemas-microsoft-com:office:word
+ns pvml urn:schemas-microsoft-com:office:powerpoint
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+
+# ---- vocabularies ----------------------------------------------------------------------------------------------------
+# ECMA-376 Part 4, x:TextHAlign and x:TextVAlign (xsd:string): the horizontal and vertical text alignments
+# of a control or note, from the values the element descriptions list
+vocab vml.x.TextHAlign Left Center Right Justify Distributed
+# the same, vertical
+vocab vml.x.TextVAlign Top Center Bottom Justify Distributed
+# s:ST_TrueFalse
+vocab vml.s.ST_TrueFalse t f true false
+# o:ST_HrAlign
+vocab vml.o.ST_HrAlign left right center
+# o:ST_DiagramLayout
+vocab vml.o.ST_DiagramLayout 0 1 2 3
+# o:ST_InsetMode
+vocab vml.o.ST_InsetMode auto custom
+# o:ST_ConnectorType
+vocab vml.o.ST_ConnectorType none straight elbow curved
+# o:ST_BWMode
+vocab vml.o.ST_BWMode color auto grayScale lightGrayscale inverseGray grayOutline highContrast black white hide undrawn blackTextAndLines
+# s:ST_TrueFalseBlank
+vocab vml.s.ST_TrueFalseBlank t f true false True False
+# o:ST_ScreenSize
+vocab vml.o.ST_ScreenSize 544,376 640,480 720,512 800,600 1024,768 1152,862
+# v:ST_FillType
+vocab vml.v.ST_FillType solid gradient gradientRadial tile pattern frame
+# v:ST_ImageAspect
+vocab vml.v.ST_ImageAspect ignore atMost atLeast
+# v:ST_FillMethod; a value of several words is matched word by word (list)
+vocab vml.v.ST_FillMethod none linear sigma any
+# v:ST_EditAs
+vocab vml.v.ST_EditAs canvas orgchart radial cycle stacked venn bullseye
+# o:ST_ConnectType
+vocab vml.o.ST_ConnectType none rect segments custom
+# v:ST_ShadowType
+vocab vml.v.ST_ShadowType single double emboss perspective
+# v:ST_StrokeLineStyle
+vocab vml.v.ST_StrokeLineStyle single thinThin thinThick thickThin thickBetweenThin
+# v:ST_StrokeJoinStyle
+vocab vml.v.ST_StrokeJoinStyle round bevel miter
+# v:ST_StrokeEndCap
+vocab vml.v.ST_StrokeEndCap flat square round
+# v:ST_StrokeArrowType
+vocab vml.v.ST_StrokeArrowType none block classic oval diamond open
+# v:ST_StrokeArrowWidth
+vocab vml.v.ST_StrokeArrowWidth narrow medium wide
+# v:ST_StrokeArrowLength
+vocab vml.v.ST_StrokeArrowLength short medium long
+# o:ST_OLEType
+vocab vml.o.ST_OLEType Embed Link
+# o:ST_OLEDrawAspect
+vocab vml.o.ST_OLEDrawAspect Content Icon
+# o:ST_OLEUpdateMode
+vocab vml.o.ST_OLEUpdateMode Always OnCall
+# v:ST_Ext
+vocab vml.v.ST_Ext view edit backwardCompatible
+# o:ST_Angle
+vocab vml.o.ST_Angle any 30 45 60 90 auto
+# o:ST_ExtrusionType
+vocab vml.o.ST_ExtrusionType perspective parallel
+# o:ST_ExtrusionRender
+vocab vml.o.ST_ExtrusionRender solid wireFrame boundingCube
+# o:ST_ExtrusionPlane
+vocab vml.o.ST_ExtrusionPlane XY ZX YZ
+# o:ST_ColorMode
+vocab vml.o.ST_ColorMode auto custom
+# o:ST_FillType
+vocab vml.o.ST_FillType gradientCenter solid pattern tile frame gradientUnscaled gradientRadial gradient background
+# o:ST_RType
+vocab vml.o.ST_RType arc callout connector align
+# o:ST_How
+vocab vml.o.ST_How top middle bottom left center right
+# x:ST_ObjectType
+vocab vml.x.ST_ObjectType Button Checkbox Dialog Drop Edit GBox Label LineA List Movie Note Pict Radio RectA Scroll Spin Shape Group Rect
+# w10:ST_BorderType
+vocab vml.w10.ST_BorderType none single thick double hairline dot dash dotDash dashDotDot triple thinThickSmall thickThinSmall thickBetweenThinSmall thinThick thickThin thickBetweenThin thinThickLarge thickThinLarge thickBetweenThinLarge wave doubleWave dashedSmall dashDotStroked threeDEmboss threeDEngrave HTMLOutset HTMLInset
+# w10:ST_BorderShadow
+vocab vml.w10.ST_BorderShadow t true f false
+# w10:ST_WrapType
+vocab vml.w10.ST_WrapType topAndBottom square none tight through
+# w10:ST_WrapSide
+vocab vml.w10.ST_WrapSide both left right largest
+# w10:ST_HorizontalAnchor
+vocab vml.w10.ST_HorizontalAnchor margin page text char
+# w10:ST_VerticalAnchor
+vocab vml.w10.ST_VerticalAnchor margin page text line
+
+# ---- elements and attributes ---------------------------------------------------------------------------------------
+
+# v:arc: v:CT_Arc
+element v:arc
+attr v:arc id TEXT   # xsd:string
+attr v:arc style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:arc href URL   # xsd:string holding a URL
+attr v:arc target TEXT   # xsd:string
+attr v:arc class TEXT   # xsd:string
+attr v:arc title TEXT   # xsd:string
+attr v:arc alt TEXT   # xsd:string
+attr v:arc coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:arc coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:arc wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:arc print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:spid TEXT   # xsd:string
+attr v:arc o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:arc o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:hrpct KEEP_MEASURE   # xsd:float
+attr v:arc o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:arc o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:arc o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:arc o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:arc o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:arc o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:arc o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:arc o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:arc o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:arc chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:arc filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:arc opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:arc stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:arc strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:arc insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:spt KEEP_MEASURE   # xsd:float
+attr v:arc o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:arc o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:arc o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:arc o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:arc o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:arc o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:arc startAngle KEEP_MEASURE   # xsd:decimal
+attr v:arc endAngle KEEP_MEASURE   # xsd:decimal
+
+# v:background: v:CT_Background
+element v:background
+attr v:background id TEXT   # xsd:string
+attr v:background filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:background fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:background o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:background o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:background o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:background o:targetscreensize KEEP_ENUM vml.o.ST_ScreenSize   # o:ST_ScreenSize
+
+# v:curve: v:CT_Curve
+element v:curve
+attr v:curve id TEXT   # xsd:string
+attr v:curve style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:curve href URL   # xsd:string holding a URL
+attr v:curve target TEXT   # xsd:string
+attr v:curve class TEXT   # xsd:string
+attr v:curve title TEXT   # xsd:string
+attr v:curve alt TEXT   # xsd:string
+attr v:curve coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:curve coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:curve wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:curve print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:spid TEXT   # xsd:string
+attr v:curve o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:curve o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:hrpct KEEP_MEASURE   # xsd:float
+attr v:curve o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:curve o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:curve o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:curve o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:curve o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:curve o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:curve o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:curve o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:curve o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:curve chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:curve filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:curve opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:curve stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:curve strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:curve insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:spt KEEP_MEASURE   # xsd:float
+attr v:curve o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:curve o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:curve o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:curve o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:curve o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:curve o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:curve from VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:curve control1 VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:curve control2 VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:curve to VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# v:f: v:CT_F
+element v:f
+attr v:f eqn VML_STYLE formula   # xsd:string holding a VML formula
+
+# v:fill: v:CT_Fill
+element v:fill
+attr v:fill id TEXT   # xsd:string
+attr v:fill type KEEP_ENUM vml.v.ST_FillType   # v:ST_FillType
+attr v:fill on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:fill color KEEP_COLOR   # s:ST_ColorType
+attr v:fill opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:fill color2 KEEP_COLOR   # s:ST_ColorType
+attr v:fill src URL   # xsd:string holding a URL
+attr v:fill o:href URL   # xsd:string holding a URL
+attr v:fill o:althref URL   # xsd:string holding a URL
+attr v:fill size VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:fill origin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:fill position VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:fill aspect KEEP_ENUM vml.v.ST_ImageAspect   # v:ST_ImageAspect
+attr v:fill colors VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:fill angle KEEP_MEASURE   # xsd:decimal
+attr v:fill alignshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:fill focus VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:fill focussize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:fill focusposition VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:fill method KEEP_ENUM vml.v.ST_FillMethod list   # v:ST_FillMethod
+attr v:fill o:detectmouseclick KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:fill o:title TEXT   # xsd:string
+attr v:fill o:opacity2 KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:fill recolor KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:fill rotate KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:fill r:id KEEP_REF rel   # r:ST_RelationshipId
+attr v:fill o:relid KEEP_REF rel   # r:ST_RelationshipId
+
+# v:formulas: v:CT_Formulas
+element v:formulas
+
+# v:group: v:CT_Group
+element v:group
+attr v:group id TEXT   # xsd:string
+attr v:group style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:group href URL   # xsd:string holding a URL
+attr v:group target TEXT   # xsd:string
+attr v:group class TEXT   # xsd:string
+attr v:group title TEXT   # xsd:string
+attr v:group alt TEXT   # xsd:string
+attr v:group coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:group coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:group wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:group print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:spid TEXT   # xsd:string
+attr v:group o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:group o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:hrpct KEEP_MEASURE   # xsd:float
+attr v:group o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:group o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:group o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:group o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:group o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:group o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:group o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:group o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:group o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:group filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:group fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:group editas KEEP_ENUM vml.v.ST_EditAs   # v:ST_EditAs
+attr v:group o:tableproperties VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:group o:tablelimits VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# v:h: v:CT_H
+element v:h
+attr v:h position VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:h polar VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:h map VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:h invx KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:h invy KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:h switch KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:h xrange VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:h yrange VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:h radiusrange VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# v:handles: v:CT_Handles
+element v:handles
+
+# v:image: v:CT_Image
+element v:image
+attr v:image id TEXT   # xsd:string
+attr v:image style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:image href URL   # xsd:string holding a URL
+attr v:image target TEXT   # xsd:string
+attr v:image class TEXT   # xsd:string
+attr v:image title TEXT   # xsd:string
+attr v:image alt TEXT   # xsd:string
+attr v:image coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:image coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:image wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:image print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:spid TEXT   # xsd:string
+attr v:image o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:image o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:hrpct KEEP_MEASURE   # xsd:float
+attr v:image o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:image o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:image o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:image o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:image o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:image o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:image o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:image o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:image o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:image chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:image filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:image opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:image strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:spt KEEP_MEASURE   # xsd:float
+attr v:image o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:image o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:image o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:image o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:image o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:image o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image src URL   # xsd:string holding a URL
+attr v:image cropleft KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image croptop KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image cropright KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image cropbottom KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image gain KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image blacklevel KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image gamma KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:image grayscale KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:image bilevel KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# v:imagedata: v:CT_ImageData
+element v:imagedata
+attr v:imagedata id TEXT   # xsd:string
+attr v:imagedata src URL   # xsd:string holding a URL
+attr v:imagedata cropleft KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:imagedata croptop KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:imagedata cropright KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:imagedata cropbottom KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:imagedata gain KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:imagedata blacklevel KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:imagedata gamma KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:imagedata grayscale KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:imagedata bilevel KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:imagedata chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:imagedata embosscolor KEEP_COLOR   # s:ST_ColorType
+attr v:imagedata recolortarget KEEP_COLOR   # s:ST_ColorType
+attr v:imagedata o:href URL   # xsd:string holding a URL
+attr v:imagedata o:althref URL   # xsd:string holding a URL
+attr v:imagedata o:title TEXT   # xsd:string
+attr v:imagedata o:oleid KEEP_MEASURE   # xsd:float
+attr v:imagedata o:detectmouseclick KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:imagedata o:movie KEEP_MEASURE   # xsd:float
+attr v:imagedata o:relid KEEP_REF rel   # r:ST_RelationshipId
+attr v:imagedata r:id KEEP_REF rel   # r:ST_RelationshipId
+attr v:imagedata r:pict KEEP_REF rel   # r:ST_RelationshipId
+attr v:imagedata r:href KEEP_REF rel   # r:ST_RelationshipId
+
+# v:line: v:CT_Line
+element v:line
+attr v:line id TEXT   # xsd:string
+attr v:line style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:line href URL   # xsd:string holding a URL
+attr v:line target TEXT   # xsd:string
+attr v:line class TEXT   # xsd:string
+attr v:line title TEXT   # xsd:string
+attr v:line alt TEXT   # xsd:string
+attr v:line coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:line coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:line wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:line print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:spid TEXT   # xsd:string
+attr v:line o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:line o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:hrpct KEEP_MEASURE   # xsd:float
+attr v:line o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:line o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:line o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:line o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:line o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:line o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:line o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:line o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:line o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:line chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:line filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:line opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:line stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:line strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:line insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:spt KEEP_MEASURE   # xsd:float
+attr v:line o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:line o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:line o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:line o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:line o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:line o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:line from VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:line to VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# v:oval: v:CT_Oval
+element v:oval
+attr v:oval id TEXT   # xsd:string
+attr v:oval style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:oval href URL   # xsd:string holding a URL
+attr v:oval target TEXT   # xsd:string
+attr v:oval class TEXT   # xsd:string
+attr v:oval title TEXT   # xsd:string
+attr v:oval alt TEXT   # xsd:string
+attr v:oval coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:oval coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:oval wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:oval print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:spid TEXT   # xsd:string
+attr v:oval o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:oval o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:hrpct KEEP_MEASURE   # xsd:float
+attr v:oval o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:oval o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:oval o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:oval o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:oval o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:oval o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:oval o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:oval o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:oval o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:oval chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:oval filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:oval opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:oval stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:oval strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:oval insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:spt KEEP_MEASURE   # xsd:float
+attr v:oval o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:oval o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:oval o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:oval o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:oval o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:oval o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:oval o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# v:path: v:CT_Path
+element v:path
+attr v:path id TEXT   # xsd:string
+attr v:path v VML_STYLE path   # xsd:string holding VML path commands
+attr v:path limo VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:path textboxrect VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:path fillok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:path strokeok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:path shadowok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:path arrowok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:path gradientshapeok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:path textpathok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:path insetpenok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:path o:connecttype KEEP_ENUM vml.o.ST_ConnectType   # o:ST_ConnectType
+attr v:path o:connectlocs VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:path o:connectangles VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:path o:extrusionok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# v:polyline: v:CT_PolyLine
+element v:polyline
+attr v:polyline id TEXT   # xsd:string
+attr v:polyline style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:polyline href URL   # xsd:string holding a URL
+attr v:polyline target TEXT   # xsd:string
+attr v:polyline class TEXT   # xsd:string
+attr v:polyline title TEXT   # xsd:string
+attr v:polyline alt TEXT   # xsd:string
+attr v:polyline coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:polyline coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:polyline wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:polyline print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:spid TEXT   # xsd:string
+attr v:polyline o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:polyline o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:hrpct KEEP_MEASURE   # xsd:float
+attr v:polyline o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:polyline o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:polyline o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:polyline o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:polyline o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:polyline o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:polyline o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:polyline o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:polyline o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:polyline chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:polyline filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:polyline opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:polyline stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:polyline strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:polyline insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:spt KEEP_MEASURE   # xsd:float
+attr v:polyline o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:polyline o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:polyline o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:polyline o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:polyline o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:polyline o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:polyline points VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# v:rect: v:CT_Rect
+element v:rect
+attr v:rect id TEXT   # xsd:string
+attr v:rect style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:rect href URL   # xsd:string holding a URL
+attr v:rect target TEXT   # xsd:string
+attr v:rect class TEXT   # xsd:string
+attr v:rect title TEXT   # xsd:string
+attr v:rect alt TEXT   # xsd:string
+attr v:rect coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:rect coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:rect wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:rect print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:spid TEXT   # xsd:string
+attr v:rect o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:rect o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:hrpct KEEP_MEASURE   # xsd:float
+attr v:rect o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:rect o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:rect o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:rect o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:rect o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:rect o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:rect o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:rect o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:rect o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:rect chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:rect filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:rect opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:rect stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:rect strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:rect insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:spt KEEP_MEASURE   # xsd:float
+attr v:rect o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:rect o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:rect o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:rect o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:rect o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:rect o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:rect o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# v:roundrect: v:CT_RoundRect
+element v:roundrect
+attr v:roundrect id TEXT   # xsd:string
+attr v:roundrect style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:roundrect href URL   # xsd:string holding a URL
+attr v:roundrect target TEXT   # xsd:string
+attr v:roundrect class TEXT   # xsd:string
+attr v:roundrect title TEXT   # xsd:string
+attr v:roundrect alt TEXT   # xsd:string
+attr v:roundrect coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:roundrect coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:roundrect wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:roundrect print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:spid TEXT   # xsd:string
+attr v:roundrect o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:roundrect o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:hrpct KEEP_MEASURE   # xsd:float
+attr v:roundrect o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:roundrect o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:roundrect o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:roundrect o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:roundrect o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:roundrect o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:roundrect o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:roundrect o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:roundrect o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:roundrect chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:roundrect filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:roundrect opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:roundrect stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:roundrect strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:roundrect insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:spt KEEP_MEASURE   # xsd:float
+attr v:roundrect o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:roundrect o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:roundrect o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:roundrect o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:roundrect o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:roundrect o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:roundrect arcsize KEEP_MEASURE   # xsd:string holding one VML number or measure
+
+# v:shadow: v:CT_Shadow
+element v:shadow
+attr v:shadow id TEXT   # xsd:string
+attr v:shadow on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shadow type KEEP_ENUM vml.v.ST_ShadowType   # v:ST_ShadowType
+attr v:shadow obscured KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shadow color KEEP_COLOR   # s:ST_ColorType
+attr v:shadow opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:shadow offset VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shadow color2 KEEP_COLOR   # s:ST_ColorType
+attr v:shadow offset2 VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shadow origin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shadow matrix VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# v:shape: v:CT_Shape
+element v:shape
+attr v:shape id TEXT   # xsd:string
+attr v:shape style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:shape href URL   # xsd:string holding a URL
+attr v:shape target TEXT   # xsd:string
+attr v:shape class TEXT   # xsd:string
+attr v:shape title TEXT   # xsd:string
+attr v:shape alt TEXT   # xsd:string
+attr v:shape coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shape coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shape wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shape print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:spid TEXT   # xsd:string
+attr v:shape o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:shape o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:hrpct KEEP_MEASURE   # xsd:float
+attr v:shape o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:shape o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shape o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shape o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shape o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shape o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:shape o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:shape o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:shape o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:shape chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:shape filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:shape opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:shape stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:shape strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:shape insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:spt KEEP_MEASURE   # xsd:float
+attr v:shape o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:shape o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:shape o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:shape o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:shape o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:shape o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shape type TEXT   # xsd:string
+attr v:shape adj VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shape path VML_STYLE path   # xsd:string holding VML path commands
+attr v:shape o:gfxdata BASE64   # xsd:base64Binary
+attr v:shape equationxml TEXT   # xsd:string
+
+# v:shapetype: v:CT_Shapetype
+element v:shapetype
+attr v:shapetype id TEXT   # xsd:string
+attr v:shapetype style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:shapetype href URL   # xsd:string holding a URL
+attr v:shapetype target TEXT   # xsd:string
+attr v:shapetype class TEXT   # xsd:string
+attr v:shapetype title TEXT   # xsd:string
+attr v:shapetype alt TEXT   # xsd:string
+attr v:shapetype coordsize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shapetype coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shapetype wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shapetype print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:spid TEXT   # xsd:string
+attr v:shapetype o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:shapetype o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:button KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:userhidden KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:bullet KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:hr KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:hrstd KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:hrnoshade KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:hrpct KEEP_MEASURE   # xsd:float
+attr v:shapetype o:hralign KEEP_ENUM vml.o.ST_HrAlign   # o:ST_HrAlign
+attr v:shapetype o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:allowoverlap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:userdrawn KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:bordertopcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shapetype o:borderleftcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shapetype o:borderbottomcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shapetype o:borderrightcolor KEEP_COLOR   # xsd:string holding a VML colour
+attr v:shapetype o:dgmlayout KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:shapetype o:dgmnodekind KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr v:shapetype o:dgmlayoutmru KEEP_ENUM vml.o.ST_DiagramLayout   # o:ST_DiagramLayout
+attr v:shapetype o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+attr v:shapetype chromakey KEEP_COLOR   # s:ST_ColorType
+attr v:shapetype filled KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype fillcolor KEEP_COLOR   # s:ST_ColorType
+attr v:shapetype opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:shapetype stroked KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype strokecolor KEEP_COLOR   # s:ST_ColorType
+attr v:shapetype strokeweight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:shapetype insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:spt KEEP_MEASURE   # xsd:float
+attr v:shapetype o:connectortype KEEP_ENUM vml.o.ST_ConnectorType   # o:ST_ConnectorType
+attr v:shapetype o:bwmode KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:shapetype o:bwpure KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:shapetype o:bwnormal KEEP_ENUM vml.o.ST_BWMode   # o:ST_BWMode
+attr v:shapetype o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:oleicon KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:ole KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr v:shapetype o:preferrelative KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:cliptowrap KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:shapetype adj VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:shapetype path VML_STYLE path   # xsd:string holding VML path commands
+attr v:shapetype o:master TEXT   # xsd:string
+
+# v:stroke: v:CT_Stroke
+element v:stroke
+attr v:stroke id TEXT   # xsd:string
+attr v:stroke on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:stroke weight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:stroke color KEEP_COLOR   # s:ST_ColorType
+attr v:stroke opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr v:stroke linestyle KEEP_ENUM vml.v.ST_StrokeLineStyle   # v:ST_StrokeLineStyle
+attr v:stroke miterlimit KEEP_MEASURE   # xsd:decimal
+attr v:stroke joinstyle KEEP_ENUM vml.v.ST_StrokeJoinStyle   # v:ST_StrokeJoinStyle
+attr v:stroke endcap KEEP_ENUM vml.v.ST_StrokeEndCap   # v:ST_StrokeEndCap
+attr v:stroke dashstyle VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:stroke filltype KEEP_ENUM vml.v.ST_FillType   # v:ST_FillType
+attr v:stroke src URL   # xsd:string holding a URL
+attr v:stroke imageaspect KEEP_ENUM vml.v.ST_ImageAspect   # v:ST_ImageAspect
+attr v:stroke imagesize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:stroke imagealignshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:stroke color2 KEEP_COLOR   # s:ST_ColorType
+attr v:stroke startarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr v:stroke startarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr v:stroke startarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr v:stroke endarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr v:stroke endarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr v:stroke endarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr v:stroke o:href URL   # xsd:string holding a URL
+attr v:stroke o:althref URL   # xsd:string holding a URL
+attr v:stroke o:title TEXT   # xsd:string
+attr v:stroke o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:stroke r:id KEEP_REF rel   # r:ST_RelationshipId
+attr v:stroke insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:stroke o:relid KEEP_REF rel   # r:ST_RelationshipId
+
+# v:textbox: v:CT_Textbox
+element v:textbox
+attr v:textbox id TEXT   # xsd:string
+attr v:textbox style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:textbox inset VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr v:textbox o:singleclick KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:textbox o:insetmode KEEP_ENUM vml.o.ST_InsetMode   # o:ST_InsetMode
+
+# v:textpath: v:CT_TextPath
+element v:textpath
+attr v:textpath id TEXT   # xsd:string
+attr v:textpath style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr v:textpath on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:textpath fitshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:textpath fitpath KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:textpath trim KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:textpath xscale KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr v:textpath string TEXT   # xsd:string
+
+# o:FieldCodes: xsd:string
+element o:FieldCodes FIELD   # xsd:string holding field codes
+
+# o:LinkType: o:ST_OLELinkType
+element o:LinkType TEXT   # o:ST_OLELinkType
+
+# o:LockedField: s:ST_TrueFalseBlank
+element o:LockedField KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# o:OLEObject: o:CT_OLEObject
+element o:OLEObject
+attr o:OLEObject Type KEEP_ENUM vml.o.ST_OLEType   # o:ST_OLEType
+attr o:OLEObject ProgID TEXT   # xsd:string
+attr o:OLEObject ShapeID TEXT   # xsd:string
+attr o:OLEObject DrawAspect KEEP_ENUM vml.o.ST_OLEDrawAspect   # o:ST_OLEDrawAspect
+attr o:OLEObject ObjectID TEXT   # xsd:string
+attr o:OLEObject r:id KEEP_REF rel   # r:ST_RelationshipId
+attr o:OLEObject UpdateMode KEEP_ENUM vml.o.ST_OLEUpdateMode   # o:ST_OLEUpdateMode
+
+# o:bottom: o:CT_StrokeChild
+element o:bottom
+attr o:bottom v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:bottom on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:bottom weight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:bottom color KEEP_COLOR   # s:ST_ColorType
+attr o:bottom color2 KEEP_COLOR   # s:ST_ColorType
+attr o:bottom opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:bottom linestyle KEEP_ENUM vml.v.ST_StrokeLineStyle   # v:ST_StrokeLineStyle
+attr o:bottom miterlimit KEEP_MEASURE   # xsd:decimal
+attr o:bottom joinstyle KEEP_ENUM vml.v.ST_StrokeJoinStyle   # v:ST_StrokeJoinStyle
+attr o:bottom endcap KEEP_ENUM vml.v.ST_StrokeEndCap   # v:ST_StrokeEndCap
+attr o:bottom dashstyle VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:bottom insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:bottom filltype KEEP_ENUM vml.v.ST_FillType   # v:ST_FillType
+attr o:bottom src URL   # xsd:string holding a URL
+attr o:bottom imageaspect KEEP_ENUM vml.v.ST_ImageAspect   # v:ST_ImageAspect
+attr o:bottom imagesize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:bottom imagealignshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:bottom startarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:bottom startarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:bottom startarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:bottom endarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:bottom endarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:bottom endarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:bottom o:href URL   # xsd:string holding a URL
+attr o:bottom o:althref URL   # xsd:string holding a URL
+attr o:bottom o:title TEXT   # xsd:string
+attr o:bottom o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:callout: o:CT_Callout
+element o:callout
+attr o:callout v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:callout on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:callout type TEXT   # xsd:string
+attr o:callout gap KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:callout angle KEEP_ENUM vml.o.ST_Angle   # o:ST_Angle
+attr o:callout dropauto KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:callout drop TEXT   # o:ST_CalloutDrop
+attr o:callout distance KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:callout lengthspecified KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:callout length KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:callout accentbar KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:callout textborder KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:callout minusx KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:callout minusy KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:clippath: o:CT_ClipPath
+element o:clippath
+attr o:clippath o:v VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# o:colormenu: o:CT_ColorMenu
+element o:colormenu
+attr o:colormenu v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:colormenu strokecolor KEEP_COLOR   # s:ST_ColorType
+attr o:colormenu fillcolor KEEP_COLOR   # s:ST_ColorType
+attr o:colormenu shadowcolor KEEP_COLOR   # s:ST_ColorType
+attr o:colormenu extrusioncolor KEEP_COLOR   # s:ST_ColorType
+
+# o:colormru: o:CT_ColorMru
+element o:colormru
+attr o:colormru v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:colormru colors VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# o:column: o:CT_StrokeChild
+element o:column
+attr o:column v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:column on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:column weight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:column color KEEP_COLOR   # s:ST_ColorType
+attr o:column color2 KEEP_COLOR   # s:ST_ColorType
+attr o:column opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:column linestyle KEEP_ENUM vml.v.ST_StrokeLineStyle   # v:ST_StrokeLineStyle
+attr o:column miterlimit KEEP_MEASURE   # xsd:decimal
+attr o:column joinstyle KEEP_ENUM vml.v.ST_StrokeJoinStyle   # v:ST_StrokeJoinStyle
+attr o:column endcap KEEP_ENUM vml.v.ST_StrokeEndCap   # v:ST_StrokeEndCap
+attr o:column dashstyle VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:column insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:column filltype KEEP_ENUM vml.v.ST_FillType   # v:ST_FillType
+attr o:column src URL   # xsd:string holding a URL
+attr o:column imageaspect KEEP_ENUM vml.v.ST_ImageAspect   # v:ST_ImageAspect
+attr o:column imagesize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:column imagealignshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:column startarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:column startarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:column startarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:column endarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:column endarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:column endarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:column o:href URL   # xsd:string holding a URL
+attr o:column o:althref URL   # xsd:string holding a URL
+attr o:column o:title TEXT   # xsd:string
+attr o:column o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:complex: o:CT_Complex
+element o:complex
+attr o:complex v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+
+# o:diagram: o:CT_Diagram
+element o:diagram
+attr o:diagram v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:diagram dgmstyle KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr o:diagram autoformat KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:diagram reverse KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:diagram autolayout KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:diagram dgmscalex KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr o:diagram dgmscaley KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr o:diagram dgmfontsize KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr o:diagram constrainbounds VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:diagram dgmbasetextscale KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+
+# o:entry: o:CT_Entry
+element o:entry
+attr o:entry new KEEP_INT -2147483648..2147483647   # xsd:int
+attr o:entry old KEEP_INT -2147483648..2147483647   # xsd:int
+
+# o:equationxml: o:CT_EquationXml
+element o:equationxml
+attr o:equationxml contentType TEXT   # o:ST_AlternateMathContentType
+
+# o:extrusion: o:CT_Extrusion
+element o:extrusion
+attr o:extrusion v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:extrusion on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:extrusion type KEEP_ENUM vml.o.ST_ExtrusionType   # o:ST_ExtrusionType
+attr o:extrusion render KEEP_ENUM vml.o.ST_ExtrusionRender   # o:ST_ExtrusionRender
+attr o:extrusion viewpointorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:extrusion viewpoint VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:extrusion plane KEEP_ENUM vml.o.ST_ExtrusionPlane   # o:ST_ExtrusionPlane
+attr o:extrusion skewangle KEEP_MEASURE   # xsd:float
+attr o:extrusion skewamt KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion foredepth KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion backdepth KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion orientation VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:extrusion orientationangle KEEP_MEASURE   # xsd:float
+attr o:extrusion lockrotationcenter KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:extrusion autorotationcenter KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:extrusion rotationcenter VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:extrusion rotationangle VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:extrusion colormode KEEP_ENUM vml.o.ST_ColorMode   # o:ST_ColorMode
+attr o:extrusion color KEEP_COLOR   # s:ST_ColorType
+attr o:extrusion shininess KEEP_MEASURE   # xsd:float
+attr o:extrusion specularity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion diffusity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion metal KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:extrusion edge KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion facet KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion lightface KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:extrusion brightness KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion lightposition VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:extrusion lightlevel KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion lightharsh KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:extrusion lightposition2 VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:extrusion lightlevel2 KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:extrusion lightharsh2 KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:fill: o:CT_Fill
+element o:fill
+attr o:fill v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:fill type KEEP_ENUM vml.o.ST_FillType   # o:ST_FillType
+
+# o:idmap: o:CT_IdMap
+element o:idmap
+attr o:idmap v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:idmap data VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# o:ink: o:CT_Ink
+element o:ink
+attr o:ink i BASE64   # xsd:string holding ink data in base64
+attr o:ink annotation KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:ink contentType TEXT   # o:ST_ContentType
+
+# o:left: o:CT_StrokeChild
+element o:left
+attr o:left v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:left on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:left weight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:left color KEEP_COLOR   # s:ST_ColorType
+attr o:left color2 KEEP_COLOR   # s:ST_ColorType
+attr o:left opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:left linestyle KEEP_ENUM vml.v.ST_StrokeLineStyle   # v:ST_StrokeLineStyle
+attr o:left miterlimit KEEP_MEASURE   # xsd:decimal
+attr o:left joinstyle KEEP_ENUM vml.v.ST_StrokeJoinStyle   # v:ST_StrokeJoinStyle
+attr o:left endcap KEEP_ENUM vml.v.ST_StrokeEndCap   # v:ST_StrokeEndCap
+attr o:left dashstyle VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:left insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:left filltype KEEP_ENUM vml.v.ST_FillType   # v:ST_FillType
+attr o:left src URL   # xsd:string holding a URL
+attr o:left imageaspect KEEP_ENUM vml.v.ST_ImageAspect   # v:ST_ImageAspect
+attr o:left imagesize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:left imagealignshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:left startarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:left startarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:left startarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:left endarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:left endarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:left endarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:left o:href URL   # xsd:string holding a URL
+attr o:left o:althref URL   # xsd:string holding a URL
+attr o:left o:title TEXT   # xsd:string
+attr o:left o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:lock: o:CT_Lock
+element o:lock
+attr o:lock v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:lock position VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:lock selection KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock grouping KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock ungrouping KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock rotation KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock cropping KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock verticies KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock adjusthandles KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock text KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock aspectratio KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:lock shapetype KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:proxy: o:CT_Proxy
+element o:proxy
+attr o:proxy start KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr o:proxy end KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+attr o:proxy idref TEXT   # xsd:string
+attr o:proxy connectloc KEEP_INT -2147483648..2147483647   # xsd:int
+
+# o:r: o:CT_R
+element o:r
+attr o:r id TEXT   # xsd:string
+attr o:r type KEEP_ENUM vml.o.ST_RType   # o:ST_RType
+attr o:r how KEEP_ENUM vml.o.ST_How   # o:ST_How
+attr o:r idref TEXT   # xsd:string
+
+# o:regrouptable: o:CT_RegroupTable
+element o:regrouptable
+attr o:regrouptable v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+
+# o:rel: o:CT_Relation
+element o:rel
+attr o:rel v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:rel idsrc TEXT   # xsd:string
+attr o:rel iddest TEXT   # xsd:string
+attr o:rel idcntr TEXT   # xsd:string
+
+# o:relationtable: o:CT_RelationTable
+element o:relationtable
+attr o:relationtable v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+
+# o:right: o:CT_StrokeChild
+element o:right
+attr o:right v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:right on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:right weight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:right color KEEP_COLOR   # s:ST_ColorType
+attr o:right color2 KEEP_COLOR   # s:ST_ColorType
+attr o:right opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:right linestyle KEEP_ENUM vml.v.ST_StrokeLineStyle   # v:ST_StrokeLineStyle
+attr o:right miterlimit KEEP_MEASURE   # xsd:decimal
+attr o:right joinstyle KEEP_ENUM vml.v.ST_StrokeJoinStyle   # v:ST_StrokeJoinStyle
+attr o:right endcap KEEP_ENUM vml.v.ST_StrokeEndCap   # v:ST_StrokeEndCap
+attr o:right dashstyle VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:right insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:right filltype KEEP_ENUM vml.v.ST_FillType   # v:ST_FillType
+attr o:right src URL   # xsd:string holding a URL
+attr o:right imageaspect KEEP_ENUM vml.v.ST_ImageAspect   # v:ST_ImageAspect
+attr o:right imagesize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:right imagealignshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:right startarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:right startarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:right startarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:right endarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:right endarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:right endarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:right o:href URL   # xsd:string holding a URL
+attr o:right o:althref URL   # xsd:string holding a URL
+attr o:right o:title TEXT   # xsd:string
+attr o:right o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:rules: o:CT_Rules
+element o:rules
+attr o:rules v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+
+# o:shapedefaults: o:CT_ShapeDefaults
+element o:shapedefaults
+attr o:shapedefaults v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:shapedefaults spidmax KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
+attr o:shapedefaults style VML_STYLE style   # xsd:string holding CSS-like declarations
+attr o:shapedefaults fill KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:shapedefaults fillcolor KEEP_COLOR   # s:ST_ColorType
+attr o:shapedefaults stroke KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:shapedefaults strokecolor KEEP_COLOR   # s:ST_ColorType
+attr o:shapedefaults o:allowincell KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# o:shapelayout: o:CT_ShapeLayout
+element o:shapelayout
+attr o:shapelayout v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+
+# o:signatureline: o:CT_SignatureLine
+element o:signatureline
+attr o:signatureline v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:signatureline issignatureline KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:signatureline id IDENT guid   # s:ST_Guid
+attr o:signatureline provid IDENT guid   # s:ST_Guid
+attr o:signatureline signinginstructionsset KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:signatureline allowcomments KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:signatureline showsigndate KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:signatureline o:suggestedsigner TEXT   # xsd:string
+attr o:signatureline o:suggestedsigner2 TEXT   # xsd:string
+attr o:signatureline o:suggestedsigneremail TEXT   # xsd:string
+attr o:signatureline signinginstructions TEXT   # xsd:string
+attr o:signatureline addlxml TEXT   # xsd:string
+attr o:signatureline sigprovurl URL   # xsd:string holding a URL
+
+# o:skew: o:CT_Skew
+element o:skew
+attr o:skew v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:skew id TEXT   # xsd:string
+attr o:skew on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:skew offset VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:skew origin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:skew matrix VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# o:top: o:CT_StrokeChild
+element o:top
+attr o:top v:ext KEEP_ENUM vml.v.ST_Ext   # v:ST_Ext
+attr o:top on KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:top weight KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:top color KEEP_COLOR   # s:ST_ColorType
+attr o:top color2 KEEP_COLOR   # s:ST_ColorType
+attr o:top opacity KEEP_MEASURE   # xsd:string holding one VML number or measure
+attr o:top linestyle KEEP_ENUM vml.v.ST_StrokeLineStyle   # v:ST_StrokeLineStyle
+attr o:top miterlimit KEEP_MEASURE   # xsd:decimal
+attr o:top joinstyle KEEP_ENUM vml.v.ST_StrokeJoinStyle   # v:ST_StrokeJoinStyle
+attr o:top endcap KEEP_ENUM vml.v.ST_StrokeEndCap   # v:ST_StrokeEndCap
+attr o:top dashstyle VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:top insetpen KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:top filltype KEEP_ENUM vml.v.ST_FillType   # v:ST_FillType
+attr o:top src URL   # xsd:string holding a URL
+attr o:top imageaspect KEEP_ENUM vml.v.ST_ImageAspect   # v:ST_ImageAspect
+attr o:top imagesize VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+attr o:top imagealignshape KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+attr o:top startarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:top startarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:top startarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:top endarrow KEEP_ENUM vml.v.ST_StrokeArrowType   # v:ST_StrokeArrowType
+attr o:top endarrowwidth KEEP_ENUM vml.v.ST_StrokeArrowWidth   # v:ST_StrokeArrowWidth
+attr o:top endarrowlength KEEP_ENUM vml.v.ST_StrokeArrowLength   # v:ST_StrokeArrowLength
+attr o:top o:href URL   # xsd:string holding a URL
+attr o:top o:althref URL   # xsd:string holding a URL
+attr o:top o:title TEXT   # xsd:string
+attr o:top o:forcedash KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
+
+# x:Accel: xsd:integer
+element x:Accel NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:Accel2: xsd:integer
+element x:Accel2 NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:Anchor: xsd:string
+element x:Anchor VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# x:AutoFill: s:ST_TrueFalseBlank
+element x:AutoFill KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:AutoLine: s:ST_TrueFalseBlank
+element x:AutoLine KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:AutoPict: s:ST_TrueFalseBlank
+element x:AutoPict KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:AutoScale: s:ST_TrueFalseBlank
+element x:AutoScale KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:CF: x:ST_CF
+element x:CF TEXT   # x:ST_CF
+
+# x:Camera: s:ST_TrueFalseBlank
+element x:Camera KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Cancel: s:ST_TrueFalseBlank
+element x:Cancel KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Checked: xsd:integer
+element x:Checked NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:ClientData: x:CT_ClientData
+element x:ClientData
+attr x:ClientData ObjectType KEEP_ENUM vml.x.ST_ObjectType   # x:ST_ObjectType
+
+# x:ColHidden: s:ST_TrueFalseBlank
+element x:ColHidden KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Colored: s:ST_TrueFalseBlank
+element x:Colored KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Column: xsd:integer
+element x:Column KEEP_INT 0..16383   # xsd:integer: the zero-based column of the anchoring cell, within the SpreadsheetML grid
+
+# x:DDE: s:ST_TrueFalseBlank
+element x:DDE KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Default: s:ST_TrueFalseBlank
+element x:Default KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:DefaultSize: s:ST_TrueFalseBlank
+element x:DefaultSize KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Disabled: s:ST_TrueFalseBlank
+element x:Disabled KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Dismiss: s:ST_TrueFalseBlank
+element x:Dismiss KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:DropLines: xsd:integer
+element x:DropLines NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:DropStyle: xsd:string
+element x:DropStyle TEXT   # xsd:string
+
+# x:Dx: xsd:integer
+element x:Dx NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:FirstButton: s:ST_TrueFalseBlank
+element x:FirstButton KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:FmlaGroup: xsd:string
+element x:FmlaGroup FORMULA   # xsd:string holding a spreadsheet formula
+
+# x:FmlaLink: xsd:string
+element x:FmlaLink FORMULA   # xsd:string holding a spreadsheet formula
+
+# x:FmlaMacro: xsd:string
+element x:FmlaMacro FORMULA   # xsd:string holding a spreadsheet formula
+
+# x:FmlaPict: xsd:string
+element x:FmlaPict FORMULA   # xsd:string holding a spreadsheet formula
+
+# x:FmlaRange: xsd:string
+element x:FmlaRange FORMULA   # xsd:string holding a spreadsheet formula
+
+# x:FmlaTxbx: xsd:string
+element x:FmlaTxbx FORMULA   # xsd:string holding a spreadsheet formula
+
+# x:Help: s:ST_TrueFalseBlank
+element x:Help KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Horiz: s:ST_TrueFalseBlank
+element x:Horiz KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Inc: xsd:integer
+element x:Inc NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:JustLastX: s:ST_TrueFalseBlank
+element x:JustLastX KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:LCT: xsd:string
+element x:LCT TEXT   # xsd:string
+
+# x:ListItem: xsd:string
+element x:ListItem TEXT   # xsd:string
+
+# x:LockText: s:ST_TrueFalseBlank
+element x:LockText KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Locked: s:ST_TrueFalseBlank
+element x:Locked KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:MapOCX: s:ST_TrueFalseBlank
+element x:MapOCX KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Max: xsd:integer
+element x:Max NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:Min: xsd:integer
+element x:Min NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:MoveWithCells: s:ST_TrueFalseBlank
+element x:MoveWithCells KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:MultiLine: s:ST_TrueFalseBlank
+element x:MultiLine KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:MultiSel: xsd:string
+element x:MultiSel VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
+
+# x:NoThreeD: s:ST_TrueFalseBlank
+element x:NoThreeD KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:NoThreeD2: s:ST_TrueFalseBlank
+element x:NoThreeD2 KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Page: xsd:integer
+element x:Page NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:PrintObject: s:ST_TrueFalseBlank
+element x:PrintObject KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:RecalcAlways: s:ST_TrueFalseBlank
+element x:RecalcAlways KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Row: xsd:integer
+element x:Row KEEP_INT 0..1048575   # xsd:integer: the zero-based row of the anchoring cell, within the SpreadsheetML grid
+
+# x:RowHidden: s:ST_TrueFalseBlank
+element x:RowHidden KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:ScriptExtended: xsd:string
+element x:ScriptExtended TEXT   # xsd:string
+
+# x:ScriptLanguage: xsd:nonNegativeInteger
+element x:ScriptLanguage NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:ScriptLocation: xsd:nonNegativeInteger
+element x:ScriptLocation NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:ScriptText: xsd:string
+element x:ScriptText TEXT   # xsd:string
+
+# x:SecretEdit: s:ST_TrueFalseBlank
+element x:SecretEdit KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Sel: xsd:integer
+element x:Sel NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:SelType: xsd:string
+element x:SelType TEXT   # xsd:string
+
+# x:SizeWithCells: s:ST_TrueFalseBlank
+element x:SizeWithCells KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:TextHAlign: xsd:string
+element x:TextHAlign KEEP_ENUM vml.x.TextHAlign   # xsd:string holding one of the values Part 4 lists
+
+# x:TextVAlign: xsd:string
+element x:TextVAlign KEEP_ENUM vml.x.TextVAlign   # xsd:string holding one of the values Part 4 lists
+
+# x:UIObj: s:ST_TrueFalseBlank
+element x:UIObj KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:VScroll: s:ST_TrueFalseBlank
+element x:VScroll KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:VTEdit: xsd:integer
+element x:VTEdit NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:Val: xsd:integer
+element x:Val NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# x:ValidIds: s:ST_TrueFalseBlank
+element x:ValidIds KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:Visible: s:ST_TrueFalseBlank
+element x:Visible KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
+
+# x:WidthMin: xsd:integer
+element x:WidthMin NUMBER_DATA   # xsd:integer: the author's setting of a form control, no bound in the schema: data
+
+# w10:anchorlock: w10:CT_AnchorLock
+element w10:anchorlock
+
+# w10:borderbottom: w10:CT_Border
+element w10:borderbottom
+attr w10:borderbottom type KEEP_ENUM vml.w10.ST_BorderType   # w10:ST_BorderType
+attr w10:borderbottom width KEEP_INT 1..2147483647   # xsd:positiveInteger; Office stores it as a 32-bit integer
+attr w10:borderbottom shadow KEEP_ENUM vml.w10.ST_BorderShadow   # w10:ST_BorderShadow
+
+# w10:borderleft: w10:CT_Border
+element w10:borderleft
+attr w10:borderleft type KEEP_ENUM vml.w10.ST_BorderType   # w10:ST_BorderType
+attr w10:borderleft width KEEP_INT 1..2147483647   # xsd:positiveInteger; Office stores it as a 32-bit integer
+attr w10:borderleft shadow KEEP_ENUM vml.w10.ST_BorderShadow   # w10:ST_BorderShadow
+
+# w10:borderright: w10:CT_Border
+element w10:borderright
+attr w10:borderright type KEEP_ENUM vml.w10.ST_BorderType   # w10:ST_BorderType
+attr w10:borderright width KEEP_INT 1..2147483647   # xsd:positiveInteger; Office stores it as a 32-bit integer
+attr w10:borderright shadow KEEP_ENUM vml.w10.ST_BorderShadow   # w10:ST_BorderShadow
+
+# w10:bordertop: w10:CT_Border
+element w10:bordertop
+attr w10:bordertop type KEEP_ENUM vml.w10.ST_BorderType   # w10:ST_BorderType
+attr w10:bordertop width KEEP_INT 1..2147483647   # xsd:positiveInteger; Office stores it as a 32-bit integer
+attr w10:bordertop shadow KEEP_ENUM vml.w10.ST_BorderShadow   # w10:ST_BorderShadow
+
+# w10:wrap: w10:CT_Wrap
+element w10:wrap
+attr w10:wrap type KEEP_ENUM vml.w10.ST_WrapType   # w10:ST_WrapType
+attr w10:wrap side KEEP_ENUM vml.w10.ST_WrapSide   # w10:ST_WrapSide
+attr w10:wrap anchorx KEEP_ENUM vml.w10.ST_HorizontalAnchor   # w10:ST_HorizontalAnchor
+attr w10:wrap anchory KEEP_ENUM vml.w10.ST_VerticalAnchor   # w10:ST_VerticalAnchor
+
+# pvml:iscomment: pvml:CT_Empty
+element pvml:iscomment
+
+# pvml:textdata: pvml:CT_Rel
+element pvml:textdata
+attr pvml:textdata id TEXT   # xsd:string
+
+# ---- the VML drawing part and the text of legacy notes ---------------------------------------------------------------
+# A VML Drawing part (ECMA-376 Part 1, the VML Drawing part) holds VML shapes under a root element named xml in
+# no namespace, as Office and LibreOffice write it.
+element xml
+# CT_Textbox (vml-main.xsd) may hold, instead of w:txbxContent, any element in no namespace
+# (xsd:any namespace="##local" processContents="skip"). Excel writes the text of a legacy note there as HTML: div,
+# font, b, i, u, br. Their text is content.
+element div TEXT   # text of a legacy note
+attr div style VML_STYLE style   # CSS declarations, as on VML shapes
+element font TEXT   # text of a legacy note
+attr font face KEEP_FONT   # a font name
+attr font size KEEP_INT 1..32767   # a font size as Excel writes it
+attr font color KEEP_COLOR   # a colour
+element b TEXT   # bold text
+element i TEXT   # italic text
+element u TEXT   # underlined text
+element br   # a line break, empty
+
+# ---- the ID attribute LibreOffice writes (review M3-5-a finding 4) --------------------------------------------------
+# Not in vml-main.xsd: LibreOffice 24.2 writes ID="<shape name>" (no namespace) on every VML shape of a fallback or
+# legacy drawing. It holds the shape's name, so it is scrambled as the DrawingML names are (NAME dml-shape): the same
+# name gives the same output in wp:docPr and here.
+attr v:arc ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:curve ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:group ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:image ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:line ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:oval ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:polyline ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:rect ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:roundrect ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:shape ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+attr v:shapetype ID NAME dml-shape   # [OBS] LibreOffice: the shape's name

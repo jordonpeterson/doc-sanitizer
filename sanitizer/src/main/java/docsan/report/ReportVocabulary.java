@@ -21,7 +21,13 @@ public final class ReportVocabulary {
             "input", "extension", "and", "detected", "type", "mismatch", "text",
             // M2-2: archive handler ids, omission reasons, the members rename key
             "archive", "directory", "policy", "unknown", "member", "members", "failure", "unsupported",
-            "encrypted", "corrupt");
+            "encrypted", "corrupt",
+            // M3-2: package handler ids (archive.type, archive.path) and removed parts (policy)
+            "path",
+            // M3-3: warnings for markup with no rule (D6)
+            "name", "part", "value", "was", "scrambled", "list", "removed", "position",
+            // M3-4: image and document-property part handlers (file, file.text)
+            "file");
 
     /** Words outside the schema's vocabulary, each with a reason. Empty so far. */
     public static final Set<String> EXTRA = Set.of();

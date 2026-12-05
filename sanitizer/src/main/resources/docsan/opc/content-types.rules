@@ -1,0 +1,187 @@
+# Content types a package part may have (review M3-2-a). A content type is written to the output as it is, so only
+# these exact strings are (compared without regard to case, as RFC 2045 compares media types; parameters are never
+# accepted). Anything else is refused with exit 6. Nothing here is taken from the gate's allowlist.
+#
+#   <media type> [<extension> ...]
+#
+# The extensions are the ones a part of that type may keep (compared without regard to case); the first is written
+# when the part's own extension is not listed. An XML type (application/xml, text/xml, +xml) with none listed takes
+# 'xml'. Every other type lists at least one.
+#
+# Sources:
+#   [P1]   ECMA-376 Part 1 (5th ed.), clauses 11-15 and Annex: the content type of each part.
+#   [P2]   ECMA-376 Part 2 (OPC), 9.3, 10.1, 11, 12, Annex E.
+#   [OI]   [MS-OI29500] Office Implementation Information for ISO/IEC 29500.
+#   [MS]   [MS-DOCX], [MS-XLSX], [MS-PPTX], [MS-ODRAWXML], [MS-OFFMACRO], [MS-OFFCRYPTO] (extension parts).
+#   [IANA] IANA media type registry, for images, audio, video, HTML and plain text that parts hold.
+
+# [P2] package plumbing and properties.
+application/vnd.openxmlformats-package.relationships+xml rels
+application/vnd.openxmlformats-package.core-properties+xml
+application/vnd.openxmlformats-package.digital-signature-origin sigs origin
+application/vnd.openxmlformats-package.digital-signature-xmlsignature+xml
+application/vnd.openxmlformats-package.digital-signature-certificate cer
+application/xml
+text/xml
+
+# [P1] 15: shared parts.
+application/vnd.openxmlformats-officedocument.extended-properties+xml
+application/vnd.openxmlformats-officedocument.custom-properties+xml
+application/vnd.openxmlformats-officedocument.customXmlProperties+xml
+application/vnd.openxmlformats-officedocument.theme+xml
+application/vnd.openxmlformats-officedocument.themeOverride+xml
+application/vnd.openxmlformats-officedocument.drawing+xml
+application/vnd.openxmlformats-officedocument.drawingml.chart+xml
+application/vnd.openxmlformats-officedocument.drawingml.chartshapes+xml
+application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml
+application/vnd.openxmlformats-officedocument.drawingml.diagramLayout+xml
+application/vnd.openxmlformats-officedocument.drawingml.diagramStyle+xml
+application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml
+application/vnd.openxmlformats-officedocument.vmlDrawing vml
+application/vnd.openxmlformats-officedocument.oleObject bin
+application/vnd.openxmlformats-officedocument.obfuscatedFont odttf
+application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings bin
+application/vnd.openxmlformats-officedocument.wordprocessingml.printerSettings bin
+application/vnd.openxmlformats-officedocument.presentationml.printerSettings bin
+
+# [P1] 11: WordprocessingML.
+application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.document.glossary+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml
+# [MS-DOCX] extension parts.
+application/vnd.ms-word.document.macroEnabled.main+xml
+application/vnd.ms-word.template.macroEnabledTemplate.main+xml
+application/vnd.ms-word.stylesWithEffects+xml
+application/vnd.ms-word.vbaData+xml
+application/vnd.ms-word.keyMapCustomizations+xml
+application/vnd.ms-word.attachedToolbars bin
+application/vnd.openxmlformats-officedocument.wordprocessingml.people+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml
+application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml
+
+# [P1] 12: SpreadsheetML.
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.dialogsheet+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.connections+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.queryTable+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.tableSingleCells+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.volatileDependencies+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.revisionHeaders+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.revisionLog+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.userNames+xml
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml
+# [MS-XLSX] extension parts.
+application/vnd.ms-excel.sheet.macroEnabled.main+xml
+application/vnd.ms-excel.template.macroEnabled.main+xml
+application/vnd.ms-excel.macrosheet+xml
+application/vnd.ms-excel.intlmacrosheet+xml
+application/vnd.ms-excel.slicer+xml
+application/vnd.ms-excel.slicerCache+xml
+application/vnd.ms-excel.timeline+xml
+application/vnd.ms-excel.timelineCache+xml
+application/vnd.ms-excel.person+xml
+application/vnd.ms-excel.threadedcomments+xml
+application/vnd.ms-excel.controlproperties+xml
+
+# [P1] 13: PresentationML.
+application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml
+application/vnd.openxmlformats-officedocument.presentationml.template.main+xml
+application/vnd.openxmlformats-officedocument.presentationml.slideshow.main+xml
+application/vnd.openxmlformats-officedocument.presentationml.slide+xml
+application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml
+application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml
+application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml
+application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml
+application/vnd.openxmlformats-officedocument.presentationml.handoutMaster+xml
+application/vnd.openxmlformats-officedocument.presentationml.presProps+xml
+application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml
+application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml
+application/vnd.openxmlformats-officedocument.presentationml.commentAuthors+xml
+application/vnd.openxmlformats-officedocument.presentationml.comments+xml
+application/vnd.openxmlformats-officedocument.presentationml.tags+xml
+application/vnd.openxmlformats-officedocument.presentationml.slideUpdateInfo+xml
+# [MS-PPTX] extension parts.
+application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml
+application/vnd.ms-powerpoint.template.macroEnabled.main+xml
+application/vnd.ms-powerpoint.slideshow.macroEnabled.main+xml
+application/vnd.ms-powerpoint.comments+xml
+application/vnd.ms-powerpoint.authors+xml
+
+# [MS-ODRAWXML], [MS-OFFMACRO]: drawing extensions, ActiveX, VBA.
+application/vnd.ms-office.drawingml.diagramDrawing+xml
+application/vnd.ms-office.chartstyle+xml
+application/vnd.ms-office.chartcolorstyle+xml
+application/vnd.ms-office.chartex+xml
+application/vnd.ms-office.activeX+xml
+application/vnd.ms-office.activeX bin
+application/vnd.ms-office.vbaProject bin
+application/vnd.ms-office.vbaProjectSignature bin
+application/vnd.ms-office.webextension+xml
+application/vnd.ms-office.webextensiontaskpanes+xml
+application/vnd.ms-office.classificationlabels+xml
+
+# [P1] 15.2 Embedded Package Part: the package types of CONTRACT 1.2, as embedded parts carry them.
+application/vnd.openxmlformats-officedocument.wordprocessingml.document docx
+application/vnd.openxmlformats-officedocument.wordprocessingml.template dotx
+application/vnd.ms-word.document.macroEnabled.12 docm
+application/vnd.ms-word.template.macroEnabled.12 dotm
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet xlsx
+application/vnd.openxmlformats-officedocument.spreadsheetml.template xltx
+application/vnd.ms-excel.sheet.macroEnabled.12 xlsm
+application/vnd.ms-excel.template.macroEnabled.12 xltm
+application/vnd.openxmlformats-officedocument.presentationml.presentation pptx
+application/vnd.openxmlformats-officedocument.presentationml.template potx
+application/vnd.ms-powerpoint.presentation.macroEnabled.12 pptm
+application/vnd.ms-powerpoint.template.macroEnabled.12 potm
+
+# [P1] 15.2 Image, Audio, Video, Font and Alternative Format Import parts [IANA].
+image/png png
+image/jpeg jpeg jpg jpe jfif
+image/gif gif
+image/bmp bmp dib
+image/tiff tiff tif
+image/x-emf emf
+image/x-wmf wmf
+image/svg+xml svg
+image/vnd.ms-photo wdp jxr hdp
+image/x-icon ico
+audio/mpeg mp3
+audio/wav wav
+audio/x-wav wav
+audio/x-ms-wma wma
+audio/mp4 m4a
+video/mp4 mp4
+video/x-ms-wmv wmv
+video/x-msvideo avi
+video/quicktime mov
+video/mpeg mpeg mpg
+application/x-fontdata fntdata
+application/x-font-ttf ttf
+text/html html htm
+application/xhtml+xml xhtml
+text/plain txt
+application/rtf rtf
+message/rfc822 mht mhtml

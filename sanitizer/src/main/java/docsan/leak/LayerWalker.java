@@ -139,6 +139,8 @@ public final class LayerWalker {
     private final ReadingSink recorder;
     /** Pass 3: how to read each archive member, by its path in the output; null to detect. */
     private final Readings pins;
+    /** Digests of generated binary placeholders ({@link #withGenerated}); null: none. */
+    private final java.util.function.Predicate<String> generated;
     /**
      * Most bytes of leniently read local entries (strays, headers inside other data) one walk reads, over all its
      * archives and layers; exit 8 beyond. The gate reads no layer above 64 MiB either.
@@ -230,16 +232,17 @@ public final class LayerWalker {
      *             (PLAN.md 3f step 2), as the HTML handler will
      */
     public LayerWalker(boolean html) {
-        this(html, DERIVED_FLOOR, null, null, null, null);
+        this(html, DERIVED_FLOOR, null, null, null, null, null);
     }
 
     /** With another floor for the decoded-bytes bound, for tests. */
     LayerWalker(boolean html, long derivedFloor) {
-        this(html, derivedFloor, null, null, null, null);
+        this(html, derivedFloor, null, null, null, null, null);
     }
 
     private LayerWalker(boolean html, long derivedFloor, TextCodec.Encoding pinned, Members members,
-                        ReadingSink recorder, Readings pins) {
+                        ReadingSink recorder, Readings pins, java.util.function.Predicate<String> generated) {
+        this.generated = generated;
         this.html = html;
         this.derivedFloor = derivedFloor;
         this.pinned = pinned;
@@ -248,9 +251,17 @@ public final class LayerWalker {
         this.pins = pins;
     }
 
+    /**
+     * The same walker, reading a part or member whose bytes' SHA-256 (lower-case hex) {@code digests} accepts as
+     * {@link LayerKind#GENERATED}: a binary placeholder the tool generated (pass 3, M3-4).
+     */
+    public LayerWalker withGenerated(java.util.function.Predicate<String> digests) {
+        return new LayerWalker(html, derivedFloor, pinned, members, recorder, pins, digests);
+    }
+
     /** The same walker, telling {@code m} about every archive member before it is read. */
     public LayerWalker withMembers(Members m) {
-        return new LayerWalker(html, derivedFloor, pinned, m, recorder, pins);
+        return new LayerWalker(html, derivedFloor, pinned, m, recorder, pins, generated);
     }
 
     /**
@@ -258,7 +269,7 @@ public final class LayerWalker {
      * input down (pass 1, M2-2): HTML or not, and the encoding it detected.
      */
     public LayerWalker recordingTo(ReadingSink r) {
-        return new LayerWalker(html, derivedFloor, pinned, members, r, pins);
+        return new LayerWalker(html, derivedFloor, pinned, members, r, pins, generated);
     }
 
     /**
@@ -267,7 +278,7 @@ public final class LayerWalker {
      * is read as before: HTML by its name, its encoding detected.
      */
     public LayerWalker pinningMembers(Readings r) {
-        return new LayerWalker(html, derivedFloor, pinned, members, recorder, r);
+        return new LayerWalker(html, derivedFloor, pinned, members, recorder, r, generated);
     }
 
     /**
@@ -277,7 +288,7 @@ public final class LayerWalker {
      * byte-order mark. Null gives a walker that detects.
      */
     public LayerWalker pinnedTo(TextCodec.Encoding enc) {
-        return new LayerWalker(html, derivedFloor, enc, members, recorder, pins);
+        return new LayerWalker(html, derivedFloor, enc, members, recorder, pins, generated);
     }
 
     /**
@@ -576,6 +587,8 @@ public final class LayerWalker {
         private final MemberPath memberPath;
         /** Never open an archive: read its local entries leniently instead (a member left out, review M2-2-a). */
         private boolean flat;
+        /** Whether this part's own bytes are a generated placeholder ({@link #withGenerated}). */
+        private boolean generatedPart;
 
         Walk(int part, LayerSink sink, Budget budget, long partLength, boolean partHtml, TextCodec.Encoding partPinned,
              MemberPath memberPath) {
@@ -605,7 +618,11 @@ public final class LayerWalker {
          */
         void layer(byte[] d, LayerKind kind, Mode mode, boolean viaBase64, int depth, long origin, boolean aligned)
                 throws SanitizeException {
-            String key = java.util.HexFormat.of().formatHex(sha.digest(d)) + (viaBase64 ? "b" : "");
+            String hex = java.util.HexFormat.of().formatHex(sha.digest(d));
+            String key = hex + (viaBase64 ? "b" : "");
+            if (depth == 0 && generated != null && generated.test(hex)) {
+                generatedPart = true;
+            }
             Mode before = seen.get(key);
             if (before != null && before.compareTo(mode) >= 0) {
                 return;
@@ -900,7 +917,8 @@ public final class LayerWalker {
             }
         }
 
-        private void give(CharSequence text, LayerKind kind, long offset) {
+        private void give(CharSequence text, LayerKind kind0, long offset) {
+            LayerKind kind = generatedPart ? LayerKind.GENERATED : kind0;
             sink.text(text, kind, part, offset);
             CharSequence blank = Decoders.blankBlobs(text);
             if (blank != text) {

@@ -1,0 +1,588 @@
+# Built-in style names and IDs (PLAN.md D9 as amended in review M3-6-a, 3i "Built-in style names"; read by
+# docsan.ooxml.wml.StyleIds). A WordprocessingML style's ID or name is kept only when the style is not marked
+# customStyle AND the value is listed here, exactly as written (case included). Every other ID and name is scrambled.
+# One entry per line: KIND <tab> VALUE <tab> SOURCE. KIND is name (the w:name of a style, or a latent style's name) or id
+# (the w:styleId). SOURCE says why the value is an application's own:
+#   oe376        [MS-OE376] 2.1.236 "Part 4 Section 2.7.3.9, name (Primary Style Name)": the primary names of Word's
+#                built-in styles (Word writes these as w:name and as latent-style names).
+#   word         the w:styleId Microsoft Word writes for that built-in style, as found in a styles part Word wrote (the
+#                default template python-docx ships, Word 14).
+#   word-rule    the w:styleId Word writes for a built-in style not in that styles part, formed by the rule the `word`
+#                entries follow: the style's English UI name (annotation -> Comment, macro -> Macro Text, Normal Table ->
+#                Table Normal, HTML Top/Bottom of Form -> z-Top/z-Bottom of Form, toc/toa upper case, other words
+#                capitalised except "of" and "effects") with spaces and brackets removed and " Accent N" written
+#                "-AccentN". The rule reproduces every `word` entry.
+#   libreoffice  a name or ID LibreOffice's DOCX export writes for its own built-in styles (observed in LibreOffice 24
+#                exports), which it writes without customStyle.
+# Nothing here is taken from the gate's allowlist or written for a fixture.
+name	annotation reference	oe376
+name	annotation subject	oe376
+name	annotation text	oe376
+name	Balloon Text	oe376
+name	Bibliography	oe376
+name	Block Text	oe376
+name	Body Text	oe376
+name	Body Text 2	oe376
+name	Body Text 3	oe376
+name	Body Text First Indent	oe376
+name	Body Text First Indent 2	oe376
+name	Body Text Indent	oe376
+name	Body Text Indent 2	oe376
+name	Body Text Indent 3	oe376
+name	Book Title	oe376
+name	caption	oe376
+name	Closing	oe376
+name	Colorful Grid	oe376
+name	Colorful Grid Accent 1	oe376
+name	Colorful Grid Accent 2	oe376
+name	Colorful Grid Accent 3	oe376
+name	Colorful Grid Accent 4	oe376
+name	Colorful Grid Accent 5	oe376
+name	Colorful Grid Accent 6	oe376
+name	Colorful List	oe376
+name	Colorful List Accent 1	oe376
+name	Colorful List Accent 2	oe376
+name	Colorful List Accent 3	oe376
+name	Colorful List Accent 4	oe376
+name	Colorful List Accent 5	oe376
+name	Colorful List Accent 6	oe376
+name	Colorful Shading	oe376
+name	Colorful Shading Accent 1	oe376
+name	Colorful Shading Accent 2	oe376
+name	Colorful Shading Accent 3	oe376
+name	Colorful Shading Accent 4	oe376
+name	Colorful Shading Accent 5	oe376
+name	Colorful Shading Accent 6	oe376
+name	Dark List	oe376
+name	Dark List Accent 1	oe376
+name	Dark List Accent 2	oe376
+name	Dark List Accent 3	oe376
+name	Dark List Accent 4	oe376
+name	Dark List Accent 5	oe376
+name	Dark List Accent 6	oe376
+name	Date	oe376
+name	Default Paragraph Font	oe376
+name	Document Map	oe376
+name	E-mail Signature	oe376
+name	Emphasis	oe376
+name	endnote reference	oe376
+name	endnote text	oe376
+name	envelope address	oe376
+name	envelope return	oe376
+name	FollowedHyperlink	oe376
+name	footer	oe376
+name	footnote reference	oe376
+name	footnote text	oe376
+name	header	oe376
+name	heading 1	oe376
+name	heading 2	oe376
+name	heading 3	oe376
+name	heading 4	oe376
+name	heading 5	oe376
+name	heading 6	oe376
+name	heading 7	oe376
+name	heading 8	oe376
+name	heading 9	oe376
+name	HTML Acronym	oe376
+name	HTML Address	oe376
+name	HTML Bottom of Form	oe376
+name	HTML Cite	oe376
+name	HTML Code	oe376
+name	HTML Definition	oe376
+name	HTML Keyboard	oe376
+name	HTML Preformatted	oe376
+name	HTML Sample	oe376
+name	HTML Top of Form	oe376
+name	HTML Typewriter	oe376
+name	HTML Variable	oe376
+name	Hyperlink	oe376
+name	index 1	oe376
+name	index 2	oe376
+name	index 3	oe376
+name	index 4	oe376
+name	index 5	oe376
+name	index 6	oe376
+name	index 7	oe376
+name	index 8	oe376
+name	index 9	oe376
+name	index heading	oe376
+name	Intense Emphasis	oe376
+name	Intense Quote	oe376
+name	Intense Reference	oe376
+name	Light Grid	oe376
+name	Light Grid Accent 1	oe376
+name	Light Grid Accent 2	oe376
+name	Light Grid Accent 3	oe376
+name	Light Grid Accent 4	oe376
+name	Light Grid Accent 5	oe376
+name	Light Grid Accent 6	oe376
+name	Light List	oe376
+name	Light List Accent 1	oe376
+name	Light List Accent 2	oe376
+name	Light List Accent 3	oe376
+name	Light List Accent 4	oe376
+name	Light List Accent 5	oe376
+name	Light List Accent 6	oe376
+name	Light Shading	oe376
+name	Light Shading Accent 1	oe376
+name	Light Shading Accent 2	oe376
+name	Light Shading Accent 3	oe376
+name	Light Shading Accent 4	oe376
+name	Light Shading Accent 5	oe376
+name	Light Shading Accent 6	oe376
+name	line number	oe376
+name	List	oe376
+name	List 2	oe376
+name	List 3	oe376
+name	List 4	oe376
+name	List 5	oe376
+name	List Bullet	oe376
+name	List Bullet 2	oe376
+name	List Bullet 3	oe376
+name	List Bullet 4	oe376
+name	List Bullet 5	oe376
+name	List Continue	oe376
+name	List Continue 2	oe376
+name	List Continue 3	oe376
+name	List Continue 4	oe376
+name	List Continue 5	oe376
+name	List Number	oe376
+name	List Number 2	oe376
+name	List Number 3	oe376
+name	List Number 4	oe376
+name	List Number 5	oe376
+name	List Paragraph	oe376
+name	macro	oe376
+name	Medium Grid 1	oe376
+name	Medium Grid 1 Accent 1	oe376
+name	Medium Grid 1 Accent 2	oe376
+name	Medium Grid 1 Accent 3	oe376
+name	Medium Grid 1 Accent 4	oe376
+name	Medium Grid 1 Accent 5	oe376
+name	Medium Grid 1 Accent 6	oe376
+name	Medium Grid 2	oe376
+name	Medium Grid 2 Accent 1	oe376
+name	Medium Grid 2 Accent 2	oe376
+name	Medium Grid 2 Accent 3	oe376
+name	Medium Grid 2 Accent 4	oe376
+name	Medium Grid 2 Accent 5	oe376
+name	Medium Grid 2 Accent 6	oe376
+name	Medium Grid 3	oe376
+name	Medium Grid 3 Accent 1	oe376
+name	Medium Grid 3 Accent 2	oe376
+name	Medium Grid 3 Accent 3	oe376
+name	Medium Grid 3 Accent 4	oe376
+name	Medium Grid 3 Accent 5	oe376
+name	Medium Grid 3 Accent 6	oe376
+name	Medium List 1	oe376
+name	Medium List 1 Accent 1	oe376
+name	Medium List 1 Accent 2	oe376
+name	Medium List 1 Accent 3	oe376
+name	Medium List 1 Accent 4	oe376
+name	Medium List 1 Accent 5	oe376
+name	Medium List 1 Accent 6	oe376
+name	Medium List 2	oe376
+name	Medium List 2 Accent 1	oe376
+name	Medium List 2 Accent 2	oe376
+name	Medium List 2 Accent 3	oe376
+name	Medium List 2 Accent 4	oe376
+name	Medium List 2 Accent 5	oe376
+name	Medium List 2 Accent 6	oe376
+name	Medium Shading 1	oe376
+name	Medium Shading 1 Accent 1	oe376
+name	Medium Shading 1 Accent 2	oe376
+name	Medium Shading 1 Accent 3	oe376
+name	Medium Shading 1 Accent 4	oe376
+name	Medium Shading 1 Accent 5	oe376
+name	Medium Shading 1 Accent 6	oe376
+name	Medium Shading 2	oe376
+name	Medium Shading 2 Accent 1	oe376
+name	Medium Shading 2 Accent 2	oe376
+name	Medium Shading 2 Accent 3	oe376
+name	Medium Shading 2 Accent 4	oe376
+name	Medium Shading 2 Accent 5	oe376
+name	Medium Shading 2 Accent 6	oe376
+name	Message Header	oe376
+name	No List	oe376
+name	No Spacing	oe376
+name	Normal	oe376
+name	Normal (Web)	oe376
+name	Normal Indent	oe376
+name	Normal Table	oe376
+name	Note Heading	oe376
+name	Outline List 1	oe376
+name	Outline List 2	oe376
+name	Outline List 3	oe376
+name	page number	oe376
+name	Placeholder Text	oe376
+name	Plain Text	oe376
+name	Quote	oe376
+name	Revision	oe376
+name	Salutation	oe376
+name	Signature	oe376
+name	Strong	oe376
+name	Subtitle	oe376
+name	Subtle Emphasis	oe376
+name	Subtle Reference	oe376
+name	Table 3D effects 1	oe376
+name	Table 3D effects 2	oe376
+name	Table 3D effects 3	oe376
+name	Table Classic 1	oe376
+name	Table Classic 2	oe376
+name	Table Classic 3	oe376
+name	Table Classic 4	oe376
+name	Table Colorful 1	oe376
+name	Table Colorful 2	oe376
+name	Table Colorful 3	oe376
+name	Table Columns 1	oe376
+name	Table Columns 2	oe376
+name	Table Columns 3	oe376
+name	Table Columns 4	oe376
+name	Table Columns 5	oe376
+name	Table Contemporary	oe376
+name	Table Elegant	oe376
+name	Table Grid	oe376
+name	Table Grid 1	oe376
+name	Table Grid 2	oe376
+name	Table Grid 3	oe376
+name	Table Grid 4	oe376
+name	Table Grid 5	oe376
+name	Table Grid 6	oe376
+name	Table Grid 7	oe376
+name	Table Grid 8	oe376
+name	Table List 1	oe376
+name	Table List 2	oe376
+name	Table List 3	oe376
+name	Table List 4	oe376
+name	Table List 5	oe376
+name	Table List 6	oe376
+name	Table List 7	oe376
+name	Table List 8	oe376
+name	table of authorities	oe376
+name	table of figures	oe376
+name	Table Professional	oe376
+name	Table Simple 1	oe376
+name	Table Simple 2	oe376
+name	Table Simple 3	oe376
+name	Table Subtle 1	oe376
+name	Table Subtle 2	oe376
+name	Table Theme	oe376
+name	Table Web 1	oe376
+name	Table Web 2	oe376
+name	Table Web 3	oe376
+name	Title	oe376
+name	toa heading	oe376
+name	toc 1	oe376
+name	toc 2	oe376
+name	toc 3	oe376
+name	toc 4	oe376
+name	toc 5	oe376
+name	toc 6	oe376
+name	toc 7	oe376
+name	toc 8	oe376
+name	toc 9	oe376
+name	TOC Heading	oe376
+id	CommentReference	word-rule
+id	CommentSubject	word-rule
+id	CommentText	word-rule
+id	BalloonText	word-rule
+id	Bibliography	word-rule
+id	BlockText	word-rule
+id	BodyText	word
+id	BodyText2	word
+id	BodyText3	word
+id	BodyTextFirstIndent	word-rule
+id	BodyTextFirstIndent2	word-rule
+id	BodyTextIndent	word-rule
+id	BodyTextIndent2	word-rule
+id	BodyTextIndent3	word-rule
+id	BookTitle	word
+id	Caption	word
+id	Closing	word-rule
+id	ColorfulGrid	word
+id	ColorfulGrid-Accent1	word
+id	ColorfulGrid-Accent2	word
+id	ColorfulGrid-Accent3	word
+id	ColorfulGrid-Accent4	word
+id	ColorfulGrid-Accent5	word
+id	ColorfulGrid-Accent6	word
+id	ColorfulList	word
+id	ColorfulList-Accent1	word
+id	ColorfulList-Accent2	word
+id	ColorfulList-Accent3	word
+id	ColorfulList-Accent4	word
+id	ColorfulList-Accent5	word
+id	ColorfulList-Accent6	word
+id	ColorfulShading	word
+id	ColorfulShading-Accent1	word
+id	ColorfulShading-Accent2	word
+id	ColorfulShading-Accent3	word
+id	ColorfulShading-Accent4	word
+id	ColorfulShading-Accent5	word
+id	ColorfulShading-Accent6	word
+id	DarkList	word
+id	DarkList-Accent1	word
+id	DarkList-Accent2	word
+id	DarkList-Accent3	word
+id	DarkList-Accent4	word
+id	DarkList-Accent5	word
+id	DarkList-Accent6	word
+id	Date	word-rule
+id	DefaultParagraphFont	word
+id	DocumentMap	word-rule
+id	E-mailSignature	word-rule
+id	Emphasis	word
+id	EndnoteReference	word-rule
+id	EndnoteText	word-rule
+id	EnvelopeAddress	word-rule
+id	EnvelopeReturn	word-rule
+id	FollowedHyperlink	word-rule
+id	Footer	word
+id	FootnoteReference	word-rule
+id	FootnoteText	word-rule
+id	Header	word
+id	Heading1	word
+id	Heading2	word
+id	Heading3	word
+id	Heading4	word
+id	Heading5	word
+id	Heading6	word
+id	Heading7	word
+id	Heading8	word
+id	Heading9	word
+id	HTMLAcronym	word-rule
+id	HTMLAddress	word-rule
+id	z-BottomofForm	word-rule
+id	HTMLCite	word-rule
+id	HTMLCode	word-rule
+id	HTMLDefinition	word-rule
+id	HTMLKeyboard	word-rule
+id	HTMLPreformatted	word-rule
+id	HTMLSample	word-rule
+id	z-TopofForm	word-rule
+id	HTMLTypewriter	word-rule
+id	HTMLVariable	word-rule
+id	Hyperlink	word-rule
+id	Index1	word-rule
+id	Index2	word-rule
+id	Index3	word-rule
+id	Index4	word-rule
+id	Index5	word-rule
+id	Index6	word-rule
+id	Index7	word-rule
+id	Index8	word-rule
+id	Index9	word-rule
+id	IndexHeading	word-rule
+id	IntenseEmphasis	word
+id	IntenseQuote	word
+id	IntenseReference	word
+id	LightGrid	word
+id	LightGrid-Accent1	word
+id	LightGrid-Accent2	word
+id	LightGrid-Accent3	word
+id	LightGrid-Accent4	word
+id	LightGrid-Accent5	word
+id	LightGrid-Accent6	word
+id	LightList	word
+id	LightList-Accent1	word
+id	LightList-Accent2	word
+id	LightList-Accent3	word
+id	LightList-Accent4	word
+id	LightList-Accent5	word
+id	LightList-Accent6	word
+id	LightShading	word
+id	LightShading-Accent1	word
+id	LightShading-Accent2	word
+id	LightShading-Accent3	word
+id	LightShading-Accent4	word
+id	LightShading-Accent5	word
+id	LightShading-Accent6	word
+id	LineNumber	word-rule
+id	List	word
+id	List2	word
+id	List3	word
+id	List4	word-rule
+id	List5	word-rule
+id	ListBullet	word
+id	ListBullet2	word
+id	ListBullet3	word
+id	ListBullet4	word-rule
+id	ListBullet5	word-rule
+id	ListContinue	word
+id	ListContinue2	word
+id	ListContinue3	word
+id	ListContinue4	word-rule
+id	ListContinue5	word-rule
+id	ListNumber	word
+id	ListNumber2	word
+id	ListNumber3	word
+id	ListNumber4	word-rule
+id	ListNumber5	word-rule
+id	ListParagraph	word
+id	MacroText	word
+id	MediumGrid1	word
+id	MediumGrid1-Accent1	word
+id	MediumGrid1-Accent2	word
+id	MediumGrid1-Accent3	word
+id	MediumGrid1-Accent4	word
+id	MediumGrid1-Accent5	word
+id	MediumGrid1-Accent6	word
+id	MediumGrid2	word
+id	MediumGrid2-Accent1	word
+id	MediumGrid2-Accent2	word
+id	MediumGrid2-Accent3	word
+id	MediumGrid2-Accent4	word
+id	MediumGrid2-Accent5	word
+id	MediumGrid2-Accent6	word
+id	MediumGrid3	word
+id	MediumGrid3-Accent1	word
+id	MediumGrid3-Accent2	word
+id	MediumGrid3-Accent3	word
+id	MediumGrid3-Accent4	word
+id	MediumGrid3-Accent5	word
+id	MediumGrid3-Accent6	word
+id	MediumList1	word
+id	MediumList1-Accent1	word
+id	MediumList1-Accent2	word
+id	MediumList1-Accent3	word
+id	MediumList1-Accent4	word
+id	MediumList1-Accent5	word
+id	MediumList1-Accent6	word
+id	MediumList2	word
+id	MediumList2-Accent1	word
+id	MediumList2-Accent2	word
+id	MediumList2-Accent3	word
+id	MediumList2-Accent4	word
+id	MediumList2-Accent5	word
+id	MediumList2-Accent6	word
+id	MediumShading1	word
+id	MediumShading1-Accent1	word
+id	MediumShading1-Accent2	word
+id	MediumShading1-Accent3	word
+id	MediumShading1-Accent4	word
+id	MediumShading1-Accent5	word
+id	MediumShading1-Accent6	word
+id	MediumShading2	word
+id	MediumShading2-Accent1	word
+id	MediumShading2-Accent2	word
+id	MediumShading2-Accent3	word
+id	MediumShading2-Accent4	word
+id	MediumShading2-Accent5	word
+id	MediumShading2-Accent6	word
+id	MessageHeader	word-rule
+id	NoList	word
+id	NoSpacing	word
+id	Normal	word
+id	NormalWeb	word-rule
+id	NormalIndent	word-rule
+id	TableNormal	word
+id	NoteHeading	word-rule
+id	OutlineList1	word-rule
+id	OutlineList2	word-rule
+id	OutlineList3	word-rule
+id	PageNumber	word-rule
+id	PlaceholderText	word-rule
+id	PlainText	word-rule
+id	Quote	word
+id	Revision	word-rule
+id	Salutation	word-rule
+id	Signature	word-rule
+id	Strong	word
+id	Subtitle	word
+id	SubtleEmphasis	word
+id	SubtleReference	word
+id	Table3Deffects1	word-rule
+id	Table3Deffects2	word-rule
+id	Table3Deffects3	word-rule
+id	TableClassic1	word-rule
+id	TableClassic2	word-rule
+id	TableClassic3	word-rule
+id	TableClassic4	word-rule
+id	TableColorful1	word-rule
+id	TableColorful2	word-rule
+id	TableColorful3	word-rule
+id	TableColumns1	word-rule
+id	TableColumns2	word-rule
+id	TableColumns3	word-rule
+id	TableColumns4	word-rule
+id	TableColumns5	word-rule
+id	TableContemporary	word-rule
+id	TableElegant	word-rule
+id	TableGrid	word
+id	TableGrid1	word-rule
+id	TableGrid2	word-rule
+id	TableGrid3	word-rule
+id	TableGrid4	word-rule
+id	TableGrid5	word-rule
+id	TableGrid6	word-rule
+id	TableGrid7	word-rule
+id	TableGrid8	word-rule
+id	TableList1	word-rule
+id	TableList2	word-rule
+id	TableList3	word-rule
+id	TableList4	word-rule
+id	TableList5	word-rule
+id	TableList6	word-rule
+id	TableList7	word-rule
+id	TableList8	word-rule
+id	TableofAuthorities	word-rule
+id	TableofFigures	word-rule
+id	TableProfessional	word-rule
+id	TableSimple1	word-rule
+id	TableSimple2	word-rule
+id	TableSimple3	word-rule
+id	TableSubtle1	word-rule
+id	TableSubtle2	word-rule
+id	TableTheme	word-rule
+id	TableWeb1	word-rule
+id	TableWeb2	word-rule
+id	TableWeb3	word-rule
+id	Title	word
+id	TOAHeading	word-rule
+id	TOC1	word-rule
+id	TOC2	word-rule
+id	TOC3	word-rule
+id	TOC4	word-rule
+id	TOC5	word-rule
+id	TOC6	word-rule
+id	TOC7	word-rule
+id	TOC8	word-rule
+id	TOC9	word-rule
+id	TOCHeading	word
+name	Heading 1	libreoffice
+name	Heading 2	libreoffice
+name	Heading 3	libreoffice
+name	Heading 4	libreoffice
+name	Heading 5	libreoffice
+name	Heading 6	libreoffice
+name	Heading 7	libreoffice
+name	Heading 8	libreoffice
+name	Heading 9	libreoffice
+name	Heading	libreoffice
+id	Heading	libreoffice
+name	Caption	libreoffice
+name	Index	libreoffice
+id	Index	libreoffice
+name	Index Heading	libreoffice
+name	Header and Footer	libreoffice
+id	HeaderandFooter	libreoffice
+name	Header	libreoffice
+name	Footer	libreoffice
+name	Table Contents	libreoffice
+id	TableContents	libreoffice
+name	Table Heading	libreoffice
+id	TableHeading	libreoffice
+name	Frame Contents	libreoffice
+id	FrameContents	libreoffice
+name	Endnote Characters	libreoffice
+id	EndnoteCharacters	libreoffice
+name	Footnote Characters	libreoffice
+id	FootnoteCharacters	libreoffice
+name	Bullets	libreoffice
+id	Bullets	libreoffice
+name	Numbering Symbols	libreoffice
+id	NumberingSymbols	libreoffice
+name	Horizontal Line	libreoffice
+id	HorizontalLine	libreoffice
+name	Envelope Return	libreoffice
+id	macro	libreoffice

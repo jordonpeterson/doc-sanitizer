@@ -4,117 +4,12 @@
  "entries": [
   {
    "check": "*",
-   "fixture": "docx/D01-body.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D02-header-footer-notes.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D03-comments-people.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D04-text-boxes.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D05-tracked-changes.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D06-fields.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D07-content-controls.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D08-alt-text-media.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D09-bookmarks.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D10-glossary.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D11-hyperlinks.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D12-rsids.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D13-properties.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "docx/D14-embedded-workbook.docx",
    "location": "*"
   },
   {
    "check": "*",
-   "fixture": "docx/D15-custom-xml.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D17-attached-template.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D18-hidden-text.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D19-split-runs.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D20-numbering-styles.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "docx/D21-altchunk.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D22-vba.docm",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D23-doc-variables.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D24-mail-merge.docx",
    "location": "*"
   },
   {

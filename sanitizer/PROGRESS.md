@@ -103,3 +103,85 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - **Acceptance item for M3-4 and M6-4:** image and XML members have no extension list yet; give them lists justified by the format specs and the same strict/standard rule, or a content-bearing extension on such a member would survive under the default options.
 - Assumed: every member omitted still gives exit 10 and an empty archive (gate-issues/012 point d is only a proposal); an empty input zip gives an empty zip with no parts; a member's own read failure (3/4/5) or handler failure (3–6) can be omitted, limits/leaks/internal errors stay fatal; an archive that would need zip64 is exit 8.
 - Not done: a single very long digit run scrambles at about 52 s per MiB (engine; within the 16 MiB text ceiling it can exceed the 60 s budget and end with exit 8 via `--timeout`).
+
+### M3-1 Lossless XML — `7b5571c`
+
+- Fixtures turned green: none (item has none). Baseline expected 90, actual 89.
+- Check: `gradlew test` 395/0; `make verify` passes. Review: identity and same-length edits on 755 real XML parts (LibreOffice docx/xlsx/pptx and every Office fixture) leave untouched bytes identical; Python `xml.etree` reads every edited value back exactly; nothing hides from a visitor (CDATA, comments, PIs inside and outside the root, namespace declarations).
+- Frozen-interface change (PLAN 2.2): `XmlVisitor` methods declare `SanitizeException`; `comment()` and `pi()` added with no default; `default end()` added.
+- Review findings fixed (1 round): a 63 MB single-text-node part ran out of memory (now parts ≤ 32 MiB and values ≤ 8 Mi characters, exit 8; fewer copies held); edits in text nodes containing CDATA could be unwritable (exit 70; now three placements tried).
+- Assumed: DOCTYPE anywhere is exit 5 (so an XML member with a DOCTYPE in a plain zip is refused); other encodings and XML 1.1 are exit 3; XML error log lines carry no numbers (L-08); the scanner is stricter than StAX where StAX is lax.
+- For M3-2/M3-3: call `XmlOracle.check`, never raw StAX; `TypeDetector.wellFormedXml` still hands member bytes to StAX and the JDK prints a `[Fatal Error]` line to stderr on bad UTF-8 (no input quoted) — route it through the scanner; element/attribute names can't be edited, so unknown-markup policy (D6) must throw on unknown names; large worksheets over 32 MiB per part will be exit 8.
+
+### M3-2 OPC model and package handler — `c8bc07c`
+
+- Fixtures turned green: `t3/corrupt-invalid-xml.docx` was already green (still caught as a broken zip, gate-issues/013); bad XML inside a valid zip is exit 5 in unit tests. Baseline expected 89, actual 89.
+- Check: PASS 2/2; `make verify` passes; 430 unit tests. Every Office fixture now ends with exit 6 (main part unclaimed). With a throwaway claim-all handler writing empty parts, all 65 Office fixtures and 12 real packages (Word, PowerPoint, python-docx/pptx, LibreOffice) end with exit 0, L-01 and V-03 clean.
+- Interface additions (PLAN 2.2): `PartHandler.removes()/action()/transform(in, ctx, PackagePlan, PartName)` with defaults.
+- Review findings fixed (3 rounds): names with spaces or `%XX` broke relationships (now matched and written textually; a draft gate-issue 020 that had the mapping backwards was withdrawn before commit); any part extension, `rId` digits and part ordinals survived (now spec-listed extensions only, ids and ordinals renumbered); relationship and content types accepted by URI prefix (now exact lists, parameters refused); fixed plumbing not recorded as kept (would have made every Office output exit 7); LibreOffice's 1st-edition core-properties type refused; kept link extensions not recorded.
+- Assumed: relationship ids are regenerated (`rId1..n`), so part handlers must map `r:id` through `PackagePlan.relationshipId`; an internal target pointing at no part is scrambled as a relative reference; a part with no content type is exit 5; a content type with parameters is exit 6; numbering that would need six digits is exit 8; member XML in a non-UTF encoding detects as txt.
+- Gate-side note: L-01 flags conventional part names (fontTable, presProps, webSettings) in real Office packages; the sanitizer keeps them by spec. No fixture has them yet.
+
+### M3-3 Rule engine — `066aa78`
+
+- Fixtures turned green: none (item has none). Baseline expected 89, actual 89.
+- Check: `gradlew test` 477/0; `make verify` passes.
+- Additions (PLAN 2.2): `RuleSet.knows/attrRule/textRule/instruction/knowsName`, `Rule` record, `PackagePlan.shared`, `ArchivePlan.warn`; warning codes `UNKNOWN_NAME`, `UNKNOWN_TEXT`, `UNKNOWN_POSITION`.
+- Review findings fixed (3 rounds): markup-compatibility lists kept arbitrary local names; namespace prefixes (author text) were kept; under standard, unknown names in a known namespace survived; `KEEP_FONT` validated only length; integer/index/measure keeps accepted long digit runs; then a regression refusing Office's and LibreOffice's own extension prefixes (now a prefix table with URIs).
+- `gate-issues/020`: kept typed structural values with 6+ digits (EMU coordinates, hex colours, 32-bit indexes, rows) are flagged by L-01 on real documents; owner to decide whether CONTRACT C1's "unless allowlisted" covers them.
+- Assumed: an unknown element, attribute or prefix is exit 6 in every strictness (names can't be rewritten; changes PLAN D6 for names); `PATH` treated as not built (exit 70); `KEEP_FONT` keeps letter-word font names only (D9), `@MS Mincho` style vertical fonts are scrambled; machine-form prefixes `ns0`–`ns999` and one lower-case letter + up to 3 digits are accepted; kept values are never listed in the report.
+- Unverified from memory (fail closed — a wrong URI refuses a real file): prefixes cx2–cx8, w16sdtfl, x12ac, x16r3, xpdl, p159, p188, a1611, ahyp, dgm14.
+- Not done: names differing only in case (Excel references) are not unified (M4).
+
+### M3-4 Images and document properties — `2c886ad`
+
+- Fixtures turned green: none yet (every Office fixture still stops at its unclaimed main part, exit 6). Baseline expected 89, actual 89.
+- Check: `gradlew test` 510/0; `make verify` passes. With a catch-all handler, pass 3 passes on the image-bearing fixtures, S-08 image facts match, and LibreOffice opens documents with the placeholders and regenerated properties.
+- Interface additions: `Handler.action()` (default `scrambled`; images report `replaced`), `KeptTokens` generated-constant set, `ArchivePlan.placedReading`, `LayerKind.GENERATED`.
+- Review findings fixed (3 rounds): placeholders copied raw header integers (EMF bounds, BMP masks, PNG pHYs, …) and marked every placeholder token as kept run-wide (leak hidden from pass 3); a BMP over 1 MiB ended with exit 8 because pass 3 applied `--max-ratio` to the tool's own output; a JPEG over 65500 px ended with exit 70; truncated images (header, no pixel data) were salvaged with exit 0 and could amplify a 1 KB zip into 2 GB; kept JPEG constants blinded pass 3 in other parts.
+- Assumed: DPI kept as whole dpi 1–2400 (C6); pass 3 counts only tokens of 6+ characters inside generated placeholders (matches the gate's binary-layer reading); a placeholder larger than 1 MiB + 64× its input member is exit 8; not kept: Exif-only DPI, BMP alpha masks/V4–V5 colour spaces, APNG animation, progressive JPEG; custom properties: `vt:blob` exit 70 (BASE64 not built), `vt:error` exit 6; `--dates keep` does not apply to regenerated core dates; strict-OOXML property namespaces are exit 6.
+- Not done: a standalone SVG member in a plain zip is exit 70 (XML member handler, M6-4); a 96 MB incompressible PNG ends with exit 8 (pass-1 token-set cap).
+- Gate-side note: L-01 counts bare image extensions (emf, bmp, tif, wmf) as surviving tokens; an allowlist question if such fixtures are added.
+
+### M3-5 Shared DrawingML and VML rules — `30be2c3`
+
+- Fixtures turned green: none yet (main parts still unclaimed). Baseline expected 89, actual 89.
+- Check: `gradlew test` 533/0; `make verify` passes. With a throwaway catch-all for other parts, all 65 Office fixtures and the reviewers' LibreOffice docx/xlsx/pptx (images, shapes, text boxes, hyperlinks, xlsx notes, 12 preset shapes) exit 0 with no drawing input token surviving; sanitized slides render pixel-identical in LibreOffice. All 1812 attribute rules cross-checked against the ISO 29500-4 schemas: no kept string-typed attribute without a narrow validator.
+- Interface addition: `ValueRewriter.plug(kind, argument, rewriter)`; M4-2's FORMULA plug must use the argument form so it never receives DrawingML guide values (PLAN 2.2).
+- Review findings fixed (3 rounds): the VML path grammar kept ordinary words (`letter`, `wall heater`) — now requires parameters; every Office 2013+ theme exited 6 (`thm15:themeFamily`); shape guides exited 70 on most real shapes with no later item to build them — now built (`ShapeGuides`); LibreOffice's VML `ID` attribute exited 6 — now NAME; number lists lost units; `TextHAlign/VAlign` now enumerations; an all-digit guide name exited 70; Word's arc path `nsxe` was rejected.
+- Assumed: spreadsheet formulas in drawings (`x:Fmla*`, xdr `textlink`/`macro`) exit 70 until M4-2; `o:FieldCodes` (FIELD) and `o:gfxdata`/`o:ink/@i` (BASE64) exit 70 until built; some vocabularies come from memory, not the XSDs (ppaction verbs, field types, ISO 15924 scripts, graphicData URIs, VML style properties, path commands, formula operators) and fail closed; numbers within ST_Coordinate/xsd:int are kept (see gate-issues/020); an OLE `ProgID` is scrambled.
+- Not covered yet: `c:` (charts, M4-5), `dgm:` (SmartArt, M5-3), `lc:` — exit 6.
+
+### M3-6 Word stories — `15f3c24`
+
+- Fixtures turned green: `docx/D01`, `D02`, `D04`, `D05`, `D10`, `D12`, `D18`, `D19`, `D20`, `D23`, and early `D08`, `D11`, `D13`, `D15`, `D17`, `D22`, `D24` (M3-7's). Baseline expected 79, actual 72.
+- Check: PASS 10/10 (LibreOffice opened 10/10), also on fresh seeds; `make verify` passes; 555 unit tests. Document review of six fixtures: every planted value replaced, same element trees and text lengths, tracked changes still tracked, numbering renders, deterministic.
+- Interface additions: `PackagePlan.PartReader`/`reader()`/`read(Member)` (styles read before their users); `Idents.Shape` gains `int32` and `hex31`.
+- Review findings fixed (1 round): custom styles without `customStyle` (every LibreOffice user style) kept their IDs and names verbatim; content-control/div ids regenerated outside signed 32-bit; `w14:paraId`/`textId` outside 1..0x7FFFFFFF.
+- **Manager decision (amends D9 and PLAN 3i):** a style ID or name is kept only if no custom style has it and it is on `ooxml/wml/builtin-styles.txt` (Word's 267 built-in names from [MS-OE376] 2.1.236, the IDs Word writes for them — 145 observed, 122 derived by the same rule, unverified — and LibreOffice's export names). Everything else is scrambled consistently.
+- Assumed: `math.rules` added (every settings part has `m:mathPr`); `ST_UcharHexNumber`, `ST_Cnf`, `tblLook` kept by listing valid values (a 12-digit `cnfStyle` 0/1 string may be flagged by L-01, see gate-issues/020); `compatSetting` names from memory of [MS-DOCX] (unknown names scrambled); date-picker and form-field formats exit 70 until M3-8; documents with editing restrictions exit 70 (protection hashes are BASE64); remaining `w14/w15/w16*` extensions exit 6; Word 2013+ table-style names and localized style IDs are scrambled.
+- Real Word/LibreOffice files still exit 6 until M3-7 claims the font table.
+
+### M3-7 Word annotations, media, links, removals — `dfd6521`
+
+- Fixtures turned green: `docx/D03` (D08, D11, D13, D15, D17, D22, D24 closed in M3-6). Baseline expected 71, actual 71.
+- Check: PASS 8/8, also on a fresh seed; M3-6 fixtures 10/10; `make verify` passes; 565 unit tests. Real python-docx and LibreOffice docx files with comments, replies, tracked changes, footnotes, tables and custom fonts exit 0 and open in LibreOffice.
+- Interface addition: `PartHandler.accept(PartName, int)` (default accept), called for every claimed part before transforming.
+- Reviews (code and document): no leak found. Fixed: mail-merge `w:dataType`/`w:documentType` were scrambled although they are closed lists.
+- `gate-issues/021`: signed VBA projects (`vbaProjectSignature*.bin`) and `.docm` keyboard/toolbar parts are not removable, so such documents exit 6.
+- Assumed: people `providerId` keeps only `None` and `AD`; a person's name used as a font name survives (D9's documented cost; deny-list is the remedy); comments-extensible attributes from memory (reactions/extension list exit 6); the mail-merge recipient-data part, `.docm` keyboard/toolbar parts and other `w15/w16*` extensions exit 6; LibreOffice writes hyperlinks as `HYPERLINK` fields, so those files exit 70 until M3-8.
+- Fidelity notes: PANOSE/signatures random (font substitution only); comment initials don't follow the scrambled author; picture names lose their extension.
+
+### M3-8 Fields and bindings — `290c65a`
+
+- Fixtures turned green: `docx/D06`, `D07`, `D09`. `gate run --format docx`: 21/24 (D14 waits for M4-1; D21 and `all.docx` for M6-1, per D5). Baseline expected 68, actual 68.
+- Check: PASS 3/3, also on fresh seeds; M3-6/M3-7 fixtures still pass; `make verify` passes; 576 unit tests. Reviews: ~60 hostile field instructions (every type in the item), 40+ field types in real documents, form fields, w14/w15 content controls and bindings — no original text through except field keywords, switches, valid pictures, built-in names and D9 fonts.
+- Rule-file format addition: `KEEP_INT … hex4` (exactly four hex digits) for the w14 check-box symbol codes.
+- Small fixes after review: a backslash starts a switch only before an ASCII letter or `* # @ !` (any other character after it had survived); check-box symbol codes kept instead of randomised.
+- Decision: HYPERLINK/INCLUDETEXT/INCLUDEPICTURE targets in field instructions are scrambled unit by unit (scheme included), not through UrlRewriter, per CONTRACT 1.8 and so S-04 text lengths hold; L-05 cannot fire.
+- Assumed (fail closed): field types beyond ECMA-376 17.16.5, `\*` format keywords, DOCPROPERTY names and w14/w15 content-control types from memory.
+- Fidelity notes: bookmark names matched case-sensitively (Word ignores case); content controls bound to built-in document properties end up unbound (properties part is emptied anyway); `\* MERGEFORMATINET`, single-digit `TC \l`/`SEQ \s`/`INDEX \c`, language ids and EMBED ProgIDs are scrambled; `docPartGallery` values scrambled; VML `o:FieldCodes` outside Word parts still exits 70; a character reference inside a field keyword (`&#80;AGE`) ends with exit 7.
+
+### M3 status
+
+M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` with M6-1 (decision D5). The milestone's pull request is opened now with 21 of 24 docx fixtures green.

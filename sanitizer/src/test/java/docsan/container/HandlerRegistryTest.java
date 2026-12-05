@@ -37,7 +37,8 @@ public class HandlerRegistryTest {
     @Test
     public void typesNotBuiltYetAreInternalErrorsAtStepSix() {
         for (DetectedType t : DetectedType.values()) {
-            if (t == DetectedType.TXT || t == DetectedType.ZIP || t.refused()) {
+            if (t == DetectedType.TXT || t == DetectedType.ZIP || t == DetectedType.IMAGE || t.office()
+                    || t.refused()) {
                 continue;
             }
             SanitizeException e = Check.fails(SanitizeException.class, () -> HandlerRegistry.standard().handlerFor(t),
@@ -45,6 +46,32 @@ public class HandlerRegistryTest {
             Check.eq(ExitCode.INTERNAL_ERROR, e.code(), t + ": exit 70, never a stand-in handler");
             Check.eq(LogCode.NOT_IMPLEMENTED, e.reason(), t + ": reason");
             Check.eq(6L, e.numbers()[0], t + ": step 6");
+        }
+    }
+
+    /** M3-4: an image member goes to the image handler, reported with words of the schema. */
+    @Test
+    public void imagesGoToTheImageHandler() throws Exception {
+        Handler h = HandlerRegistry.standard().handlerFor(DetectedType.IMAGE);
+        Check.isTrue(h instanceof docsan.image.ImageHandler, "image handler");
+        Check.eq(docsan.report.PartRecord.Action.REPLACED, h.action(), "reported replaced");
+        for (String w : new String[] {h.id(), docsan.ooxml.common.DocumentProperties.ID}) {
+            Check.eq(java.util.Set.of(), ReportVocabulary.unknownWords(w), "a report word: " + w);
+        }
+    }
+
+    /** M3-2: every Office package type goes to the package handler. */
+    @Test
+    public void officeTypesGoToThePackageHandler() throws Exception {
+        for (DetectedType t : DetectedType.values()) {
+            if (t.office()) {
+                Check.isTrue(HandlerRegistry.standard().handlerFor(t) instanceof docsan.opc.OpcHandler, t.name());
+            }
+        }
+        for (String w : new String[] {docsan.opc.OpcHandler.ID, docsan.opc.OpcHandler.CONTENT_TYPES_ID,
+            docsan.opc.OpcHandler.RELATIONSHIPS_ID, docsan.opc.RemovalHandler.ID, docsan.opc.RemovalHandler.REASON,
+            docsan.opc.NestedPackageHandler.ID}) {
+            Check.eq(java.util.Set.of(), ReportVocabulary.unknownWords(w), "a report word: " + w);
         }
     }
 

@@ -6,11 +6,11 @@ import docsan.core.Limits;
 import docsan.core.SanitizeException;
 import docsan.log.LogCode;
 
-import javax.xml.stream.XMLStreamConstants;
-import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
+import docsan.core.Budget;
+import docsan.xml.XmlOracle;
+import docsan.xml.XmlScanner;
+
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
@@ -125,92 +125,29 @@ public final class TypeDetector {
     }
 
     /**
-     * Most input bytes the XML probe lets the parser read for one event. The JDK parser holds a whole attribute value
-     * in memory (element names are capped by the JDK itself; text arrives in pieces), so this bounds what one probe can
-     * hold. Content that needs more is not probed further and stays {@code txt}.
+     * Well-formed XML with no document type declaration (D3): accepted by the lossless scanner and the StAX oracle
+     * together ({@link XmlOracle#check}, M3-1), which never fetch anything and never print the parser's messages.
+     * Content beyond the scanner's bounds (a part over {@link XmlScanner#MAX_PART_BYTES}, a value too long) is not
+     * probed further and stays {@code txt}, as is XML in an encoding other than UTF-8 or UTF-16.
      */
-    static final long MAX_XML_EVENT_BYTES = 4L * 1024 * 1024;
-
-    /** Well-formed XML with no document type declaration, read by a parser that never fetches anything. */
     private static boolean wellFormedXml(Blob b) throws IOException {
-        XMLStreamReader r = null;
-        try (EventBound in = new EventBound(b.open())) {
-            r = OpcProbe.secureFactory().createXMLStreamReader(in);
-            while (r.hasNext()) {
-                in.reset();
-                int ev = r.next();
-                if (ev == XMLStreamConstants.DTD || ev == XMLStreamConstants.ENTITY_REFERENCE) {
-                    return false;
-                }
-            }
+        if (b.length() > XmlScanner.MAX_PART_BYTES) {
+            return false;
+        }
+        try {
+            XmlOracle.check(b.bytes(), DETECTION);
             return true;
-        } catch (XMLStreamException e) {
+        } catch (SanitizeException e) {
             return false;
-        } catch (EventBound.Exceeded e) {
-            return false;
-        } finally {
-            if (r != null) {
-                try {
-                    r.close();
-                } catch (XMLStreamException e) {
-                    // nothing held but memory
-                }
-            }
         }
     }
 
-    /** A stream that fails once more than {@link #MAX_XML_EVENT_BYTES} are read since the last {@link #reset}. */
-    private static final class EventBound extends java.io.FilterInputStream {
-        /** Thrown past the bound; unchecked, so the parser cannot wrap it as a parse error. */
-        static final class Exceeded extends RuntimeException {
-            private static final long serialVersionUID = 1L;
-
-            Exceeded() {
-                super(null, null, false, false);
-            }
-        }
-
-        private long since;
-
-        EventBound(InputStream in) {
-            super(in);
-        }
-
-        @Override
-        public void reset() {
-            since = 0;
-        }
-
-        @Override
-        public boolean markSupported() {
-            return false;
-        }
-
-        @Override
-        public int read() throws IOException {
-            int c = super.read();
-            if (c >= 0) {
-                count(1);
-            }
-            return c;
-        }
-
-        @Override
-        public int read(byte[] buf, int off, int len) throws IOException {
-            int n = super.read(buf, off, len);
-            if (n > 0) {
-                count(n);
-            }
-            return n;
-        }
-
-        private void count(int n) {
-            since += n;
-            if (since > MAX_XML_EVENT_BYTES) {
-                throw new Exceeded();
-            }
-        }
-    }
+    /**
+     * The budget the XML checks of detection count with. Detection bounds itself (it reads at most
+     * {@link ZipPeek#READ_CAP} of a package part, the scanner refuses parts and values beyond its bounds), and the
+     * run's budget is not made yet at step 4, so nothing here refuses.
+     */
+    static final Budget DETECTION = Budget.unlimited();
 
     private static boolean startsWith(byte[] b, byte[] prefix) {
         if (b.length < prefix.length) {

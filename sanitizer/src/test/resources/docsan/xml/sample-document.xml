@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?mso-application progid="Plover.Document"?>
+<!-- drafted by Quillon Marbeck -->
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x="urn:example:invented" mc:Ignorable="x">
+  <w:body>
+    <w:p w:rsidR="00A1B2C3"><w:r><w:t xml:space="preserve">Vellamore &amp; Tisk, line one
+line two</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Ostrel &#x4D;arrow &#77;eadow &lt;draft&gt; said &quot;hi&quot;</w:t></w:r></w:p>
+    <w:p><w:hyperlink w:tooltip='Grenwick&#10;Pallory &apos;ref&apos;' x:note="tab	here"/></w:p>
+    <w:p><w:r><w:t>Before <![CDATA[Brannock <cell> & co]]> after</w:t></w:r></w:p>
+    <w:sectPr><!-- section by Halvard --><?render hint Corvale?><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
+  </w:body>
+</w:document>
