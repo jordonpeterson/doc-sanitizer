@@ -185,3 +185,12 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 ### M3 status
 
 M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` with M6-1 (decision D5). The milestone's pull request is opened now with 21 of 24 docx fixtures green.
+
+### M4-1 Workbook core — `edfa3fd`
+
+- Fixtures turned green: `xlsx/X01`–`X06`, `X21`, `docx/D14` (docx now 22/24), and early `xlsx/X16`, `X22`, `X23`, `X25`. Baseline expected 60, actual 56.
+- Check: PASS 8/8 (LibreOffice 8/8), also on fresh seeds; `make verify` passes; 602 unit tests. Document review: no leak (sheet names, shared strings incl. rich and phonetic text, hidden sheets, numbers, docProps, D14's embedded workbook and preview); same sheets, cell addresses, types, style indexes; dates sensible in both date systems.
+- Rule-file additions: `STYLE_ID cell-style|table-style`, `KEEP_MEASURE chars` (column widths 0–255, ≤10 decimals), `KEEP_ENUM … fragment`; new protected `RuleVisitor.rewrite` hook; new `leak/MarkupReading` (pass 3 only).
+- Review findings fixed (3 rounds): every openpyxl workbook ended with a false exit 7 (kept font names written as character references) — the self-check now decodes `;`-terminated references only in markup element text and attribute values, keeping the raw reading everywhere else (an intermediate fix had made pass 3 blind in txt, comments, CDATA and PIs; regression tests added); `_xHHHH_` escapes were corrupted; Excel column widths scrambled; embedded objects' ProgIDs scrambled so embeds no longer opened (Office/LibreOffice ProgID list, built-in shapetypes `_x0000_t0`–`t202` kept); an out-of-range shared-string index survived (now exit 5); two styles parts merged.
+- Assumed: built-in cell style names kept only when `builtinId` matches; predefined table/pivot style names kept unless redefined; newer Excel error values, built-in style names, `appName` values and the ProgID list from memory (fail closed); `renames.sheets` not in the report.
+- Not done: Excel 2010+ extension markup (x14ac, xr*, x15ac, xcalcf) and LibreOffice `loext` still exit 6 (H-1); `x15ac:absPath` needs the PATH kind (not built); custom number formats exit 70 until M4-3; sheet/workbook protection hashes are BASE64 → exit 70, and **no work item builds BASE64** (protected sheets stay refused — needs a decision).
