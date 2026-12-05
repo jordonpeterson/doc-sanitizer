@@ -39,7 +39,10 @@ import java.util.Set;
  *       date or a time ({@link NumberFormats});</li>
  *   <li>the workbook's cell styles and custom table styles ({@link StyleNames});</li>
  *   <li>the defined names and the sheet each is local to, for formulas (M4-2);</li>
- *   <li>the number of shared strings, so a cell's shared-string index can be checked (review M4-1-a finding 3).</li>
+ *   <li>the number of shared strings, so a cell's shared-string index can be checked (review M4-1-a finding 3);</li>
+ *   <li>the tables of every table part of the package, in package order, with their column names (M4-3), so table
+ *       names are drawn before any part uses them and structured references match their tables without regard to
+ *       case ({@link #tableName}, {@link #columnName}).</li>
  * </ul>
  *
  * <p><b>Sheet names.</b> Each sheet's name is drawn here, in workbook order, as a {@code NAME sheet}
@@ -62,6 +65,12 @@ public final class WorkbookIndex {
             "application/vnd.ms-excel.template.macroenabled.main+xml");
     static final String STYLES_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml";
     static final String STRINGS_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedstrings+xml";
+    /** Table parts (ECMA-376 Part 1, 12.3.21), as {@code ContentTypes.mediaType} gives the type. */
+    static final String TABLE_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
+    private static final QName TABLE = x("table");
+    private static final QName TABLE_COLUMNS = x("tableColumns");
+    private static final QName TABLE_COLUMN = x("tableColumn");
+    private static final QName DISPLAY_NAME = new QName("", "displayName");
     private static final QName SST = x("sst");
     private static final QName SI = x("si");
     private static final String TRANSITIONAL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
@@ -99,12 +108,26 @@ public final class WorkbookIndex {
     public record Sheet(String name, String state, String sheetId, String relationshipId) {
     }
 
+    /**
+     * A table (M4-3): its name and display name (formulas use the display name; Excel keeps the two equal) and its
+     * column names, as the table part writes them.
+     */
+    public record Table(String name, String displayName, List<String> columns) {
+    }
+
     /** A defined name: its name and the index of the sheet it is local to (null: the whole workbook). */
     public record DefinedName(String name, Long localSheetId) {
     }
 
     private final List<Sheet> sheets = new ArrayList<>();
     private final List<DefinedName> definedNames = new ArrayList<>();
+    private final List<Table> tables = new ArrayList<>();
+    /** normalized table name (either name of a table) to the name as a table part writes it */
+    private final Map<String, String> tablesByNorm = new HashMap<>();
+    /** normalized table name to its normalized column names to the column name as the table part writes it */
+    private final Map<String, Map<String, String>> columnsByTable = new HashMap<>();
+    /** normalized column name to the first column name of any table that has it */
+    private final Map<String, String> columnsByNorm = new HashMap<>();
     /** normalized sheet name (NFC, lower case) to the name as the workbook defines it */
     private final Map<String, String> sheetsByNorm = new HashMap<>();
     private final List<Boolean> dateFormats = new ArrayList<>();
@@ -151,6 +174,16 @@ public final class WorkbookIndex {
             Blob ss = strings == null ? null : plan.read(strings);
             sharedStrings = ss == null ? 0L : sharedStrings(ss.bytes(), budget);
         }
+        // M4-3: the tables, in package order, so their names are drawn before any formula or table part uses them
+        for (OpcPackage.Member m : plan.pkg().members()) {
+            if (m.kind() == OpcPackage.Kind.PART && !plan.removed(m.index())
+                    && ContentTypes.mediaType(m.contentType()).equals(TABLE_TYPE)) {
+                Blob t = plan.read(m);
+                if (t != null) {
+                    table(t.bytes(), budget);
+                }
+            }
+        }
         for (Long id : xfFormats) {
             dateFormats.add(id != null && (NumberFormats.builtInDate(id)
                     || codes.containsKey(id) && NumberFormats.dateCode(codes.get(id))));
@@ -158,11 +191,18 @@ public final class WorkbookIndex {
         draw(values);
     }
 
-    /** Draws every sheet's name through {@code values}, in workbook order, so the draws do not depend on part order. */
+    /**
+     * Draws every sheet's name through {@code values}, in workbook order, then every table's names in package order
+     * (M4-3), so the draws do not depend on part order.
+     */
     void draw(ValueRewriter values) {
         this.values = values;
         for (Sheet s : sheets) {
             sheet(s.name());
+        }
+        for (Table t : tables) {
+            tableName(t.name());
+            tableName(t.displayName());
         }
     }
 
@@ -235,6 +275,43 @@ public final class WorkbookIndex {
         }
     }
 
+    /** Reads a table part (M4-3): the table's two names and its column names. */
+    void table(byte[] part, Budget budget) throws SanitizeException {
+        XmlScanner.Cursor c = XmlScanner.cursor(XmlScanner.decode(part), budget);
+        ElementPath path = c.path();
+        String name = null;
+        String display = null;
+        List<String> columns = new ArrayList<>();
+        for (XmlToken t; (t = c.next()) != null; ) {
+            if (!(t instanceof XmlToken.Start s) || !TABLE.equals(path.get(0))) {
+                continue;
+            }
+            if (path.depth() == 1 && s.name().equals(TABLE)) {
+                name = attr(s, NAME);
+                display = attr(s, DISPLAY_NAME);
+            } else if (path.depth() == 3 && s.name().equals(TABLE_COLUMN) && TABLE_COLUMNS.equals(path.parent())) {
+                String col = attr(s, NAME);
+                if (col != null) {
+                    columns.add(col);
+                }
+            }
+        }
+        if (name == null && display == null) {
+            return;
+        }
+        Table table = new Table(name == null ? display : name, display == null ? name : display, List.copyOf(columns));
+        tables.add(table);
+        Map<String, String> cols = new HashMap<>();
+        for (String col : columns) {
+            cols.putIfAbsent(Uni.norm(col), col);
+            columnsByNorm.putIfAbsent(Uni.norm(col), col);
+        }
+        for (String n : List.of(table.name(), table.displayName())) {
+            tablesByNorm.putIfAbsent(Uni.norm(n), n);
+            columnsByTable.putIfAbsent(Uni.norm(n), cols);
+        }
+    }
+
     /** Reads the styles part: custom number formats, the format of each cell format, cell and table styles. */
     void styles(byte[] part, Budget budget, Map<Long, String> codes, List<Long> xfFormats) throws SanitizeException {
         XmlScanner.Cursor c = XmlScanner.cursor(XmlScanner.decode(part), budget);
@@ -270,6 +347,51 @@ public final class WorkbookIndex {
     /** The defined names in workbook order (for M4-2). */
     public List<DefinedName> definedNames() {
         return List.copyOf(definedNames);
+    }
+
+    /** The tables in package order (M4-3). */
+    public List<Table> tables() {
+        return List.copyOf(tables);
+    }
+
+    /**
+     * The output of a table name, where a table part defines it or a formula uses it (M4-3): a {@code NAME table}
+     * drawn so it keeps its shape class ({@link Shapes#keeps}); a name that differs from a table's name only in case
+     * (Excel compares table names without regard to case) gets that name's output in its own case, as
+     * {@link #sheetName} does for sheets.
+     */
+    public String tableName(String asWritten) {
+        String defined = tablesByNorm.get(Uni.norm(asWritten));
+        if (defined == null || defined.equals(asWritten)) {
+            return table(asWritten);
+        }
+        String recased = recase(asWritten, defined, table(defined));
+        return recased != null ? recased : table(asWritten);
+    }
+
+    /** Whether a table of the workbook has the name {@code name}, compared without regard to case (M4-3). */
+    public boolean isTable(String name) {
+        return tablesByNorm.containsKey(Uni.norm(name));
+    }
+
+    private String table(String name) {
+        return values.name(docsan.ooxml.sml.formula.FormulaRewriter.TABLE_SCOPE, name, Shapes.keeps(name));
+    }
+
+    /**
+     * The output of a column name as a structured reference writes it (escapes removed), for the table
+     * {@code table} names (null: the reference names no table, so any table's column). A column name is text,
+     * scrambled as the table part's column name and the header cell are; a name that differs from a defined column
+     * only in case (Excel compares them without regard to case) gets that column's output in its own case.
+     */
+    public String columnName(String table, String asWritten) {
+        Map<String, String> cols = table == null ? null : columnsByTable.get(Uni.norm(table));
+        String defined = (cols != null ? cols : columnsByNorm).get(Uni.norm(asWritten));
+        if (defined == null || defined.equals(asWritten)) {
+            return values.engine().text(asWritten);
+        }
+        String recased = recase(asWritten, defined, values.engine().text(defined));
+        return recased != null ? recased : values.engine().text(asWritten);
     }
 
     /** The workbook's date system: the form its serial dates take. */

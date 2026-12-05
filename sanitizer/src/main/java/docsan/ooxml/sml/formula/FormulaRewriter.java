@@ -1,6 +1,7 @@
 package docsan.ooxml.sml.formula;
 
 import docsan.leak.KeptTokens;
+import docsan.ooxml.sml.FormatCodes;
 import docsan.ooxml.sml.WorkbookIndex;
 import docsan.opc.PackagePlan;
 import docsan.rules.Rule;
@@ -40,11 +41,13 @@ import java.util.regex.Pattern;
  *       built-in {@code _xlnm.} names kept</td></tr>
  *   <tr><td>LAMBDA and LET parameters ({@code _xlpm.} prefix kept)</td><td>a name of scope
  *       {@value #PARAMETER_SCOPE}</td></tr>
- *   <tr><td>structured references {@code Table[[#This Row],[Column]]}</td><td>the table name a {@code NAME table};
- *       item specifiers kept; column names scrambled as text, as the table's column names and header cells
- *       are</td></tr>
+ *   <tr><td>structured references {@code Table[[#This Row],[Column]]}</td><td>the table name a {@code NAME table},
+ *       case-insensitively as the table part defines it ({@link WorkbookIndex#tableName}, M4-3); item specifiers kept;
+ *       column names scrambled as text, as the table's column names and header cells are, case-insensitively
+ *       ({@link WorkbookIndex#columnName})</td></tr>
  *   <tr><td>string literals</td><td>scrambled as text, except a keyword a function's argument takes
- *       ({@link Functions#keyword})</td></tr>
+ *       ({@link Functions#keyword}), and the format argument of {@code TEXT}, a number format code
+ *       ({@link FormatCodes}, M4-3)</td></tr>
  *   <tr><td>number literals</td><td>scrambled as numbers ({@code --numbers}), except a small integer where a
  *       function's argument selects by it ({@link Functions#selects})</td></tr>
  * </table>
@@ -93,6 +96,7 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
     private final KeptTokens kept;
     private final WorkbookIndex book;
     private final Functions functions = Functions.standard();
+    private final FormatCodes formats;
     /** normalized defined name to the name as the workbook defines it */
     private final Map<String, String> definedByNorm = new HashMap<>();
 
@@ -101,6 +105,7 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
         this.engine = values.engine();
         this.kept = kept;
         this.book = book;
+        this.formats = new FormatCodes(engine, kept);
         for (WorkbookIndex.DefinedName d : book.definedNames()) {
             definedByNorm.putIfAbsent(Uni.norm(d.name()), d.name());
         }
@@ -161,6 +166,25 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
         }
         String recased = WorkbookIndex.recase(asWritten, defined, definedName(defined));
         return recased != null ? recased : name(DEFINED_NAME_SCOPE, asWritten);
+    }
+
+    /**
+     * The output of a table name where a table part defines it or a formula uses it (M4-3): the workbook's tables are
+     * drawn first, and a name in another case maps as the table does ({@link WorkbookIndex#tableName}).
+     */
+    public String tableName(String asWritten) {
+        return book.tableName(asWritten);
+    }
+
+    /**
+     * The format argument of {@code TEXT} (M4-3): a number format code ({@link FormatCodes}), so the result keeps its
+     * shape; the literal's doubled quotes are read as one quote and written back doubled.
+     */
+    private String formatCode(String literal) {
+        String code = literal.replace("\"\"", "\"");
+        String out = formats.code(code);
+        String back = out.replace("\"", "\"\"");
+        return back.length() == literal.length() ? back : engine.text(literal);
     }
 
     private String name(String scope, String value) {
@@ -305,12 +329,14 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
             }
             String content = s.substring(i + 1, j);
             Frame f = frames.peek();
-            boolean keyword = f != null && f.function != null && !f.function.isEmpty()
-                    && wholeArgument(i, j + 1, false) && functions.keyword(f.function, f.arg, content);
+            boolean whole = f != null && f.function != null && !f.function.isEmpty() && wholeArgument(i, j + 1, false);
+            boolean keyword = whole && functions.keyword(f.function, f.arg, content);
             out.append('"');
             if (keyword) {
                 keep(content);
                 out.append(content);
+            } else if (whole && f.arg == 2 && f.function.equalsIgnoreCase("TEXT")) {
+                out.append(formatCode(content));
             } else {
                 out.append(engine.text(content));
             }
@@ -456,7 +482,7 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
                 last = Last.OTHER;
                 return;
             }
-            structured();
+            structured(null);
         }
 
         // ---- words --------------------------------------------------------------------------------------------------
@@ -535,9 +561,9 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
                 throw new Unreadable();
             }
             if (at(j) == '[') {
-                out.append(name(TABLE_SCOPE, w));
+                out.append(book.tableName(w));
                 i = j;
-                structured();
+                structured(w);
                 return;
             }
             out.append(nameWord(w));
@@ -545,12 +571,18 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
             last = Last.OPERAND;
         }
 
-        /** A name that is not a function call: a LAMBDA/LET parameter, a built-in name or a defined name. */
+        /**
+         * A name that is not a function call: a LAMBDA/LET parameter, a built-in name, a defined name, or a table's
+         * name standing alone ({@code SUM(Table1)} reads the table's data; M4-3), which maps as the table does.
+         */
         private String nameWord(String w) {
             if (w.regionMatches(true, 0, XLPM, 0, XLPM.length()) && w.length() > XLPM.length()) {
                 String prefix = w.substring(0, XLPM.length());
                 keep(prefix);
                 return prefix + name(PARAMETER_SCOPE, w.substring(XLPM.length()));
+            }
+            if (!definedByNorm.containsKey(Uni.norm(w)) && book.isTable(w)) {
+                return book.tableName(w);
             }
             return definedName(w);
         }
@@ -590,8 +622,11 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
 
         // ---- structured references ----------------------------------------------------------------------------------
 
-        /** {@code [...]} after a table name or alone: a specifier, or a list of {@code [specifier]}s. */
-        private void structured() throws Unreadable {
+        /**
+         * {@code [...]} after the table name {@code table} or alone ({@code table} null): a specifier, or a list of
+         * {@code [specifier]}s.
+         */
+        private void structured(String table) throws Unreadable {
             copy(1, null);   // [
             while (i < n && s.charAt(i) == ' ') {
                 copy(1, null);
@@ -605,7 +640,7 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
                         copy(1, null);
                     } else if (c == '[') {
                         copy(1, null);
-                        specifier();
+                        specifier(table);
                     } else if (c == ']') {
                         copy(1, null);
                         break;
@@ -614,13 +649,17 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
                     }
                 }
             } else {
-                specifier();
+                specifier(table);
             }
             last = Last.OPERAND;
         }
 
-        /** One specifier up to and including its closing bracket ({@code '} escapes the next character). */
-        private void specifier() throws Unreadable {
+        /**
+         * One specifier up to and including its closing bracket ({@code '} escapes the next character): an item
+         * specifier kept, or a column of {@code table} (M4-3: {@link WorkbookIndex#columnName}, so a column written in
+         * another case maps as the table's column does).
+         */
+        private void specifier(String table) throws Unreadable {
             int j = i;
             while (j < n && s.charAt(j) != ']') {
                 if (s.charAt(j) == '[') {
@@ -639,12 +678,37 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
                 keep(content);
                 out.append(content);
             } else if (content.startsWith("@")) {
-                out.append('@').append(engine.text(content.substring(1)));
+                out.append('@').append(column(table, content.substring(1)));
             } else {
-                out.append(engine.text(content));
+                out.append(column(table, content));
             }
             i = j;
             copy(1, null);   // ]
+        }
+
+        /** A column name as written ({@code '} escapes kept in place; they precede punctuation only). */
+        private String column(String table, String written) {
+            StringBuilder plain = new StringBuilder(written.length());
+            for (int k = 0; k < written.length(); k++) {
+                if (written.charAt(k) == '\'' && k + 1 < written.length()) {
+                    k++;
+                }
+                plain.append(written.charAt(k));
+            }
+            String mapped = book.columnName(table, plain.toString());
+            if (mapped.length() != plain.length()) {
+                return engine.text(written);
+            }
+            StringBuilder b = new StringBuilder(written.length());
+            int p = 0;
+            for (int k = 0; k < written.length(); k++) {
+                if (written.charAt(k) == '\'' && k + 1 < written.length()) {
+                    b.append('\'');
+                    k++;
+                }
+                b.append(mapped.charAt(p++));
+            }
+            return b.toString();
         }
     }
 }

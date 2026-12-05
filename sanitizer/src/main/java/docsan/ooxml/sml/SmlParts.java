@@ -22,10 +22,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The SpreadsheetML core parts of an Excel package (PLAN.md 3e, 4 "xlsx"; work item M4-1): the workbook in its four
+ * The SpreadsheetML parts of an Excel package (PLAN.md 3e, 4 "xlsx"; work items M4-1, M4-3): the workbook in its four
  * forms (workbook, template, macro-enabled workbook and template), worksheets, the shared strings, the styles and the
- * calculation chain. Claimed by content type (ECMA-376 Part 1, 12.3; [MS-XLSX] for the macro-enabled forms), whatever
- * relationship points at them.
+ * calculation chain (M4-1); comments, tables, threaded comments and persons (M4-3). Claimed by content type (ECMA-376
+ * Part 1, 12.3; [MS-XLSX] for the macro-enabled forms, threaded comments and persons), whatever relationship points
+ * at them.
  *
  * <p>Every part is rewritten by its rules ({@code docsan/rules/sml.rules} on top of the shared DrawingML and VML
  * tables), after {@link WorkbookIndex} has read the workbook and styles parts:
@@ -40,15 +41,26 @@ import java.util.Set;
  *       results and inline strings scrambled; formulas ({@code f}) by {@link FormulaRewriter} (M4-2); hidden
  *       rows, columns and sheets like any other;</li>
  *   <li>styles: fonts kept (decision 8), colours, sizes and indexes kept by their types, cell-style and table-style
- *       names by {@code STYLE_ID} ({@link StyleNames}); number format codes are {@code NUMFMT} (exit 70 until
- *       M4-3);</li>
- *   <li>calculation chain: cell references and sheet indexes, kept by their types.</li>
+ *       names by {@code STYLE_ID} ({@link StyleNames}); number format codes by {@link FormatCodes} (M4-3);</li>
+ *   <li>calculation chain: cell references and sheet indexes, kept by their types;</li>
+ *   <li>worksheets also (M4-3): data validation (titles and messages as text, formulas and list literals by
+ *       {@link FormulaRewriter}), conditional formats (rule text as text, formulas, thresholds; a percent threshold
+ *       stays within 0 to 100, {@link SheetVisitor}), header and footer text ({@link HeaderFooterCodes}), filter
+ *       values and sort lists as text, hyperlinks (display and tooltip as text, the location a formula, the target
+ *       through the package's relationships and {@code UrlRewriter});</li>
+ *   <li>comments (M4-3): authors are {@code NAME author} (an author {@code tc=} with a thread's GUID gets the GUID's
+ *       regenerated form, {@link SmlVisitor}), text and runs as text; the VML notes beside them are the drawing
+ *       parts' ({@code DrawingParts.Vml});</li>
+ *   <li>threaded comments and persons (M4-3, {@code smltc.rules}): names and user ids {@code NAME author}, GUIDs
+ *       regenerated consistently, dates shifted, text as text;</li>
+ *   <li>tables (M4-3): table names drawn by {@link WorkbookIndex#tableName} before any part uses them, the same
+ *       case-insensitively in formulas; column names and totals labels as text, the same as the header cells.</li>
  * </ul>
  * Report handler id {@code file.text}, action {@code scrambled}.
  */
 public final class SmlParts implements PartHandler {
     /** The rule files of every SpreadsheetML part, after the base files and the shared drawing tables. */
-    public static final String[] RULES = {"sml"};
+    public static final String[] RULES = {"sml", "smltc"};
     /** The {@code NAME} scope of sheet names. */
     public static final String SHEET_SCOPE = "sheet";
 
@@ -68,6 +80,11 @@ public final class SmlParts implements PartHandler {
         s.add(SML + "sharedstrings+xml");
         s.add(WorkbookIndex.STYLES_TYPE);
         s.add(SML + "calcchain+xml");
+        // M4-3: comments, tables, threaded comments and persons ([MS-XLSX] for the last two)
+        s.add(SML + "comments+xml");
+        s.add(WorkbookIndex.TABLE_TYPE);
+        s.add("application/vnd.ms-excel.threadedcomments+xml");
+        s.add("application/vnd.ms-excel.person+xml");
         return Set.copyOf(s);
     }
 
@@ -105,8 +122,11 @@ public final class SmlParts implements PartHandler {
     /**
      * The package's value rewriter with every kind a SpreadsheetML part needs plugged in: the drawing kinds
      * ({@link DrawingRules#values}), {@code STYLE_ID cell-style} and {@code table-style} ({@link StyleNames}) and
-     * spreadsheet formulas ({@code FORMULA} without arguments, {@link FormulaRewriter}; M4-2), with the workbook's
-     * index loaded first, so sheet names are drawn in workbook order, then the defined names.
+     * spreadsheet formulas ({@code FORMULA} without arguments, {@link FormulaRewriter}; M4-2), number format codes and
+     * header and footer text ({@code NUMFMT} and {@code HEADER_FOOTER} without arguments, {@link FormatCodes} and
+     * {@link HeaderFooterCodes}; M4-3; Word's {@code NUMFMT wml-level} is plugged by argument and never reaches
+     * these), with the workbook's index loaded first, so sheet names are drawn in workbook order, then table names,
+     * then the defined names.
      */
     public static ValueRewriter values(HandlerContext ctx, PackagePlan plan) throws SanitizeException, IOException {
         ValueRewriter v = DrawingRules.values(ctx, plan);
@@ -116,6 +136,8 @@ public final class SmlParts implements PartHandler {
             v.plug(Kind.STYLE_ID, argument, (rule, value, scope) -> styles.rewrite(argument, value, v, ctx.kept()));
         }
         v.plug(Kind.FORMULA, FormulaRewriter.of(plan, v, ctx.kept(), book));
+        v.plug(Kind.NUMFMT, new FormatCodes(v.engine(), ctx.kept()));
+        v.plug(Kind.HEADER_FOOTER, new HeaderFooterCodes(v.engine(), ctx.kept()));
         return v;
     }
 

@@ -1,8 +1,9 @@
 format 1
 # SpreadsheetML rules (PLAN.md 3e, 3i, work item M4-1): the SpreadsheetML main namespace, for every part of an Excel
 # package written in it: workbook (and its template and macro-enabled forms), worksheets, shared strings, styles and
-# the calculation chain (M4-1); comments, tables, pivot caches and tables, external links, connections and the other
-# SpreadsheetML parts use the same table when later items claim them. Loaded with the shared DrawingML and VML tables
+# the calculation chain (M4-1); comments and tables (M4-3); pivot caches and tables, external links, connections and
+# the other SpreadsheetML parts use the same table when later items claim them. Threaded comments and persons have
+# their own namespace and table (smltc.rules, M4-3). Loaded with the shared DrawingML and VML tables
 # (dml.rules, vml.rules) by docsan.ooxml.sml.SmlParts, which also builds the STYLE_ID forms used here and decides what a
 # cell's value is (below).
 #
@@ -48,8 +49,8 @@ format 1
 #                                                     (NAME table), user and author names (NAME author), font names
 #                                                     (KEEP_FONT), cell-style and table-style names (STYLE_ID, below),
 #                                                     formulas and references held as strings (FORMULA), number
-#                                                     format codes (NUMFMT, exit 70 until M4-3), header and footer
-#                                                     text (HEADER_FOOTER, exit 70 until M4-3), file paths (PATH, not
+#                                                     format codes (NUMFMT, built in M4-3), header and footer
+#                                                     text (HEADER_FOOTER, built in M4-3), file paths (PATH, not
 #                                                     built), URLs (URL), XPaths and prefix mappings of XML maps
 #                                                     (XPATH, PREFIX_MAP: built for Word only, so exit 70 here), a few
 #                                                     closed lists (KEEP_ENUM over the values listed with the

@@ -67,8 +67,33 @@ final class SheetVisitor extends SmlVisitor {
     static final Rule ERROR = new Rule(Kind.KEEP_ENUM, ERRORS, false, null, null, null, null, null, null, null,
             List.of("sml.cell-error"));
 
+    /** A {@code cfvo/@val} of a percent or percentile threshold: a formula, but a number in 0..100 stays in range. */
+    static final Rule CFVO_PERCENT = Rule.of(Kind.FORMULA);
+    private static final QName CFVO = new QName(WorkbookIndex.X, "cfvo");
+    private static final QName VAL = new QName("", "val");
+    private static final QName TYPE = new QName("", "type");
+    private static final Set<String> PERCENT_TYPES = Set.of("percent", "percentile");
+    private static final java.util.regex.Pattern PERCENT_NUMBER = java.util.regex.Pattern.compile(
+            "[0-9]{1,3}(?:\\.[0-9]{1,15})?");
+    private static final java.math.BigDecimal HUNDRED = java.math.BigDecimal.valueOf(100);
+
+    /**
+     * A bound of a date or time validation ({@code dataValidation} of type {@code date} or {@code time},
+     * {@code formula1}/{@code formula2}; ECMA-376 Part 1, 18.3.1.32): a formula, but a constant serial is a date and
+     * shifted as the workbook's date cells are, so the rule still accepts the dates it accepted (review M4-3-b F2).
+     */
+    static final Rule VALIDATION_DATE = Rule.of(Kind.FORMULA);
+    private static final QName DATA_VALIDATION = new QName(WorkbookIndex.X, "dataValidation");
+    private static final QName FORMULA1 = new QName(WorkbookIndex.X, "formula1");
+    private static final QName FORMULA2 = new QName(WorkbookIndex.X, "formula2");
+    private static final Set<String> DATE_VALIDATIONS = Set.of("date", "time");
+    private static final java.util.regex.Pattern SERIAL = java.util.regex.Pattern.compile("[0-9]+(?:\\.[0-9]+)?");
+
     private final WorkbookIndex book;
     private final int partIndex;
+    private String validationType;
+    private final KeptTokens kept;
+    private final docsan.scramble.ScrambleEngine engine;
     private boolean inCell;
     private String type;
     private String style;
@@ -78,6 +103,8 @@ final class SheetVisitor extends SmlVisitor {
         super(rules, values, kept, policy, relationships, formulas);
         this.book = book;
         this.partIndex = policy.partIndex();
+        this.kept = kept;
+        this.engine = values.engine();
     }
 
     /**
@@ -89,11 +116,57 @@ final class SheetVisitor extends SmlVisitor {
         if (r == SHARED_STRING && !book.sharedString(value)) {
             throw new SanitizeException(ExitCode.CORRUPT_INPUT, LogCode.SML_SHARED_STRING_INDEX, partIndex);
         }
+        if (r == CFVO_PERCENT && PERCENT_NUMBER.matcher(value).matches()) {
+            return percent(value);
+        }
+        if (r == VALIDATION_DATE && SERIAL.matcher(value).matches()) {
+            Rule date = book.dateForm() == DateShift.Form.SERIAL_1904 ? DATE_1904 : DATE_1900;
+            return super.rewrite(date, value, scope);
+        }
         return super.rewrite(r, value, scope);
+    }
+
+    /**
+     * A conditional format's threshold of type {@code percent} or {@code percentile} that is a number from 0 to 100
+     * (M4-3; ECMA-376 Part 1, 18.3.1.11 cfvo and 18.18.13 ST_CfvoType): scrambled as a number when the result is
+     * still within 0 to 100, so the rule stays valid; otherwise kept (only {@code 100} and its decimal forms have no
+     * other value of their shape in the range). A value outside the range, or a formula, is a {@code FORMULA}.
+     */
+    private String percent(String value) throws SanitizeException {
+        if (new java.math.BigDecimal(value).compareTo(HUNDRED) > 0) {
+            return super.rewrite(CFVO_PERCENT, value, null);
+        }
+        String out = engine.number(value);
+        if (!out.equals(value) && new java.math.BigDecimal(out).compareTo(HUNDRED) <= 0) {
+            return out;
+        }
+        kept.keep(value, Kind.NUMBER_DATA.name());
+        return value;
+    }
+
+    @Override
+    protected Rule attrRule(XmlToken.Start e, ElementPath path, XmlToken.Attr a) {
+        Rule r = super.attrRule(e, path, a);
+        if (r != null && e.name().equals(CFVO) && a.name().equals(VAL)) {
+            for (XmlToken.Attr t : e.attributes()) {
+                if (t.name().equals(TYPE) && PERCENT_TYPES.contains(t.value())) {
+                    return CFVO_PERCENT;
+                }
+            }
+        }
+        return r;
     }
 
     @Override
     public void start(XmlToken.Start e, ElementPath path, XmlEdit edit) throws SanitizeException {
+        if (e.name().equals(DATA_VALIDATION)) {
+            validationType = null;
+            for (XmlToken.Attr a : e.attributes()) {
+                if (a.name().equals(TYPE)) {
+                    validationType = a.value();
+                }
+            }
+        }
         if (e.name().equals(C) && ROW.equals(path.parent())) {
             inCell = true;
             type = null;
@@ -114,6 +187,9 @@ final class SheetVisitor extends SmlVisitor {
         if (e.name().equals(C) && ROW.equals(path.parent())) {
             inCell = false;
         }
+        if (e.name().equals(DATA_VALIDATION)) {
+            validationType = null;
+        }
         super.end(e, path);
     }
 
@@ -121,6 +197,10 @@ final class SheetVisitor extends SmlVisitor {
     protected Rule textRule(ElementPath path) {
         if (inCell && V.equals(path.last()) && C.equals(path.parent())) {
             return cellValue();
+        }
+        if (validationType != null && DATE_VALIDATIONS.contains(validationType) && DATA_VALIDATION.equals(path.parent())
+                && (FORMULA1.equals(path.last()) || FORMULA2.equals(path.last()))) {
+            return VALIDATION_DATE;
         }
         return super.textRule(path);
     }

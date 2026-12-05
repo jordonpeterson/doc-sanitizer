@@ -98,6 +98,8 @@ http://schemas.microsoft.com/office/spreadsheetml/2016/revision10
 http://schemas.microsoft.com/office/spreadsheetml/2015/02/main
 http://schemas.microsoft.com/office/spreadsheetml/2018/08/main
 http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures
+# [MS-XLSX]: the namespace of the Threaded Comments and Person parts Excel 365 writes (work item M4-3).
+http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments
 http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray
 http://schemas.microsoft.com/office/spreadsheetml/2017/richdata
 http://schemas.microsoft.com/office/spreadsheetml/2017/richdata2

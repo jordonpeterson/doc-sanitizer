@@ -1,0 +1,49 @@
+format 1
+# Threaded comments and persons (work item M4-3; PLAN.md 4 "xlsx" X10): the namespace Excel 365 writes its Threaded
+# Comments parts (xl/threadedComments/*.xml, root ThreadedComments) and its Person part (xl/persons/person.xml, root
+# personList) in, [MS-XLSX] 2.6 (the threaded comments and person schema: CT_ThreadedComments, CT_ThreadedComment,
+# CT_ThreadedCommentMentions, CT_Mention, CT_PersonList, CT_Person). Written from memory of that schema; an element or
+# attribute not listed is unknown markup (exit 6), so a gap fails closed. Loaded after sml.rules by
+# docsan.ooxml.sml.SmlParts. Nothing here is taken from the gate's allowlist or written for a fixture.
+#
+# Kinds: a person's name and user id are NAME author, the scope of every comment author, revision user and Word person,
+# so one person maps to one name everywhere (C9); the GUIDs that tie a comment to its person, its thread and its
+# mentions are IDENT guid, regenerated in shape and the same for the same original wherever it stands (the engine
+# memoizes identifiers), so the links hold; dates are DATE; the comment text is TEXT.
+ns tc http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments
+
+# tc:ThreadedComments: CT_ThreadedComments, the root of a Threaded Comments part (one per worksheet)
+element tc:ThreadedComments   # CT_ThreadedComments
+# tc:threadedComment: CT_ThreadedComment, one comment of a thread
+element tc:threadedComment   # CT_ThreadedComment
+attr tc:threadedComment ref KEEP_REF cell   # x:ST_Ref: the cell the thread belongs to
+attr tc:threadedComment dT DATE   # xsd:dateTime: when the comment was written
+attr tc:threadedComment personId IDENT guid   # s:ST_Guid: the person (tc:person/@id) who wrote it
+attr tc:threadedComment id IDENT guid   # s:ST_Guid: the comment's id; the legacy comment's author tc={id} names it
+attr tc:threadedComment parentId IDENT guid   # s:ST_Guid: the thread's first comment, for a reply
+attr tc:threadedComment done KEEP_BOOL   # xsd:boolean: the thread is resolved
+# tc:text: xsd:string, the comment's text
+element tc:threadedComment/tc:text TEXT   # xsd:string
+# tc:mentions: CT_ThreadedCommentMentions, the people the text mentions
+element tc:mentions   # CT_ThreadedCommentMentions
+# tc:mention: CT_Mention; startIndex and length place the mention in the text, which keeps its length when scrambled
+element tc:mention   # CT_Mention
+attr tc:mention mentionpersonId IDENT guid   # s:ST_Guid: the person mentioned (tc:person/@id)
+attr tc:mention mentionId IDENT guid   # s:ST_Guid: the mention's id
+attr tc:mention startIndex KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr tc:mention length KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# tc:personList: CT_PersonList, the root of the Person part (one per workbook)
+element tc:personList   # CT_PersonList
+# tc:person: CT_Person, someone who wrote or was mentioned in a threaded comment
+element tc:person   # CT_Person
+attr tc:person displayName NAME author   # xsd:string: the person's name, as every comment author and user name
+attr tc:person id IDENT guid   # s:ST_Guid: the person's id, which comments and mentions name
+attr tc:person userId NAME author   # xsd:string: the account the provider knows the person by (with provider None, the name itself), so it maps as the name does
+# providerId names the identity provider; only the one-word values Office writes are kept, as in Word's people part
+# (wml.rules wml.w15.providerId); anything else is scrambled as text.
+vocab smltc.providerId None AD
+attr tc:person providerId KEEP_ENUM smltc.providerId   # xsd:string: an identity provider
+
+# tc:extLst: x:CT_ExtensionList under either root, comment or person; its x:ext children are sml.rules'
+element tc:extLst   # x:CT_ExtensionList

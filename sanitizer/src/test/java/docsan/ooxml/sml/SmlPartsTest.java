@@ -99,7 +99,7 @@ public class SmlPartsTest {
     @Test
     public void everyRuleUsesAKindWithItsArguments() {
         RuleSet rules = SmlParts.rules();
-        Check.eq(List.of("xml", "mc", "dml", "vml", "sml"), rules.files(), "load order");
+        Check.eq(List.of("xml", "mc", "dml", "vml", "sml", "smltc"), rules.files(), "load order (smltc: M4-3)");
         int styles = 0;
         for (Rule r : rules.rules()) {
             switch (r.kind()) {
@@ -531,22 +531,21 @@ public class SmlPartsTest {
     }
 
     @Test
-    public void formatCodesAndHeadersStillEndWithExit70() throws Exception {
-        // formulas and defined names are built since M4-2 (FormulaRewriterTest, FormulaWorkbookTest)
-        String ws = "<worksheet xmlns=\"" + X + "\">";
-        SanitizeException h = refused("sheet3.xml", ws + "<sheetData/><headerFooter><oddHeader>&amp;CPage</oddHeader>"
-                + "</headerFooter></worksheet>");
-        Check.eq((long) Kind.HEADER_FOOTER.ordinal(), h.numbers()[0], "HEADER_FOOTER until M4-3");
-        SanitizeException n = refused("styles.xml", "<styleSheet xmlns=\"" + X + "\"><numFmts count=\"1\"><numFmt "
-                + "numFmtId=\"164\" formatCode=\"0.00&quot; kg&quot;\"/></numFmts></styleSheet>");
-        Check.eq((long) Kind.NUMFMT.ordinal(), n.numbers()[0], "NUMFMT until M4-3");
-        // a rule set used without SmlParts' plugs still ends with exit 70: STYLE_ID stays "not built" (PLAN.md 2.2)
+    public void aRuleSetWithoutThePlugsStillEndsWithExit70() throws Exception {
+        // formulas and defined names are built since M4-2, format codes and header and footer text since M4-3
+        // (SheetFeaturesTest); a rule set used without SmlParts' plugs still ends with exit 70 for each: STYLE_ID,
+        // NUMFMT and HEADER_FOOTER stay "not built" (PLAN.md 2.2)
         ValueRewriter plain = new ValueRewriter(new ScrambleEngine(RunKey.fromSeed(new byte[] {1}),
                 AvoidSet.EMPTY), new KeptTokens());
-        Rule cellStyle = SmlParts.rules().attrRule(null, x("cellStyle"), a("name"));
-        SanitizeException p = Check.fails(SanitizeException.class, () -> plain.rewrite(cellStyle, "Normal", null),
-                "not plugged");
-        Check.eq(ExitCode.INTERNAL_ERROR, p.code(), "exit 70");
+        RuleSet rules = SmlParts.rules();
+        for (Rule r : List.of(rules.attrRule(null, x("cellStyle"), a("name")),
+                rules.attrRule(null, x("numFmt"), a("formatCode")), rules.textRule(x("headerFooter"), x("oddHeader")))) {
+            SanitizeException p = Check.fails(SanitizeException.class, () -> plain.rewrite(r, "Normal", null),
+                    "not plugged: " + r.kind());
+            Check.eq(ExitCode.INTERNAL_ERROR, p.code(), "exit 70");
+            Check.eq((long) r.kind().ordinal(), p.numbers()[0], "the kind");
+        }
+        Check.isFalse(Kind.NUMFMT.built() || Kind.HEADER_FOOTER.built(), "built by plugs only");
     }
 
     @Test
@@ -566,12 +565,14 @@ public class SmlPartsTest {
         for (String type : List.of(SML + "sheet.main+xml", SML + "template.main+xml",
                 "application/vnd.ms-excel.sheet.macroEnabled.main+xml",
                 "application/vnd.ms-excel.template.macroEnabled.main+xml", SML + "worksheet+xml",
-                SML + "sharedStrings+xml", SML + "styles+xml", SML + "calcChain+xml")) {
-            Check.isTrue(r.handlerFor(type, List.of(), n) instanceof SmlParts, "claimed: " + type);
+                SML + "sharedStrings+xml", SML + "styles+xml", SML + "calcChain+xml",
+                SML + "comments+xml", SML + "table+xml", "application/vnd.ms-excel.threadedcomments+xml",
+                "application/vnd.ms-excel.person+xml")) {
+            Check.isTrue(r.handlerFor(type, List.of(), n) instanceof SmlParts, "claimed (M4-1, M4-3): " + type);
         }
-        for (String type : List.of(SML + "comments+xml", SML + "table+xml", SML + "pivotCacheDefinition+xml",
-                SML + "externalLink+xml", SML + "chartsheet+xml")) {
-            Check.eq(null, r.handlerFor(type, List.of(), n), "not claimed yet (M4-3 to M4-5): " + type);
+        for (String type : List.of(SML + "pivotCacheDefinition+xml", SML + "externalLink+xml",
+                SML + "chartsheet+xml", SML + "queryTable+xml")) {
+            Check.eq(null, r.handlerFor(type, List.of(), n), "not claimed yet (M4-4, M4-5): " + type);
         }
     }
 

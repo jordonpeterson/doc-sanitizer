@@ -194,21 +194,6 @@
   },
   {
    "check": "*",
-   "fixture": "xlsx/X10-comments.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X13-header-footer.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X15-tables.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "xlsx/X17-pivot-cache.xlsx",
    "location": "*"
   },
@@ -225,11 +210,6 @@
   {
    "check": "*",
    "fixture": "xlsx/X24-printer-settings.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X26-styles.xlsx",
    "location": "*"
   },
   {
