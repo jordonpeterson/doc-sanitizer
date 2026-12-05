@@ -188,4 +188,62 @@ public class SelfLeakCheckTest {
         SelfLeakCheck.Result r = check(in, out, key(1), UserLists.NONE, Set.of(), 0);
         Check.isFalse(r.passed(), "the copied word is found");
     }
+
+    /**
+     * Review M3-4-a: an output member that is exactly a placeholder the tool generated is read as the gate reads a
+     * binary layer (tokens of six or more), and only there: a short input word in it is accidental binary noise, a
+     * long one still fails.
+     */
+    @Test
+    public void generatedPlaceholdersAreReadAsBinaryLayers() throws Exception {
+        byte[] in = "the qwv and trellisome words\n".getBytes(StandardCharsets.US_ASCII);
+        byte[] gen = new byte[64];
+        gen[0] = (byte) 0x89;
+        gen[1] = 'P';
+        gen[2] = 'N';
+        gen[3] = 'G';
+        System.arraycopy(" qwv ".getBytes(StandardCharsets.US_ASCII), 0, gen, 10, 5);
+        OriginalTokens orig = collect(in);
+        RunKey key = key(1);
+        docsan.leak.KeptTokens kept = new docsan.leak.KeptTokens();
+        SelfLeakCheck.Result plain = new SelfLeakCheck(orig, kept, UserLists.NONE, key)
+                .check(Blob.of(gen), new LayerWalker(false), Budget.unlimited(), 0);
+        Check.isFalse(plain.passed(), "bytes the tool did not register: every token counts");
+        kept.generated(Blob.of(gen));
+        SelfLeakCheck.Result g = new SelfLeakCheck(orig, kept, UserLists.NONE, key)
+                .check(Blob.of(gen), new LayerWalker(false), Budget.unlimited(), 0);
+        Check.isTrue(g.passed(), "a registered placeholder: a three-letter word is noise");
+        byte[] longer = gen.clone();
+        System.arraycopy(" trellisome ".getBytes(StandardCharsets.US_ASCII), 0, longer, 20, 12);
+        kept.generated(Blob.of(longer));
+        SelfLeakCheck.Result l = new SelfLeakCheck(orig, kept, UserLists.NONE, key)
+                .check(Blob.of(longer), new LayerWalker(false), Budget.unlimited(), 0);
+        Check.isFalse(l.passed(), "a registered placeholder: a word of six letters or more still fails");
+    }
+
+    /**
+     * Review M3-4-a2 finding 2: constants kept for a placeholder (the JPEG tables' {@code 456789}) count only inside
+     * generated placeholders, never in other parts.
+     */
+    @Test
+    public void placeholderConstantsDoNotBlindOtherParts() throws Exception {
+        byte[] in = "account 456789 and trellisome\n".getBytes(StandardCharsets.US_ASCII);
+        OriginalTokens orig = collect(in);
+        docsan.leak.KeptTokens kept = new docsan.leak.KeptTokens();
+        kept.keepGenerated(Blob.of("tables 456789 trellisome".getBytes(StandardCharsets.US_ASCII)),
+                new LayerWalker(false), Budget.unlimited(), "IMAGE");
+        Check.isFalse(kept.test("456789"), "not kept run-wide");
+        byte[] text = "copied 456789 here\n".getBytes(StandardCharsets.US_ASCII);
+        Check.isFalse(new SelfLeakCheck(orig, kept, UserLists.NONE, key(1))
+                .check(Blob.of(text), new LayerWalker(false), Budget.unlimited(), 0).passed(), "a text part fails");
+        byte[] gen = new byte[48];
+        gen[0] = (byte) 0x89;
+        gen[1] = 'P';
+        System.arraycopy(" 456789 trellisome ".getBytes(StandardCharsets.US_ASCII), 0, gen, 8, 19);
+        kept.generated(Blob.of(gen));
+        Check.isTrue(new SelfLeakCheck(orig, kept, UserLists.NONE, key(1))
+                .check(Blob.of(gen), new LayerWalker(false), Budget.unlimited(), 0).passed(),
+                "inside the placeholder the constants are kept");
+        Check.isFalse(kept.testGenerated("jfif"), "only constants of six or more characters are kept");
+    }
 }

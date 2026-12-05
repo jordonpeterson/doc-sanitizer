@@ -1,5 +1,8 @@
 package docsan.opc;
 
+import docsan.ooxml.common.ImagePart;
+import docsan.ooxml.common.DocumentProperties;
+
 import java.util.List;
 
 /**
@@ -15,9 +18,13 @@ public final class PartRegistry {
         this.handlers = List.copyOf(handlers);
     }
 
-    /** The handlers built so far (M3-2): removals and embedded packages. Every other part is unclaimed (exit 6). */
+    /**
+     * The handlers built so far: removals and embedded packages (M3-2); images, thumbnails and document properties
+     * (M3-4). Every other part is unclaimed (exit 6).
+     */
     public static PartRegistry standard() {
-        return new PartRegistry(List.of(new RemovalHandler(), new NestedPackageHandler()));
+        return new PartRegistry(List.of(new RemovalHandler(), new NestedPackageHandler(), new ImagePart(),
+                new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom()));
     }
 
     /**

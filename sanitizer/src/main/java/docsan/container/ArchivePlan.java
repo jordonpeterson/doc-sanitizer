@@ -214,6 +214,15 @@ public final class ArchivePlan implements LayerWalker.ReadingSink, LayerWalker.R
         }
     }
 
+    /**
+     * How pass 3 will read the output of the member at {@code inputPath} (added in M3-4): pass 1's reading of it when
+     * the member was placed in the output, else null (pass 3 then detects). A handler that keeps what it generated
+     * reads it the same way ({@code docsan.leak.KeptTokens#keepGenerated}).
+     */
+    public MemberReading placedReading(MemberPath inputPath) {
+        return outOf.containsKey(inputPath) ? readings.get(inputPath) : null;
+    }
+
     // ---- pass 3 ----------------------------------------------------------------------------------------------
 
     @Override

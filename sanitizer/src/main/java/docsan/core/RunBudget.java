@@ -20,14 +20,17 @@ public final class RunBudget implements Budget {
     private final Limits limits;
     private final LongSupplier clock;
     private final long deadline;
+    /** Whether {@code --max-ratio} applies: to the input's members only, never to the tool's own output. */
+    private final boolean ratio;
     private long members;
     private long total;
     private int depth;
 
-    private RunBudget(Limits limits, LongSupplier clock, long deadline) {
+    private RunBudget(Limits limits, LongSupplier clock, long deadline, boolean ratio) {
         this.limits = limits;
         this.clock = clock;
         this.deadline = deadline;
+        this.ratio = ratio;
     }
 
     /** A budget whose timeout counts from {@code startNanos} on {@link System#nanoTime()}. */
@@ -39,12 +42,17 @@ public final class RunBudget implements Budget {
     public static RunBudget start(Limits limits, long startNanos, LongSupplier clock) {
         long ms = limits.timeoutMillis();
         long span = ms >= Long.MAX_VALUE / 1_000_000L ? Long.MAX_VALUE / 2 : ms * 1_000_000L;
-        return new RunBudget(limits, clock, startNanos + span);
+        return new RunBudget(limits, clock, startNanos + span, true);
     }
 
-    /** Fresh counters for pass 3, under the same deadline. */
+    /**
+     * Fresh counters for pass 3, under the same deadline. The member ratio is not applied (review M3-4-a finding 2):
+     * it guards against compression bombs in the input, and pass 3 reads the tool's own temporary file, whose
+     * placeholders (a blank uncompressed BMP) deflate far beyond it. Members, total bytes, nesting and the timeout
+     * still bound the walk.
+     */
     public RunBudget forOutput() {
-        return new RunBudget(limits, clock, deadline);
+        return new RunBudget(limits, clock, deadline, false);
     }
 
     public Limits limits() {
@@ -72,7 +80,7 @@ public final class RunBudget implements Budget {
     @Override
     public void inflated(long delta, long producedSoFar, long compressedSoFar) throws SanitizeException {
         decoded(delta);
-        if (producedSoFar > RATIO_FLOOR) {
+        if (ratio && producedSoFar > RATIO_FLOOR) {
             BigDecimal allowed = limits.maxRatio().multiply(BigDecimal.valueOf(Math.max(1, compressedSoFar)));
             if (BigDecimal.valueOf(producedSoFar).compareTo(allowed) > 0) {
                 throw new SanitizeException(ExitCode.RESOURCE_LIMIT, LogCode.LIMIT_RATIO);

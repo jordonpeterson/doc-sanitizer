@@ -9,6 +9,7 @@ import docsan.core.SanitizeException;
 import docsan.detect.DetectedType;
 import docsan.detect.Detection;
 import docsan.detect.TypeDetector;
+import docsan.image.ImageFormat;
 import docsan.leak.LayerWalker;
 import docsan.log.LogCode;
 
@@ -88,8 +89,14 @@ public final class MemberClassifier implements LayerWalker.Members {
                     options));
         }
         // CONTRACT 1.2's extension rule, per member (D6, gate-issues/006 point 4, 010 row 9): under strict a
-        // mismatch is the member's failure (exit 3, or left out under omit); under standard, a warning.
-        if (t.supported() && t.mismatches(TypeDetector.extension(name))) {
+        // mismatch is the member's failure (exit 3, or left out under omit); under standard, a warning. An image
+        // member's extension is checked against its format's list (M3-4, gate-issues/019), so a content-bearing
+        // extension on an image never survives under the default options.
+        String ext = TypeDetector.extension(name);
+        boolean mismatch = t == DetectedType.IMAGE
+                ? ImageFormat.sniff(content.read(0, 64)).mismatches(ext)
+                : t.supported() && t.mismatches(ext);
+        if (mismatch) {
             if (options.strictness() == Options.Strictness.STRICT) {
                 return new ArchivePlan.Decision(t, failure(new SanitizeException(ExitCode.UNSUPPORTED_TYPE,
                         LogCode.TYPE_EXTENSION_MISMATCH, index), options));

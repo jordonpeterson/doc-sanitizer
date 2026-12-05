@@ -134,6 +134,11 @@ public enum LogCode {
     OPC_RELATIONSHIPS_ORPHAN(523),
     /** A package without its package relationships part {@code _rels/.rels}. */
     OPC_NO_ROOT_RELATIONSHIPS(524),
+    /**
+     * An image whose header or structure cannot be read (M3-4, PLAN.md 3g): truncated, inconsistent, or a size of
+     * zero. Numbers: the format ({@code docsan.image.ImageFormat} ordinal), and where the probe stopped.
+     */
+    IMAGE_CORRUPT(525),
 
     // 6xx: policy violations, exit 6.
     /**
@@ -186,6 +191,14 @@ public enum LogCode {
      * part's index, what it is (1 element, 2 attribute, 4 instruction, 5 prefix).
      */
     MARKUP_FOREIGN_NAME(611),
+    /**
+     * An image the tool cannot make a placeholder for (M3-4, PLAN.md 3g): a format it does not know (number 8), or a
+     * variant it cannot write (a four-component or 12-bit JPEG, a TIFF in CMYK). Numbers: the format
+     * ({@code docsan.image.ImageFormat} ordinal), and which variant.
+     */
+    IMAGE_UNSUPPORTED(612),
+    /** A document-properties part whose root is not the one its schema defines (M3-4). Number: the part's index. */
+    PROPERTIES_UNKNOWN_ROOT(613),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**
@@ -244,6 +257,11 @@ public enum LogCode {
      * such a number could equal an input token).
      */
     LIMIT_PACKAGE_NUMBERING(818),
+    /**
+     * An image whose placeholder would be too large to write (M3-4): more pixels, frames or bytes than
+     * {@code docsan.image.Placeholders} writes. Number: the format ({@code docsan.image.ImageFormat} ordinal).
+     */
+    LIMIT_IMAGE_SIZE(819),
 
     // 10xx: omissions, exit 10 (not an error; the run delivers its output).
     /**
@@ -288,7 +306,9 @@ public enum LogCode {
      * A value of a rule kind that is not built yet (PLAN.md 2.2: never mapped to TEXT as a stopgap). Number: the
      * kind's ordinal in {@code docsan.rules.Kind}.
      */
-    RULE_KIND_NOT_BUILT(7014);
+    RULE_KIND_NOT_BUILT(7014),
+    /** The JDK's image writer failed on a placeholder, or wrote one that does not probe as asked (M3-4). */
+    IMAGE_WRITE_FAILED(7015);
 
     private final int number;
 

@@ -31,13 +31,20 @@ public enum LayerKind {
      * bytes spell short words by accident on both sides, so only tokens of {@value #BINARY_MIN_TOKEN} or more code
      * points count.
      */
-    BINARY_RUNS;
+    BINARY_RUNS,
+    /**
+     * Any reading of an output member whose bytes are exactly a binary placeholder the tool generated from canonical
+     * facts (an image, M3-4; {@link KeptTokens#generated}). Checked as the gate checks every binary layer: random
+     * bytes spell short words by accident, so only tokens of {@value #BINARY_MIN_TOKEN} or more code points count
+     * (review M3-4-a finding 1).
+     */
+    GENERATED;
 
     /** Shortest token, in code points, that counts in a {@link #BINARY_RUNS} piece. */
     public static final int BINARY_MIN_TOKEN = 6;
 
     /** Shortest token, in code points, that counts in a piece of this kind (0: every token). */
     public int minTokenLength() {
-        return this == BINARY_RUNS ? BINARY_MIN_TOKEN : 0;
+        return this == BINARY_RUNS || this == GENERATED ? BINARY_MIN_TOKEN : 0;
     }
 }

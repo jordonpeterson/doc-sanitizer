@@ -25,7 +25,9 @@ public final class ReportVocabulary {
             // M3-2: package handler ids (archive.type, archive.path) and removed parts (policy)
             "path",
             // M3-3: warnings for markup with no rule (D6)
-            "name", "part", "value", "was", "scrambled", "list", "removed", "position");
+            "name", "part", "value", "was", "scrambled", "list", "removed", "position",
+            // M3-4: image and document-property part handlers (file, file.text)
+            "file");
 
     /** Words outside the schema's vocabulary, each with a reason. Empty so far. */
     public static final Set<String> EXTRA = Set.of();

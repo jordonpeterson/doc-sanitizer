@@ -109,7 +109,7 @@ public final class ArchiveHandler implements Handler {
             if (m.directory()) {
                 plan.placed(mp, written++);
                 w.folder(outputs[i]);
-                ctx.report(entry(index, outputs[i], originals[i], FOLDER, plan));
+                ctx.report(entry(index, outputs[i], originals[i], FOLDER, PartRecord.Action.SCRAMBLED, plan));
                 continue;
             }
             if (d != null && d.omitted()) {
@@ -137,7 +137,7 @@ public final class ArchiveHandler implements Handler {
                 }
             }
             Handler h = ctx.handlerFor(d.type());
-            PartRecord rec = entry(index, outputs[i], originals[i], h.id(), plan);
+            PartRecord rec = entry(index, outputs[i], originals[i], h.id(), h.action(), plan);
             plan.placed(mp, written);
             Blob result;
             try {
@@ -161,12 +161,13 @@ public final class ArchiveHandler implements Handler {
     }
 
     /** A written member's report entry; counts a renamed name. */
-    private static PartRecord entry(int index, String output, String original, String handler, ArchivePlan plan) {
+    private static PartRecord entry(int index, String output, String original, String handler,
+                                    PartRecord.Action action, ArchivePlan plan) {
         boolean renamed = !output.equals(original);
         if (renamed) {
             plan.renamedMember();
         }
-        return new PartRecord(index, output, handler, PartRecord.Action.SCRAMBLED).renamed(renamed);
+        return new PartRecord(index, output, handler, action).renamed(renamed);
     }
 
     private static void omit(HandlerContext ctx, int index, ArchivePlan.Omission o) {

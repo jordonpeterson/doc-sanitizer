@@ -1,0 +1,83 @@
+format 1
+# Custom file properties (docProps/custom.xml): ECMA-376 Part 1 (5th ed.), 22.3 Custom File Properties
+# (shared-customFileProperties.xsd) and 22.4 Variant Types (shared-documentPropertiesVariantTypes.xsd).
+# Transitional namespaces only. Read by docsan.ooxml.common.DocumentProperties.Custom (M3-4). Nothing here is taken from the
+# gate's allowlist. Core and extended properties are regenerated, not rewritten, so they need no rules.
+ns op http://schemas.openxmlformats.org/officeDocument/2006/custom-properties
+ns vt http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes
+
+# 22.3.2 Properties: the root; holds property elements only.
+element op:Properties
+
+# 22.3.2 property: one custom property, holding one variant-typed value.
+element op:property
+# fmtid (ST_Guid): the property set's format identifier. Custom properties belong to the user-defined property set,
+# FMTID_UserDefinedProperties ([MS-OLEPS], the user-defined property set), the only value Office and LibreOffice write;
+# any other value is scrambled as text.
+vocab custom-fmtid {D5CDD505-2E9C-101B-9397-08002B2CF9AE} {d5cdd505-2e9c-101b-9397-08002b2cf9ae}
+attr op:property fmtid KEEP_ENUM custom-fmtid
+# pid (xsd:int): the property's identifier, assigned from 2 upwards in document order; kept up to five digits.
+attr op:property pid KEEP_INT 2..99999
+# name: the name an author gave the property; unique per document.
+attr op:property name NAME custom-property
+# linkTarget: the bookmark or range the property is linked to: author text.
+attr op:property linkTarget TEXT
+
+# 22.4.2 variant, vector, array, empty, null: containers and markers,
+# no text of their own.
+element vt:variant
+element vt:vector
+element vt:array
+element vt:empty
+element vt:null
+# 22.4.3 ST_VectorBaseType and ST_ArrayBaseType: the enumerations of baseType.
+vocab vt-vector-base variant i1 i2 i4 i8 ui1 ui2 ui4 ui8 r4 r8 lpstr lpwstr bstr date filetime bool cy error clsid
+vocab vt-array-base variant i1 i2 i4 int ui1 ui2 ui4 uint r4 r8 decimal bstr date bool cy error
+attr vt:vector baseType KEEP_ENUM vt-vector-base
+# size (xsd:unsignedInt): the number of elements; lBounds and uBounds (xsd:int): the array's bounds.
+attr vt:vector size KEEP_INT 0..99999
+attr vt:array baseType KEEP_ENUM vt-array-base
+attr vt:array lBounds KEEP_INT -99999..99999
+attr vt:array uBounds KEEP_INT -99999..99999
+
+# 22.4.2 i1 i2 i4 i8 int, ui1 ui2 ui4 ui8 uint, r4 r8, decimal, cy (currency): numbers entered by an author, data.
+# Digits are scrambled with their count kept, so a value near its type's bound can leave the type's range (i1, ui1).
+element vt:i1 NUMBER_DATA
+element vt:i2 NUMBER_DATA
+element vt:i4 NUMBER_DATA
+element vt:i8 NUMBER_DATA
+element vt:int NUMBER_DATA
+element vt:ui1 NUMBER_DATA
+element vt:ui2 NUMBER_DATA
+element vt:ui4 NUMBER_DATA
+element vt:ui8 NUMBER_DATA
+element vt:uint NUMBER_DATA
+element vt:r4 NUMBER_DATA
+element vt:r8 NUMBER_DATA
+element vt:decimal NUMBER_DATA
+element vt:cy NUMBER_DATA
+# 22.4.2 lpstr, lpwstr, bstr: strings, author text.
+element vt:lpstr TEXT
+element vt:lpwstr TEXT
+element vt:bstr TEXT
+# 22.4.2 bool (xsd:boolean).
+element vt:bool KEEP_BOOL
+# 22.4.2 date, filetime (xsd:dateTime).
+element vt:date DATE iso
+element vt:filetime DATE iso
+# 22.4.2 clsid (ST_Guid): a class identifier; regenerated in shape.
+element vt:clsid IDENT guid
+# 22.4.2 blob, oblob, stream, ostream, storage, ostorage, vstream, cf (clipboard data): base64 binary. vstream's version is a GUID; cf's format a
+# clipboard format number.
+element vt:blob BASE64
+element vt:oblob BASE64
+element vt:stream BASE64
+element vt:ostream BASE64
+element vt:storage BASE64
+element vt:ostorage BASE64
+element vt:vstream BASE64
+attr vt:vstream version IDENT guid
+element vt:cf BASE64
+attr vt:cf format KEEP_INT -99999..99999
+# 22.4.2 error (ST_Error, '0x' and eight hexadecimal digits) has no kind that keeps its shape yet, so it is not
+# declared: a custom property holding one is refused (exit 6) rather than written invalid.
