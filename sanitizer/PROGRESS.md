@@ -161,3 +161,13 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - **Manager decision (amends D9 and PLAN 3i):** a style ID or name is kept only if no custom style has it and it is on `ooxml/wml/builtin-styles.txt` (Word's 267 built-in names from [MS-OE376] 2.1.236, the IDs Word writes for them — 145 observed, 122 derived by the same rule, unverified — and LibreOffice's export names). Everything else is scrambled consistently.
 - Assumed: `math.rules` added (every settings part has `m:mathPr`); `ST_UcharHexNumber`, `ST_Cnf`, `tblLook` kept by listing valid values (a 12-digit `cnfStyle` 0/1 string may be flagged by L-01, see gate-issues/020); `compatSetting` names from memory of [MS-DOCX] (unknown names scrambled); date-picker and form-field formats exit 70 until M3-8; documents with editing restrictions exit 70 (protection hashes are BASE64); remaining `w14/w15/w16*` extensions exit 6; Word 2013+ table-style names and localized style IDs are scrambled.
 - Real Word/LibreOffice files still exit 6 until M3-7 claims the font table.
+
+### M3-7 Word annotations, media, links, removals — `dfd6521`
+
+- Fixtures turned green: `docx/D03` (D08, D11, D13, D15, D17, D22, D24 closed in M3-6). Baseline expected 71, actual 71.
+- Check: PASS 8/8, also on a fresh seed; M3-6 fixtures 10/10; `make verify` passes; 565 unit tests. Real python-docx and LibreOffice docx files with comments, replies, tracked changes, footnotes, tables and custom fonts exit 0 and open in LibreOffice.
+- Interface addition: `PartHandler.accept(PartName, int)` (default accept), called for every claimed part before transforming.
+- Reviews (code and document): no leak found. Fixed: mail-merge `w:dataType`/`w:documentType` were scrambled although they are closed lists.
+- `gate-issues/021`: signed VBA projects (`vbaProjectSignature*.bin`) and `.docm` keyboard/toolbar parts are not removable, so such documents exit 6.
+- Assumed: people `providerId` keeps only `None` and `AD`; a person's name used as a font name survives (D9's documented cost; deny-list is the remedy); comments-extensible attributes from memory (reactions/extension list exit 6); the mail-merge recipient-data part, `.docm` keyboard/toolbar parts and other `w15/w16*` extensions exit 6; LibreOffice writes hyperlinks as `HYPERLINK` fields, so those files exit 70 until M3-8.
+- Fidelity notes: PANOSE/signatures random (font substitution only); comment initials don't follow the scrambled author; picture names lose their extension.
