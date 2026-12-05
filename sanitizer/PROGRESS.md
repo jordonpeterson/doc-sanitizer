@@ -204,3 +204,13 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - Decision: scrambled numbers inside index or position expressions (`INDEX(…,1+1,2)`, `FIND(…,1)`, `DATEDIF` with scrambled years) can error on recalculation; accepted as the cost of PLAN 3e treating numbers as data (recorded in 3e).
 - Assumed (fail closed): future-function list, Excel 365 error values, `_xlnm.` names beyond the spec's seven, selector/keyword arguments from memory; selectors kept only as whole-argument literals of ≤3 digits at listed positions; some Excel 4 macro functions missing (scrambled → `#NAME?`).
 - For M4-3: table names in formulas are not matched case-insensitively (a table part rewritten before the first formula draws its name without the shape check); `cfvo/@val` numbers scrambled with the same digit count can leave 0–100; a format code inside `TEXT(...)` is scrambled as a literal.
+
+### M4-3 Sheet features — `9c90b1d`
+
+- Fixtures turned green: `xlsx/X10`, `X13`, `X15`, `X26` (X11, X12, X16, X28 closed earlier). xlsx is 22/27; the rest are M4-4's. Baseline expected 48, actual 45.
+- Check: PASS 8/8 (LibreOffice 8/8), also on fresh seeds; `make verify` passes; 631 unit tests. Document review of six fixtures plus two hand-made workbooks: no leak; tables, structured references and number formats render the same kind of value.
+- Review findings fixed (1 round): number-format words made of date-code letters (`shed`, `Meg`) survived; author-chosen numbers in conditions, literal digit runs and long LCIDs survived; full-width digits made such workbooks exit 7; date validation bounds were scrambled instead of shifted.
+- `gate-issues/022`: all-nines and power-of-ten format conditions with 6+ digits are kept (Excel's phone/magnitude formats) and may trip L-01.
+- Accepted (PLAN 3e): partial-word criteria (`beginsWith`, wildcard filters) stop matching after per-unit scrambling, the same class as M4-2's `FIND`.
+- Assumed: threaded-comments schema and `providerId` (`None`, `AD` only — `Windows Live` gets scrambled) from memory of [MS-XLSX]; `&"font,style"` in headers keeps the font under D9 (a person's name used as a font survives there too); XML-mapped table columns (`xmlColumnPr/@xpath`) exit 70.
+- Note for M4-4/M4-5: VML shape ids (`_x0000_s1025`) are scrambled as TEXT; `control/@shapeId` and `oleObject/@shapeId` link to them and must map the same way.
