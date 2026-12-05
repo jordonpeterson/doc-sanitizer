@@ -61,6 +61,13 @@ public enum LogCode {
      * copy the words, changing them would break F10. Number: the item index.
      */
     TYPE_TEXT_HIDDEN_LEGACY_WORDS(313),
+    /**
+     * An XML part in an encoding other than UTF-8 or UTF-16: another declared encoding, or UTF-32 or EBCDIC bytes
+     * (PLAN.md D10, M3-1). OOXML parts are UTF-8 or UTF-16 (ECMA-376 Part 2, 8.1.4).
+     */
+    XML_ENCODING_UNSUPPORTED(314),
+    /** An XML part whose declaration names a version other than 1.0 (XML 1.1 has other characters and line ends). */
+    XML_VERSION_UNSUPPORTED(315),
 
     // 4xx: encrypted or protected, exit 4.
     /** OLE compound file holding an encrypted OOXML package. */
@@ -91,6 +98,18 @@ public enum LogCode {
     OPC_MAIN_AMBIGUOUS(510),
     /** A package part the root relationships need is missing or is not where they say. */
     OPC_PART_MISSING(511),
+    /** An XML part is not well-formed (XML 1.0 and Namespaces in XML), found by the lossless scanner (M3-1). */
+    XML_MALFORMED(512),
+    /** An XML part has a document type declaration: refused, never processed (CONTRACT O7). */
+    XML_DOCTYPE(513),
+    /** An XML part's bytes do not decode in its encoding, or hold a character XML 1.0 does not allow. */
+    XML_BAD_BYTES(514),
+    /** An XML part's byte-order mark or first bytes disagree with the encoding its declaration names. */
+    XML_ENCODING_MISMATCH(515),
+    /** The StAX oracle rejects an XML part the lossless scanner accepted (D10). */
+    XML_ORACLE_REJECTS(516),
+    /** The StAX oracle and the lossless scanner count the elements, attributes or declarations differently (D10). */
+    XML_ORACLE_DISAGREES(517),
 
     // 6xx: policy violations, exit 6.
     /** Content of a type no handler claims (C2, default-deny, PLAN.md 2.7). */
@@ -149,6 +168,19 @@ public enum LogCode {
      * 4 GiB or more, more than 65535 members, a name over 65535 bytes. Number: members written so far.
      */
     LIMIT_OUTPUT_ARCHIVE(812),
+    /** An XML part nested deeper than {@code XmlScanner.MAX_DEPTH} elements. */
+    LIMIT_XML_DEPTH(813),
+    /** An XML element with more than {@code XmlScanner.MAX_ATTRIBUTES} attributes, declarations included. */
+    LIMIT_XML_ATTRIBUTES(814),
+    /** A name in an XML part (element, attribute, target, reference) longer than {@code XmlScanner.MAX_NAME}. */
+    LIMIT_XML_NAME(815),
+    /** An XML part larger than {@code XmlScanner.MAX_PART_BYTES}, the size it is rewritten in one piece. */
+    LIMIT_XML_PART(816),
+    /**
+     * One value of an XML part (a text node, an attribute value, a comment, an instruction's data, or a value a
+     * visitor asks for) longer than {@code XmlScanner.MAX_VALUE_CHARS} (review M3-1-a).
+     */
+    LIMIT_XML_VALUE(817),
 
     // 10xx: omissions, exit 10 (not an error; the run delivers its output).
     /**
@@ -181,7 +213,14 @@ public enum LogCode {
      */
     TEXT_UNENCODABLE(7010),
     /** An encoded text does not decode back to the same items in its own encoding. Number: the first item index. */
-    TEXT_REDECODE_MISMATCH(7011);
+    TEXT_REDECODE_MISMATCH(7011),
+    /**
+     * A value a visitor asked the XML rewriter to write cannot be written where it goes (a character XML 1.0 does
+     * not allow, {@code ]]>} in a CDATA section, {@code --} in a comment, a carriage return in a literal section).
+     */
+    XML_UNWRITABLE(7012),
+    /** The rewritten XML part does not parse, or parses to other counts than its input (D10's output check). */
+    XML_OUTPUT_CHECK(7013);
 
     private final int number;
 
