@@ -61,3 +61,13 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Residues (in PLAN 3f): words whose legacy bytes are valid UTF-8 by accident (e.g. Ukrainian `тієї`, ~0.1% of random words); windows-1251 `Ѓ` and windows-1256 `پ` under Shift_JIS.
 - Carried into M1-5 (refusals, not leaks): windows-1252 Spanish `«¿…?»`/`«¡…!»` refused because `« » ¿ ¡` are letters in ISO-8859-2/5 and a lone ASCII letter beside them counts; Shift_JIS half-width katakana beside `：「」（）、。` refused. Accepted cost: UTF-8 with one stray windows-1252 smart quote refuses lines with UTF-8 curly quotes or umlauts.
 - Assumed: an unencodable character or a re-decode mismatch is exit 70; declared HTML labels follow WHATWG (`iso-8859-1` → windows-1252); step 8 keeps every high byte opaque; mixed-encoding text (UTF-8 with windows-1252 words) is refused with exit 3 (owner did not answer the question; kept the safe default).
+
+### M1-4 Layer walker and self-check — `85bab6e` (four rounds; the fourth under the owner's M1-3 precedent)
+
+- Fixtures turned green: none (item has none). Baseline expected 127, actual 125.
+- Check: `gradlew test` 257/0; `make verify` passes. Against the gate: no token missing on the fixtures, several fresh seeds, ~800 fuzzed files and a 7.5 MB minified CJK JSON; simulated M1-5 runs: 1,805 passes, no false exit 7.
+- Review findings fixed: zlib bomb ran pass 1 out of memory (exit 70 → 8); output re-detected in another encoding so the self-check missed what L-01 catches (now read in the input's encoding); tokens across the 1 MiB line cut were lost (now cut at character boundaries with 8192-character overlap); duplicate inflations cost unbounded CPU (every decoded byte now charged); a 16 MiB floor refused HTML with screenshots (now max(48 MiB, 16× file size)).
+- `gate-issues/015`: report counts (`original_tokens`, `input.bytes`, `output.bytes`) can equal a 6+ digit number in the input and trip L-08.
+- Residue: a single word or digit run over 4096 characters across a cut; a file whose encoding detection disagrees with the gate's declared encoding is read differently from the gate.
+- Manager decision: a 16 KB file that inflates to 16 MiB is now read (bounded memory and time) rather than refused, so screenshot-heavy HTML is accepted.
+- For M1-5: wire `OriginalTokens.collect` → `engine.restrictTo(orig.legacyCharsets())` → transform → `SelfLeakCheck.check(...).applyTo(report)` with `engine.exhausted()`. A zip found inside a layer is exit 70 until M2-1. `--max-total-bytes`/`--max-ratio` are not wired into the walker yet (M2-1's Budget).
