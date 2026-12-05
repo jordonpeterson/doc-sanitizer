@@ -92,11 +92,23 @@ public enum LogCode {
     /** A package part the root relationships need is missing or is not where they say. */
     OPC_PART_MISSING(511),
 
+    // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
+    /**
+     * Original tokens or deny-list entries survive in the output, or the scramble engine could not avoid one.
+     * Numbers: surviving tokens found, outputs the engine counted as exhausted.
+     */
+    SELF_LEAK_SURVIVORS(701),
+
     // 8xx: resource limits, exit 8.
     LIMIT_MEMBERS(801),
     LIMIT_TOTAL_BYTES(802),
     /** Number: central-directory index. */
     LIMIT_RATIO(803),
+    /**
+     * The layer walker's own bound (PLAN.md 3a): decoded layers of one part exceed what it will hold or count.
+     * Numbers: the part index, the layers walked.
+     */
+    LIMIT_LAYERS(804),
 
     // 70xx: internal, exit 70.
     /** Number: the run step (PLAN.md 2.3) that is not built yet. */
@@ -122,7 +134,12 @@ public enum LogCode {
      */
     TEXT_UNENCODABLE(7010),
     /** An encoded text does not decode back to the same items in its own encoding. Number: the first item index. */
-    TEXT_REDECODE_MISMATCH(7011);
+    TEXT_REDECODE_MISMATCH(7011),
+    /**
+     * The layer walker met a zip structure (a local header or an end record) inside a layer. Walking members is
+     * M2-1's; until then such content is refused rather than passed over. Number: the part index.
+     */
+    WALK_CONTAINER_NOT_BUILT(7012);
 
     private final int number;
 
