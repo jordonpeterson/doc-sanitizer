@@ -19,17 +19,39 @@ import java.util.Map;
  * can be left out. Invented words.
  */
 public class OpcRunTest {
+    /** A WordprocessingML main part the M3-6 handler takes. */
+    private static final String WML_DOCUMENT = "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml"
+            + "/2006/main\"><w:body><w:p><w:r><w:t>Quillborne</w:t></w:r></w:p></w:body></w:document>";
+
+    @Test
+    public void aMainPartInAForeignNamespaceIsAPolicyViolation() throws Exception {
+        refused("a.docx", docx("<w:document xmlns:w=\"urn:x\">Quillborne</w:document>"), 6, "E0611 2");
+    }
+
     private static byte[] docx(String document) {
+        return docx(document, false);
+    }
+
+    /**
+     * A package whose main part is {@code document}; with {@code unclaimed}, also a part at index 3 of a content type
+     * no part handler claims (the main part itself is claimed since M3-6).
+     */
+    private static byte[] docx(String document, boolean unclaimed) {
         ZipMaker z = new ZipMaker();
         z.add("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
                 + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
                 + "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
                 + "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument"
-                + ".wordprocessingml.document.main+xml\"/></Types>");
+                + ".wordprocessingml.document.main+xml\"/>"
+                + (unclaimed ? "<Override PartName=\"/word/quillborne.xml\" ContentType=\"application/x-vantreck+xml\"/>" : "")
+                + "</Types>");
         z.add("_rels/.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
                 + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
                 + "officeDocument\" Target=\"word/document.xml\"/></Relationships>");
         z.add("word/document.xml", document);
+        if (unclaimed) {
+            z.add("word/quillborne.xml", "<vantreck>Quillborne</vantreck>");
+        }
         return z.bytes();
     }
 
@@ -64,15 +86,15 @@ public class OpcRunTest {
 
     @Test
     public void aPackageWithAnUnclaimedPartIsAPolicyViolation() throws Exception {
-        refused("a.docx", docx("<w:document xmlns:w=\"urn:x\">Quillborne</w:document>"), 6, "E0601 2");
+        refused("a.docx", docx(WML_DOCUMENT, true), 6, "E0601 3");
     }
 
     @Test
     public void aPackageInAnArchiveFailsAsAUnit() throws Exception {
         ZipMaker z = new ZipMaker();
         z.add("notes.txt", "the quillborne and vantreck words\n");
-        z.add("inner/report.docx", docx("<w:document xmlns:w=\"urn:x\">Quillborne</w:document>"));
-        refused("bundle.zip", z.bytes(), 6, "E0601 2");
+        z.add("inner/report.docx", docx(WML_DOCUMENT, true));
+        refused("bundle.zip", z.bytes(), 6, "E0601 3");
         try (Sandbox s = new Sandbox("bundle.zip", z.bytes())) {
             Sandbox.Result r = s.run(s.args("--on-member-failure", "omit"));
             Check.eq(10, r.exit(), "the whole package is left out; log " + r.stderr());

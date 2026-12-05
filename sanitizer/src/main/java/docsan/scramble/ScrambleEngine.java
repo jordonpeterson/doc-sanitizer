@@ -613,7 +613,7 @@ public final class ScrambleEngine {
         String tag = shape.ordinal() + "\u0000";
         Plan plan = identPlan(shape, original);
         String res = solve(plan, new byte[] {DOMAIN_IDENT, (byte) shape.ordinal()}, utf8(original), true,
-                n -> !identsUsed.contains(tag + n), n -> !n.equals(self));
+                n -> !identsUsed.contains(tag + n) && Idents.inBounds(shape, n), n -> !n.equals(self));
         identMemo.put(key, res);
         identsUsed.add(tag + Uni.norm(res));
         return res;

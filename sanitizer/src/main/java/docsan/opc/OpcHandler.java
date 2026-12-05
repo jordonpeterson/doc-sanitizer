@@ -89,6 +89,16 @@ public final class OpcHandler implements Handler {
         RenameMap siblings = plan.renames();
         List<ZipMember> zms = z.members();
         List<OpcPackage.Member> members = pkg.members();
+        java.util.Map<Integer, ZipMember> byIndex = new java.util.HashMap<>();
+        for (int i = 0; i < members.size(); i++) {
+            byIndex.put(members.get(i).index(), zms.get(i));
+        }
+        plan.reader(part -> {
+            BlobSink ps = ctx.sink();
+            z.content(byIndex.get(part.index()), reread, ps, LayerWalker.MAX_MEMBER_BYTES, LogCode.LIMIT_MEMBER_SIZE);
+            ps.close();
+            return ps.blob();
+        });
 
         BlobSink sink = ctx.sink();
         ZipWriter w = new ZipWriter(sink, ctx::sink);

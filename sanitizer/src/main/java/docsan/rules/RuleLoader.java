@@ -57,7 +57,7 @@ import java.util.regex.Pattern;
  * TEXT, URL, NUMBER_DATA                   none
  * NAME [SCOPE]                             names of one scope are unique per document; default scope 'name'
  * DATE [iso|serial1900|serial1904]         default iso
- * IDENT hex|guid|decimal|alnum             the identifier's shape
+ * IDENT hex|guid|decimal|alnum|hex31|int32 the identifier's shape (hex31, int32: added in M3-6, bounded)
  * KEEP_ENUM VOCAB [list]                   'list': a whitespace-separated list of values
  * KEEP_INT MIN..MAX                        both bounds required: the range of the schema's type (review M3-3-a)
  * KEEP_BOOL, KEEP_MEASURE, KEEP_COLOR,     none
@@ -68,7 +68,10 @@ import java.util.regex.Pattern;
  * HEADER_FOOTER, BASE64, XPATH,            then a value of the kind ends the run with exit 70. Arguments in use:
  * PREFIX_MAP, STYLE_ID, VML_STYLE          FORMULA dml-guide name|formula|coordinate|angle (DrawingML shape guides,
  *                                          built by docsan.ooxml.common.ShapeGuides, M3-5); VML_STYLE
- *                                          style|numbers|path|formula (built by docsan.ooxml.common.VmlStyle, M3-5).
+ *                                          style|numbers|path|formula (built by docsan.ooxml.common.VmlStyle, M3-5);
+ *                                          STYLE_ID id|name (built by docsan.ooxml.wml.StyleIds, M3-6); NUMFMT
+ *                                          wml-level (built by docsan.ooxml.wml.LevelText, M3-6); FIELD picture (not
+ *                                          built: M3-8).
  *                                          A rewriter is plugged per kind and first argument (ValueRewriter.plug)
  * </pre>
  *
@@ -340,10 +343,10 @@ public final class RuleLoader {
                     try {
                         shape = Idents.Shape.valueOf(args.get(0).toUpperCase(Locale.ROOT));
                     } catch (IllegalArgumentException e) {
-                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum");
+                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32");
                     }
                     if (!args.get(0).equals(args.get(0).toLowerCase(Locale.ROOT))) {
-                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum");
+                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32");
                     }
                 }
                 case KEEP_ENUM -> {

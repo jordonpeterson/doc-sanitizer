@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  *   <li>{@code NUMBER_DATA}: an XML Schema decimal or double lexical form is scrambled as a number (sign, digit
  *       counts, separators, exponent kept; {@code --numbers}); anything else is scrambled as text.</li>
  *   <li>{@code DATE}: shifted by the run's offset in its form ({@code --dates}); what does not parse is scrambled.</li>
- *   <li>{@code IDENT}: a value of the rule's shape is regenerated in it (C9); a value that is not of the shape
+ *   <li>{@code IDENT}: a value of the rule's shape is regenerated in it (C9; {@code hex31} and {@code int32}, added
+ *       in M3-6, keep the result within 1..0x7FFFFFFF and the signed 32-bit range); a value that is not of the shape
  *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.</li>
  *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
  *       host; a relative one stays relative with every name scrambled ({@link UrlRewriter}).</li>
@@ -189,6 +190,7 @@ public final class ValueRewriter {
             case GUID -> GUID.matcher(v).matches();
             case DECIMAL -> DECIMAL.matcher(v).matches();
             case ALNUM -> true;
+            case HEX31, INT32 -> Idents.form(shape, v);
         };
     }
 

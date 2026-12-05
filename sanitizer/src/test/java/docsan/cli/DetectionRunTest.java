@@ -26,7 +26,8 @@ public class DetectionRunTest {
         z.add("_rels/.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
                 + "<Relationship Id=\"r\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
                 + "officeDocument\" Target=\"word/document.xml\"/></Relationships>");
-        z.add("word/document.xml", "<doc>Quillborne vantreck</doc>");
+        z.add("word/document.xml", "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+                + "<w:body><w:p><w:r><w:t>Quillborne vantreck</w:t></w:r></w:p></w:body></w:document>");
         return z.bytes();
     }
 
@@ -97,8 +98,10 @@ public class DetectionRunTest {
     public void extensionMismatchOnlyWarnsUnderStandard() throws Exception {
         try (Sandbox s = new Sandbox("notes.txt", docx())) {
             Sandbox.Result r = s.run(s.args("--strictness", "standard"));
-            Check.eq(6, r.exit(), "goes on to the package handler (M3-2), which has no handler for the main part");
-            Check.isTrue(r.stderr().startsWith("docsan: E0601 2"), "part 2 unclaimed");
+            Check.eq(0, r.exit(), "goes on to the package handler (M3-2), which sanitizes the document (M3-6); log "
+                    + r.stderr());
+            Check.eq("", r.stderr(), "nothing logged");
+            Check.eq(List.of("out.txt"), TestPaths.listing(s.out), "output named after the input's extension");
             Map<?, ?> m = (Map<?, ?>) MiniJson.parse(r.report());
             Check.eq(List.of(), SchemaCheck.report().validate(r.report()), "schema");
             Check.eq("docx", ((Map<?, ?>) m.get("input")).get("detected_type"), "type");
@@ -109,12 +112,12 @@ public class DetectionRunTest {
     }
 
     /**
-     * Text succeeds (M1-5); a package reaches the package handler (M3-2), which refuses the part no part handler
-     * claims yet (exit 6); the other supported types stop at step 6 until their handlers exist.
+     * Text succeeds (M1-5); a package reaches the package handler (M3-2), whose part handlers sanitize a minimal
+     * document (M3-6); the other supported types stop at step 6 until their handlers exist.
      */
     @Test
     public void supportedTypesReachTheirHandler() throws Exception {
-        String[][] cases = {{"a.docx", null, "6"}, {"a.txt", "plain words\n", "0"},
+        String[][] cases = {{"a.docx", null, "0"}, {"a.txt", "plain words\n", "0"},
             {"a.html", "<!doctype html><p>x", "70"}, {"a", "no extension at all\n", "0"}, {"empty.txt", "", "0"}};
         for (String[] c : cases) {
             byte[] bytes = c[1] == null ? docx() : c[1].getBytes(StandardCharsets.UTF_8);

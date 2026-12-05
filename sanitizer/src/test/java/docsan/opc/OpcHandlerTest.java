@@ -188,10 +188,13 @@ public class OpcHandlerTest {
 
     @Test
     public void aPartWithNoHandlerIsAPolicyViolation() {
-        SanitizeException e = OpcKit.refusal(OpcKit.minimal("").bytes());
+        // the main part is claimed since M3-6, so a part of a content type no handler claims is added at index 3
+        ZipMaker z = OpcKit.minimal(OpcKit.over("/word/quillborne.xml", "application/x-vantreck+xml"));
+        z.add("word/quillborne.xml", "<vantreck>Quillborne</vantreck>");
+        SanitizeException e = OpcKit.refusal(z.bytes());
         Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "exit 6");
         Check.eq(LogCode.POLICY_UNCLAIMED, e.reason(), "unclaimed");
-        Check.eq(2L, e.numbers()[0], "the main part's index");
+        Check.eq(3L, e.numbers()[0], "the unclaimed part's index");
     }
 
     @Test

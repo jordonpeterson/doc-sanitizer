@@ -30,9 +30,16 @@ public enum Kind {
      * {@code docsan.ooxml.common.ShapeGuides} and plugged for that argument only, so {@link #built()} stays false.
      */
     FORMULA(false, false),
-    /** A field instruction. Not built yet (M3-8). */
+    /**
+     * A field instruction. Not built yet (M3-8). With the argument {@code picture} ({@code wml.rules}), a date or
+     * number picture outside an instruction (content-control date formats, text form-field formats).
+     */
     FIELD(false, false),
-    /** A number format code. Not built yet (M4). */
+    /**
+     * A number format code. Spreadsheet formats (rules without arguments) are not built yet (M4). With the argument
+     * {@code wml-level}, the level text of a WordprocessingML numbering level ({@code wml.rules}): built in M3-6 by
+     * {@code docsan.ooxml.wml.LevelText} and plugged for that argument only, so {@link #built()} stays false.
+     */
     NUMFMT(false, false),
     /** A header or footer with {@code &} codes. Not built yet (M4). */
     HEADER_FOOTER(false, false),
@@ -42,7 +49,11 @@ public enum Kind {
     XPATH(false, false),
     /** A prefix-mapping list of a data binding. Not built yet (M3-8). */
     PREFIX_MAP(false, false),
-    /** A style identifier (D9). Not built yet (M3-6). */
+    /**
+     * A WordprocessingML style ID or style name (D9), named by the argument {@code id} or {@code name}. Built in M3-6
+     * by {@code docsan.ooxml.wml.StyleIds} and plugged per argument by {@code docsan.ooxml.wml.WmlParts}, so
+     * {@link #built()} stays false: a rule set used without that plug still ends with exit 70.
+     */
     STYLE_ID(false, false),
     /**
      * A VML value with a syntax of its own (ECMA-376 Part 4), named by the rule's argument: {@code style} (the

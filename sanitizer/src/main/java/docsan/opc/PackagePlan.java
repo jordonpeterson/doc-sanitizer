@@ -50,6 +50,8 @@ public final class PackagePlan {
     private final Map<String, String> renames = new HashMap<>();
     /** State part handlers share across the parts of this package (added in M3-3), one value per key. */
     private final Map<Class<?>, Object> shared = new HashMap<>();
+    /** Reads a part's input bytes; set by the package handler before execution (added in M3-6). */
+    private PartReader reader;
 
     private PackagePlan(OpcPackage pkg) {
         this.pkg = pkg;
@@ -292,6 +294,30 @@ public final class PackagePlan {
             shared.put(key, v);
         }
         return key.cast(v);
+    }
+
+    /**
+     * Reads the input bytes of a part of this package (added in M3-6): what the package handler provides, so a part
+     * handler can read another part before its own turn (WordprocessingML style IDs are defined in the styles part
+     * and referenced from parts written before it). The bytes were counted when pass 1 read them and are not
+     * counted again.
+     */
+    @FunctionalInterface
+    public interface PartReader {
+        docsan.core.Blob read(OpcPackage.Member part) throws SanitizeException, java.io.IOException;
+    }
+
+    /** Sets how {@link #read} reads parts (added in M3-6; the package handler calls it once, before execution). */
+    public void reader(PartReader r) {
+        this.reader = r;
+    }
+
+    /**
+     * The input bytes of part {@code part} (added in M3-6), or null when no reader was set (a plan made outside the
+     * package handler, as in unit tests).
+     */
+    public docsan.core.Blob read(OpcPackage.Member part) throws SanitizeException, java.io.IOException {
+        return reader == null ? null : reader.read(part);
     }
 
     /** Original member names to output names, for every member written (parts, folders, plumbing). */

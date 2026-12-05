@@ -26,7 +26,51 @@ public final class Idents {
         /** Decimal digits (numeric ids): each digit as in a digit run, leading zero or non-zero kept. */
         DECIMAL,
         /** Letters and digits of any script: each letter and digit as in a scramble unit; the rest stays. */
-        ALNUM
+        ALNUM,
+        /**
+         * Added in M3-6 (review M3-6-a finding 3): eight hex digits whose value is 1 to 0x7FFFFFFF, as [MS-DOCX]
+         * requires of {@code w14:paraId} and {@code w14:textId}. As {@link #HEX}, with the first digit 0-7 and the
+         * value never zero. A value that is not eight hex digits is not of this shape.
+         */
+        HEX31,
+        /**
+         * Added in M3-6 (review M3-6-a finding 2): a decimal integer that is a signed 32-bit value (content-control
+         * and HTML-division ids, which Word reads as {@code int}). Sign and digit count kept, a leading zero stays,
+         * and the result is within -2147483648..2147483647. A value that is not an optional sign and 1 to 10 ASCII
+         * digits is not of this shape.
+         */
+        INT32
+    }
+
+    private static final Pattern HEX31_FORM = Pattern.compile("[0-9A-Fa-f]{8}");
+    private static final Pattern INT32_FORM = Pattern.compile("[+-]?[0-9]{1,10}");
+    private static final int[] OCTAL_CPS = "01234567".chars().toArray();
+    private static final int[] DIGIT_CPS = "0123456789".chars().toArray();
+    private static final int[] NONZERO_CPS = "123456789".chars().toArray();
+    private static final int[] ONE_TWO_CPS = "12".chars().toArray();
+
+    /** Whether {@code v} has the form of {@code shape} (the bounded shapes only; the others accept any value). */
+    public static boolean form(Shape shape, String v) {
+        return switch (shape) {
+            case HEX31 -> HEX31_FORM.matcher(v).matches();
+            case INT32 -> INT32_FORM.matcher(v).matches();
+            default -> true;
+        };
+    }
+
+    /** Whether a regenerated {@code v} (case-folded) is within the bounds of {@code shape}. */
+    static boolean inBounds(Shape shape, String v) {
+        return switch (shape) {
+            case HEX31 -> {
+                long n = Long.parseLong(v, 16);
+                yield n >= 1 && n <= 0x7FFFFFFFL;
+            }
+            case INT32 -> {
+                long n = Long.parseLong(v.startsWith("+") ? v.substring(1) : v);
+                yield n >= Integer.MIN_VALUE && n <= Integer.MAX_VALUE;
+            }
+            default -> true;
+        };
     }
 
     private static final Pattern GUID = Pattern.compile(
@@ -54,6 +98,7 @@ public final class Idents {
             keepB = off + 19;
         }
         boolean lower = original.chars().anyMatch(c -> c >= 'a' && c <= 'f');
+        int digits = (int) original.chars().filter(c -> c >= '0' && c <= '9').count();
         int prev = -1;
         int k = 0;
         for (int i = 0; i < original.length(); k++) {
@@ -66,6 +111,13 @@ public final class Idents {
                     }
                 }
                 case DECIMAL -> c = Uni.isDigit(cp) ? digit(cp, prev, pools) : null;
+                case HEX31 -> c = k == 0 ? OCTAL_CPS : lower ? LOWER_CPS : UPPER_CPS;
+                case INT32 -> {
+                    if (cp >= '0' && cp <= '9') {
+                        boolean leading = prev < '0' || prev > '9';
+                        c = !leading ? DIGIT_CPS : cp == '0' ? null : digits == 10 ? ONE_TWO_CPS : NONZERO_CPS;
+                    }
+                }
                 case ALNUM -> {
                     if (Uni.isLetter(cp)) {
                         Pools.Pool p = pools.letter(cp);
