@@ -74,6 +74,21 @@ public final class Keep {
      *       range the fixed-point form has (65536f is 1.0; 23592960fd is 360 degrees).</li>
      * </ul>
      */
+    private static final Pattern SHORT_HEX = Pattern.compile("[0-9A-Fa-f]{4}");
+
+    /**
+     * A {@code w:ST_ShortHexNumber} (ECMA-376 Part 1: two octets, written as exactly four hexadecimal digits) whose
+     * number is within {@code min..max} (added in M3-8, for the character codes of a check-box content control's
+     * symbols, [MS-DOCX] CT_SdtCheckboxSymbol): at most four hex digits, so no checkable token.
+     */
+    public static boolean shortHex(String v, Long min, Long max) {
+        if (!SHORT_HEX.matcher(v).matches()) {
+            return false;
+        }
+        long n = Long.parseLong(v, 16);
+        return (min == null || n >= min) && (max == null || n <= max);
+    }
+
     private static final Pattern MEASURE = Pattern.compile(
             "([+-]?)(\\d*)(?:\\.(\\d*))?(mm|cm|in|pt|pc|pi|px|em|ex|%|fd|f|emu)?");
     private static final long COORDINATE = 27273042316900L;

@@ -14,7 +14,10 @@ import docsan.rules.RuleSet;
 import docsan.rules.RuleVisitor;
 import docsan.rules.ValueRewriter;
 
+import docsan.xml.XmlRewriter;
+
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -31,8 +34,15 @@ import java.util.Set;
  * Tracked-change authors are names (the same author the same everywhere), their dates are shifted, rsids and other
  * drawn identifiers are regenerated in shape (C9), document variables and building-block names are scrambled as
  * names. Two kinds are built here and plugged into the package's {@link ValueRewriter}: {@code STYLE_ID}
- * ({@link StyleIds}, D9) and {@code NUMFMT wml-level} ({@link LevelText}). Field instructions, data bindings and
- * base64 values still end the run with exit 70 (M3-8 and later build them).
+ * ({@link StyleIds}, D9) and {@code NUMFMT wml-level} ({@link LevelText}). Base64 values still end the run with
+ * exit 70.
+ *
+ * <p>Fields and bindings (M3-8): field instructions ({@code FIELD}, {@link FieldCodes}) keep their field type and
+ * switches and have every argument scrambled; an instruction split over several {@code w:instrText} nodes, with nested
+ * fields between them, is read whole first ({@link FieldText}) and written back piece by piece; date and numeric
+ * pictures ({@code FIELD picture}, {@link FieldPictures}); content-control data bindings ({@code XPATH},
+ * {@code PREFIX_MAP}, {@link DataBinding}). Bookmark, document-variable and custom-property names in instructions map
+ * as their definitions do.
  *
  * <p>Comments (M3-7) are stories like any other; their authors are names in the scope of every tracked-change author
  * and of the people part's {@code w15:author}, so one person maps to one name everywhere; their dates are shifted; the
@@ -99,8 +109,14 @@ public final class WmlParts implements PartHandler {
     @Override
     public Blob transform(Blob in, HandlerContext ctx, PackagePlan plan, PartName part)
             throws SanitizeException, IOException {
-        values(ctx, plan);
-        return RuleVisitor.rewritePart(in, ctx, plan, part, rules());
+        ValueRewriter v = values(ctx, plan);
+        FieldCodes codes = plan.shared(FieldCodes.class, () -> new FieldCodes(v, ctx.kept(),
+                plan.shared(StyleIds.class, StyleIds::new)));
+        byte[] bytes = in.bytes();
+        List<String> pieces = FieldText.collect(bytes, codes, ctx.kept(), ctx.budget());
+        RuleVisitor visitor = new FieldText.Visitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
+                id -> plan.relationshipId(part, id), pieces, codes);
+        return Blob.of(XmlRewriter.rewrite(bytes, visitor, ctx.budget()).bytes());
     }
 
     /**
@@ -116,6 +132,13 @@ public final class WmlParts implements PartHandler {
         }
         LevelText level = new LevelText(ctx.engine());
         v.plug(Kind.NUMFMT, LevelText.ARGUMENT, (rule, value, scope) -> level.rewrite(value));
+        // M3-8: field instructions held in one value (fldSimple, object field codes), pictures, data bindings
+        FieldCodes codes = plan.shared(FieldCodes.class, () -> new FieldCodes(v, ctx.kept(), styles));
+        v.plug(Kind.FIELD, "", (rule, value, scope) -> codes.rewrite(value));
+        v.plug(Kind.FIELD, FieldPictures.ARGUMENT, (rule, value, scope) -> codes.pictures().place(value));
+        DataBinding binding = plan.shared(DataBinding.class, () -> new DataBinding(v, ctx.kept()));
+        v.plug(Kind.XPATH, "", (rule, value, scope) -> binding.xpath(value));
+        v.plug(Kind.PREFIX_MAP, "", (rule, value, scope) -> binding.prefixMappings(value));
         return v;
     }
 }

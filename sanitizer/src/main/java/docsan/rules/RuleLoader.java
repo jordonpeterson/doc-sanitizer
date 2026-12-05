@@ -59,7 +59,9 @@ import java.util.regex.Pattern;
  * DATE [iso|serial1900|serial1904]         default iso
  * IDENT hex|guid|decimal|alnum|hex31|int32 the identifier's shape (hex31, int32: added in M3-6, bounded)
  * KEEP_ENUM VOCAB [list]                   'list': a whitespace-separated list of values
- * KEEP_INT MIN..MAX                        both bounds required: the range of the schema's type (review M3-3-a)
+ * KEEP_INT MIN..MAX [hex4]                 both bounds required: the range of the schema's type (review M3-3-a);
+ *                                          hex4 (added in M3-8): the value is written as exactly four hexadecimal
+ *                                          digits (w:ST_ShortHexNumber), its number within the range
  * KEEP_BOOL, KEEP_MEASURE, KEEP_COLOR,     none
  * KEEP_LANG, KEEP_FONT
  * KEEP_REF rel|cell|cells|index
@@ -70,8 +72,10 @@ import java.util.regex.Pattern;
  *                                          built by docsan.ooxml.common.ShapeGuides, M3-5); VML_STYLE
  *                                          style|numbers|path|formula (built by docsan.ooxml.common.VmlStyle, M3-5);
  *                                          STYLE_ID id|name (built by docsan.ooxml.wml.StyleIds, M3-6); NUMFMT
- *                                          wml-level (built by docsan.ooxml.wml.LevelText, M3-6); FIELD picture (not
- *                                          built: M3-8).
+ *                                          wml-level (built by docsan.ooxml.wml.LevelText, M3-6); FIELD without an
+ *                                          argument (field instructions) and FIELD picture (date and numeric
+ *                                          pictures), XPATH and PREFIX_MAP without arguments (built in
+ *                                          docsan.ooxml.wml, M3-8).
  *                                          A rewriter is plugged per kind and first argument (ValueRewriter.plug)
  * </pre>
  *
@@ -363,7 +367,10 @@ public final class RuleLoader {
                     }
                 }
                 case KEEP_INT -> {
-                    arity(file, no, args, 1, 1);
+                    arity(file, no, args, 1, 2);
+                    if (args.size() == 2 && !args.get(1).equals("hex4")) {
+                        throw new RuleFileException(file, no, "KEEP_INT MIN..MAX [hex4]");
+                    }
                     var m = RANGE.matcher(args.get(0));
                     if (!m.matches() || m.group(1) == null || m.group(2) == null) {
                         throw new RuleFileException(file, no, "KEEP_INT MIN..MAX (both bounds, from the schema)");

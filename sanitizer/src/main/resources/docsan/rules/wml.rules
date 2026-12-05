@@ -46,8 +46,8 @@ format 1
 #                                                     (NAME author), bookmark, move, document-variable and
 #                                                     building-block names (NAME), style IDs and names (STYLE_ID),
 #                                                     font names (KEEP_FONT), level text (NUMFMT wml-level), field
-#                                                     instructions and pictures (FIELD, M3-8), data bindings
-#                                                     (XPATH, PREFIX_MAP, M3-8), a few closed lists (KEEP_ENUM over
+#                                                     instructions and pictures (FIELD, below), data bindings
+#                                                     (XPATH, PREFIX_MAP, below), a few closed lists (KEEP_ENUM over
 #                                                     the values listed with the vocabulary). Each such rule says
 #                                                     why in its comment.
 # A value that fails its kind's check is scrambled as text, never kept (PLAN.md 2.7).
@@ -57,6 +57,16 @@ format 1
 # (docsan/ooxml/wml/builtin-styles.txt, a source per entry), exactly as written, and no style marked customStyle has
 # it; any other is scrambled as a name, the same way in every part. Argument: id (styleId and every reference to one),
 # name (a style's name, and the name of a latent style).
+#
+# FIELD (M3-8, built in docsan.ooxml.wml.FieldCodes, FieldText, FieldPictures; ECMA-376 Part 1, 17.16): without an
+# argument, a field instruction (w:instrText and w:delInstrText, read whole across the runs and nested fields of one
+# complex field; w:fldSimple/@w:instr; an object's field switches): the field type, the switches and a few arguments
+# the clause defines (general formats, valid date and numeric pictures, built-in property names) are kept, every
+# other argument is scrambled, and bookmark, document-variable, custom-property and style names map as their
+# definitions do. Argument picture: a date or numeric picture outside an instruction (content-control date format,
+# text form-field format). XPATH and PREFIX_MAP (M3-8, docsan.ooxml.wml.DataBinding): a content control's data
+# binding into a custom XML part, which is removed (D1); prefixes and names are scrambled consistently, the XPath
+# syntax and the namespace URIs the specifications define are kept.
 #
 # Elements are declared by name, with the union of the attributes of the types that name has; a name whose types
 # disagree, or whose value means something different by parent (w:name, w:style), is declared under each parent.
@@ -830,8 +840,8 @@ element w:customXmlPr
 
 # w:dataBinding: w:CT_DataBinding
 element w:dataBinding
-attr w:dataBinding w:prefixMappings PREFIX_MAP   # s:ST_String: namespace prefix mappings of the XPath; built in M3-8
-attr w:dataBinding w:xpath XPATH   # s:ST_String: an XPath into a custom XML part; built in M3-8
+attr w:dataBinding w:prefixMappings PREFIX_MAP   # s:ST_String: namespace prefix mappings of the XPath (PREFIX_MAP, above)
+attr w:dataBinding w:xpath XPATH   # s:ST_String: an XPath into a custom XML part (XPATH, above)
 attr w:dataBinding w:storeItemID IDENT guid   # s:ST_String: the GUID (itemID) of the custom XML part bound to (C9: regenerated in shape)
 
 # w:dataSource: w:CT_Rel
@@ -848,7 +858,7 @@ attr w:date w:fullDate DATE   # w:ST_DateTime
 
 # w:dateFormat: w:CT_String
 element w:dateFormat
-attr w:dateFormat w:val FIELD picture   # s:ST_String: a date picture (the date and time pictures of the field syntax); built in M3-8
+attr w:dateFormat w:val FIELD picture   # s:ST_String: a date picture (the date and time pictures of the field syntax, 17.16.4.1)
 
 # w:dayLong: w:CT_Empty
 element w:dayLong
@@ -886,7 +896,7 @@ attr w:del w:author NAME author   # s:ST_String: the name of the author of a rev
 attr w:del w:date DATE   # w:ST_DateTime
 
 # w:delInstrText: w:CT_Text
-element w:delInstrText FIELD   # s:ST_String: a deleted field instruction; built in M3-8
+element w:delInstrText FIELD   # s:ST_String: a deleted field instruction (FIELD, above)
 
 # w:delText: w:CT_Text
 element w:delText TEXT   # s:ST_String
@@ -1311,7 +1321,7 @@ element w:fldData BASE64   # s:ST_String: binary field data, base64-encoded
 
 # w:fldSimple: w:CT_SimpleField
 element w:fldSimple
-attr w:fldSimple w:instr FIELD   # s:ST_String: a field instruction; built in M3-8
+attr w:fldSimple w:instr FIELD   # s:ST_String: a field instruction (FIELD, above)
 attr w:fldSimple w:fldLock KEEP_BOOL   # s:ST_OnOff
 attr w:fldSimple w:dirty KEEP_BOOL   # s:ST_OnOff
 
@@ -1363,7 +1373,7 @@ attr w:formProt w:val KEEP_BOOL   # s:ST_OnOff
 
 # w:format: w:CT_String
 element w:format
-attr w:format w:val FIELD picture   # s:ST_String: a text form field's format, a date or number picture; built in M3-8
+attr w:format w:val FIELD picture   # s:ST_String: a text form field's format, a date or number picture, or a text format (FIELD picture, above)
 
 # w:formsDesign: w:CT_OnOff
 element w:formsDesign
@@ -1587,7 +1597,7 @@ attr w:insideV w:shadow KEEP_BOOL   # s:ST_OnOff
 attr w:insideV w:frame KEEP_BOOL   # s:ST_OnOff
 
 # w:instrText: w:CT_Text
-element w:instrText FIELD   # s:ST_String: a field instruction; built in M3-8
+element w:instrText FIELD   # s:ST_String: a field instruction (FIELD, above)
 
 # w:isLgl: w:CT_OnOff
 element w:isLgl
@@ -2011,7 +2021,7 @@ attr w:objectEmbed w:drawAspect KEEP_ENUM wml.w.ST_ObjectDrawAspect   # w:ST_Obj
 attr w:objectEmbed r:id KEEP_REF rel   # r:ST_RelationshipId
 attr w:objectEmbed w:progId TEXT   # s:ST_String
 attr w:objectEmbed w:shapeId TEXT   # s:ST_String
-attr w:objectEmbed w:fieldCodes FIELD   # s:ST_String: field switches of an embedded object; built in M3-8
+attr w:objectEmbed w:fieldCodes FIELD   # s:ST_String: field switches of an embedded object (FIELD, above)
 
 # w:objectLink: w:CT_ObjectLink
 element w:objectLink
@@ -2019,7 +2029,7 @@ attr w:objectLink w:drawAspect KEEP_ENUM wml.w.ST_ObjectDrawAspect   # w:ST_Obje
 attr w:objectLink r:id KEEP_REF rel   # r:ST_RelationshipId
 attr w:objectLink w:progId TEXT   # s:ST_String
 attr w:objectLink w:shapeId TEXT   # s:ST_String
-attr w:objectLink w:fieldCodes FIELD   # s:ST_String: field switches of a linked object; built in M3-8
+attr w:objectLink w:fieldCodes FIELD   # s:ST_String: field switches of a linked object (FIELD, above)
 attr w:objectLink w:updateMode KEEP_ENUM wml.w.ST_ObjectUpdateMode   # w:ST_ObjectUpdateMode
 attr w:objectLink w:lockedField KEEP_BOOL   # s:ST_OnOff
 
@@ -3186,8 +3196,8 @@ attr w:styles/w:style w:default KEEP_BOOL   # s:ST_OnOff
 attr w:styles/w:style w:customStyle KEEP_BOOL   # s:ST_OnOff
 
 # ---- Word extensions on nearly every document ([MS-DOCX]; the schema files wml-2010.xsd and wml-2012.xsd) -----------
-# Word 2010 and later write these on every paragraph and table row and in every settings part; the rest of the
-# extension namespaces (w14, w15, w16*) is not covered yet (exit 6).
+# Word 2010 and later write these on every paragraph and table row and in every settings part; with the content-control
+# properties below (M3-8), the rest of the extension namespaces (w14, w15, w16*) is not covered yet (exit 6).
 # w14:paraId, w14:textId (AG_Parids, w:ST_LongHexNumber): ids Word draws for each paragraph and row; regenerated in
 # shape (C9) within 1..0x7FFFFFFF, which [MS-DOCX] 2.6.2.3 and 2.6.2.4 require of them (IDENT hex31)
 attr w:p w14:paraId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.3
@@ -3252,3 +3262,46 @@ attr w16cex:commentExtensible w16cex:intelligentPlaceholder KEEP_BOOL   # s:ST_O
 # w16du:dateUtc (Word 2023; the word16du schema): the UTC time Word adds beside a w:date. Declared on every element,
 # so wherever Word writes it the value is shifted as a date (or scrambled as text when it is none): never kept.
 attr * w16du:dateUtc DATE   # w:ST_DateTime
+
+# ---- Content-control properties of Word 2010 and 2013 ([MS-DOCX], the w14 and w15 content-control elements) ----------
+# Word writes these inside w:sdtPr: the check box of a check-box content control (w14), and the colour, appearance,
+# second data binding and repeating sections of Word 2013 (w15).
+# w14:checkbox: w14:CT_SdtCheckbox ([MS-DOCX], the w14 checkbox element): a check-box content control
+element w14:checkbox   # w14:CT_SdtCheckbox
+# w14:checked: w14:CT_OnOff: whether the box is checked
+element w14:checked   # w14:CT_OnOff
+attr w14:checked w14:val KEEP_BOOL   # w14:ST_OnOff
+# w14:checkedState, w14:uncheckedState: w14:CT_SdtCheckboxSymbol: the symbol shown in each state, as a font and a
+# character code; the font is kept (D9), and so is the character code: four hex digits naming the box glyph
+# (2612, 2610), formatting that carries no content (review M3-8)
+element w14:checkedState   # w14:CT_SdtCheckboxSymbol
+attr w14:checkedState w14:font KEEP_FONT   # s:ST_String: a font name
+attr w14:checkedState w14:val KEEP_INT 0..65535 hex4   # w:ST_ShortHexNumber
+element w14:uncheckedState   # w14:CT_SdtCheckboxSymbol
+attr w14:uncheckedState w14:font KEEP_FONT   # s:ST_String: a font name
+attr w14:uncheckedState w14:val KEEP_INT 0..65535 hex4   # w:ST_ShortHexNumber
+# w15:color: w:CT_Color: the colour of the content control's frame
+element w15:color   # w:CT_Color
+attr w15:color w:val KEEP_COLOR   # w:ST_HexColor
+attr w15:color w:themeColor KEEP_ENUM wml.w.ST_ThemeColor   # w:ST_ThemeColor
+attr w15:color w:themeTint KEEP_ENUM wml.hex-byte   # w:ST_UcharHexNumber
+attr w15:color w:themeShade KEEP_ENUM wml.hex-byte   # w:ST_UcharHexNumber
+# w15:appearance: w15:CT_SdtAppearance: how the frame is drawn
+vocab wml.w15.ST_SdtAppearance boundingBox tags hidden
+element w15:appearance   # w15:CT_SdtAppearance
+attr w15:appearance w15:val KEEP_ENUM wml.w15.ST_SdtAppearance   # w15:ST_SdtAppearance
+# w15:dataBinding: w:CT_DataBinding: Word 2013's binding (to a part a Word 2010 binding cannot reach); as w:dataBinding
+element w15:dataBinding   # w:CT_DataBinding
+attr w15:dataBinding w:prefixMappings PREFIX_MAP   # s:ST_String: namespace prefix mappings of the XPath
+attr w15:dataBinding w:xpath XPATH   # s:ST_String: an XPath into a custom XML part
+attr w15:dataBinding w:storeItemID IDENT guid   # s:ST_String: the GUID of the custom XML part bound to (C9)
+# w15:repeatingSection: w15:CT_SdtRepeatedSection: a repeating-section content control, with its title
+element w15:repeatingSection   # w15:CT_SdtRepeatedSection
+element w15:sectionTitle   # w:CT_String
+attr w15:sectionTitle w:val TEXT   # s:ST_String
+element w15:doNotAllowInsertDeleteSection   # w:CT_OnOff
+attr w15:doNotAllowInsertDeleteSection w:val KEEP_BOOL   # s:ST_OnOff
+# w15:repeatingSectionItem, w15:webExtensionLinked, w15:webExtensionCreated: w:CT_Empty markers
+element w15:repeatingSectionItem   # w:CT_Empty
+element w15:webExtensionLinked   # w:CT_Empty
+element w15:webExtensionCreated   # w:CT_Empty

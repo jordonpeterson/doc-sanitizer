@@ -4,21 +4,6 @@
  "entries": [
   {
    "check": "*",
-   "fixture": "docx/D06-fields.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D07-content-controls.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/D09-bookmarks.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "docx/D14-embedded-workbook.docx",
    "location": "*"
   },

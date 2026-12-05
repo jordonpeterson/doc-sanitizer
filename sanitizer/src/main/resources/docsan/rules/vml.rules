@@ -28,7 +28,7 @@ format 1
 #   formulas (v:f/@eqn)                                          VML_STYLE formula
 #   URLs (href, src, o:href, o:althref, sigprovurl)              URL
 #   spreadsheet formulas in client data (x:Fmla*)                FORMULA (exit 70 until M4-2)
-#   field codes (o:FieldCodes)                                   FIELD (exit 70 until M3-8)
+#   field codes (o:FieldCodes)                                   FIELD (built in M3-8 for Word parts; exit 70 elsewhere)
 #   base64 data (o:gfxdata, o:ink/@i)                            BASE64 (exit 70 until built)
 #   ids and references to them (id, type="#id", o:spid, ShapeID, idref, idsrc, ...), titles, alt text, text
 #                                                                TEXT: an id and every reference to it are

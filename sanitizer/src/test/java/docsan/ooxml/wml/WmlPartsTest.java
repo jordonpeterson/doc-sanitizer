@@ -21,6 +21,7 @@ import docsan.report.PartRecord;
 import docsan.rules.Kind;
 import docsan.rules.Rule;
 import docsan.rules.RuleSet;
+import docsan.rules.ValueRewriter;
 import docsan.scramble.AvoidSet;
 import docsan.scramble.RunKey;
 import docsan.scramble.ScrambleEngine;
@@ -577,15 +578,28 @@ public class WmlPartsTest {
     }
 
     @Test
-    public void fieldsAndBindingsStillFailUntilBuilt() {
-        SanitizeException x = refused("<w:p><w:r><w:instrText> PAGE </w:instrText></w:r></w:p>");
-        Check.eq(ExitCode.INTERNAL_ERROR, x.code(), "FIELD: exit 70 (M3-8)");
-        Check.eq(LogCode.RULE_KIND_NOT_BUILT, x.reason(), "not built");
-        x = refused("<w:p><w:fldSimple w:instr=\" PAGE \"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>");
-        Check.eq(LogCode.RULE_KIND_NOT_BUILT, x.reason(), "fldSimple");
-        x = refused("<w:sdt><w:sdtPr><w:dataBinding w:xpath=\"/a[1]\" w:storeItemID=\"{0B1C2D3E-4F5A-4B6C-8D7E-"
-                + "9F0A1B2C3D4E}\"/></w:sdtPr><w:sdtContent><w:p/></w:sdtContent></w:sdt>");
-        Check.eq(LogCode.RULE_KIND_NOT_BUILT, x.reason(), "XPATH");
+    public void fieldsAndBindingsAreBuiltHereAndNowhereElse() throws Exception {
+        // M3-8 built FIELD, XPATH and PREFIX_MAP for Word parts: what M3-6 refused with exit 70 now goes through
+        for (String body : List.of("<w:p><w:r><w:instrText> PAGE </w:instrText></w:r></w:p>",
+                "<w:p><w:fldSimple w:instr=\" PAGE \"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>",
+                "<w:sdt><w:sdtPr><w:dataBinding w:xpath=\"/a[1]\" w:storeItemID=\"{0B1C2D3E-4F5A-4B6C-8D7E-"
+                        + "9F0A1B2C3D4E}\"/></w:sdtPr><w:sdtContent><w:p/></w:sdtContent></w:sdt>")) {
+            Check.isTrue(run(sample(document(body)), Options.Strictness.STRICT).check().passed(), "built: " + body);
+        }
+        // a rule set used without WmlParts' plugs still ends with exit 70: the kinds stay "not built" (PLAN.md 2.2)
+        ValueRewriter plain = new ValueRewriter(new ScrambleEngine(RunKey.fromSeed(new byte[] {1}),
+                AvoidSet.EMPTY), new KeptTokens());
+        RuleSet rules = WmlParts.rules();
+        QName none = null;
+        for (Rule rule : List.of(rules.textRule(none, w("instrText")),
+                rules.attrRule(none, w("dateFormat"), w("val")),
+                rules.attrRule(none, w("dataBinding"), w("xpath")),
+                rules.attrRule(none, w("dataBinding"), w("prefixMappings")))) {
+            SanitizeException x = Check.fails(SanitizeException.class, () -> plain.rewrite(rule, "PAGE", null),
+                    "not plugged: " + rule.kind());
+            Check.eq(ExitCode.INTERNAL_ERROR, x.code(), "exit 70");
+            Check.eq(LogCode.RULE_KIND_NOT_BUILT, x.reason(), "not built");
+        }
     }
 
     @Test

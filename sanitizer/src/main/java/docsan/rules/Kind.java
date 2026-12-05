@@ -31,8 +31,10 @@ public enum Kind {
      */
     FORMULA(false, false),
     /**
-     * A field instruction. Not built yet (M3-8). With the argument {@code picture} ({@code wml.rules}), a date or
-     * number picture outside an instruction (content-control date formats, text form-field formats).
+     * A field instruction (rules without arguments), or with the argument {@code picture} ({@code wml.rules}) a date
+     * or number picture outside an instruction (content-control date formats, text form-field formats). Built in
+     * M3-8 by {@code docsan.ooxml.wml.FieldCodes} and plugged per argument by {@code docsan.ooxml.wml.WmlParts}, so
+     * {@link #built()} stays false: a rule set used without those plugs still ends with exit 70.
      */
     FIELD(false, false),
     /**
@@ -45,9 +47,15 @@ public enum Kind {
     HEADER_FOOTER(false, false),
     /** Base64 data. Not built yet. */
     BASE64(false, false),
-    /** An XPath data binding. Not built yet (M3-8). */
+    /**
+     * An XPath data binding. Built in M3-8 by {@code docsan.ooxml.wml.DataBinding} and plugged by
+     * {@code docsan.ooxml.wml.WmlParts}, so {@link #built()} stays false.
+     */
     XPATH(false, false),
-    /** A prefix-mapping list of a data binding. Not built yet (M3-8). */
+    /**
+     * A prefix-mapping list of a data binding. Built in M3-8 by {@code docsan.ooxml.wml.DataBinding} and plugged by
+     * {@code docsan.ooxml.wml.WmlParts}, so {@link #built()} stays false.
+     */
     PREFIX_MAP(false, false),
     /**
      * A WordprocessingML style ID or style name (D9), named by the argument {@code id} or {@code name}. Built in M3-6

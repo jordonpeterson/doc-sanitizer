@@ -216,7 +216,8 @@ public final class ValueRewriter {
         boolean ok = switch (rule.kind()) {
             case KEEP_ENUM -> Keep.enumValue(value, rule.vocabulary(), rule.list());
             case KEEP_BOOL -> Keep.bool(value);
-            case KEEP_INT -> Keep.integer(value, rule.min(), rule.max());
+            case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
+                    : Keep.integer(value, rule.min(), rule.max());
             case KEEP_MEASURE -> Keep.measure(value);
             case KEEP_COLOR -> Keep.color(value);
             case KEEP_LANG -> Keep.lang(value);
