@@ -82,3 +82,13 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Not done: multi-megabyte CJK text with no spaces can exceed the 60 s budget; `--timeout` and the real budget arrive with M2-1.
 - Assumed: plain-text ceiling 16 MiB (`TxtHandler.MAX_BYTES`, exit 8 `E0805`); pass-1 token set capped at ~320 MiB estimated heap (exit 8 `E0807`); only the three standard subdivision flag tag sequences are exempt from the Tag reading; unsupported types no handler will ever take are exit 6 (`E0601`).
 - Owner notes from the document review: log timestamps in running text are scrambled as text (`5819-08-03A28:58:87U`), not shifted as valid dates; hex and percent runs stop being valid hex/percent. Both match the gate's reference output.
+
+### M2-1 Zip reader, safety, limits — `9c79478`
+
+- Fixtures turned green: `t3/zip-encrypted-member`, `t3/zip-unsafe-{dotdot,absolute,backslash,drive-letter}`, `t3/zip-duplicate-names`, `t3/zip-case-collision`, `t3/zip-symlink`, `t3/zip-unknown-member`, `t3/zip-bomb-ratio` (and `t3/corrupt-truncated.docx` stays green), plus early `t3/zip-too-deep`. Baseline expected 97, actual 95.
+- Check: PASS 11/11; `make verify` passes; 338 unit tests. About 40 hostile zips at -Xmx1g ended with the right exit code and left nothing behind. Pass-1 tokens vs the gate's: 0 missing on committed `zip/*`, D01, D14, `all.*` and 171 fresh-seed fixtures.
+- Frozen interface change: `Budget.inflated(delta, producedSoFar, compressedSoFar)` and new `decoded(delta)` (PLAN 2.2, 2.3).
+- Review findings fixed (1 round): local header sizes/CRC not compared with the directory (gate read bytes pass 1 never collected); comments/extra fields/Unicode Path name not read the way the gate reads them (missing tokens; the 0x7075 path now also gets path-safety checks); stray local entries walked with fresh bounds each (minutes on a 62 KB zip; now shared, exit 8 in under a second).
+- Assumed: a member over 256 MiB is exit 8 (read whole into memory; contract has no such limit, see `gate-issues/017`); the ratio limit applies to zip members only, not to streams the walker inflates; at most 4096 stray local entries and 64 MiB of their bodies per archive (exit 8 beyond); an end record whose per-disk count differs from the total is exit 5.
+- For M2-2: encrypted members under `--on-member-failure omit` still end with exit 4 (the reader refuses before the classifier); pass 3 on an archive detects each member's encoding instead of using pass 1's; a zip with bytes in front, found inside another file, is read only via its local headers.
+- Owner note: an empty member with an extension other than `.txt` (e.g. an empty `__init__.py` or `.csv`) is exit 5 as corrupt, per PLAN 2.4; ordinary archives contain empty files.
