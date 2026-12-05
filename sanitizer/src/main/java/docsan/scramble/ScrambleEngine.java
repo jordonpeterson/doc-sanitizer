@@ -561,12 +561,24 @@ public final class ScrambleEngine {
      * after the last dot, as Python's {@code Path.suffix} reads it) is kept; an unknown extension is scrambled too.
      */
     public String memberName(String component) {
+        String ext = keptExtension(component);
+        if (ext != null) {
+            return text(component.substring(0, component.length() - ext.length() - 1)) + "." + ext;
+        }
+        return text(component);
+    }
+
+    /**
+     * The extension {@link #memberName} keeps for {@code component} (without the dot, as written), or null when it
+     * keeps none. Added in review M3-2-a2 so callers can record what is kept (the self-check must match the output).
+     */
+    public static String keptExtension(String component) {
         int dot = component.lastIndexOf('.');
         if (dot > 0 && dot < component.length() - 1
                 && MemberExtensions.KNOWN.contains(component.substring(dot + 1).toLowerCase(Locale.ROOT))) {
-            return text(component.substring(0, dot)) + component.substring(dot);
+            return component.substring(dot + 1);
         }
-        return text(component);
+        return null;
     }
 
     /**

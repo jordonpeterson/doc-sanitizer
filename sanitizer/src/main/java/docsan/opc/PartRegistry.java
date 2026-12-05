@@ -1,0 +1,43 @@
+package docsan.opc;
+
+import java.util.List;
+
+/**
+ * Which {@link PartHandler} takes which part of a package (PLAN.md 2.6 "Claiming", 2.7). Handlers are asked in
+ * order, so the removal handler comes first: a part CONTRACT 1.8 lets the tool remove is removed whatever else would
+ * claim it. The package plumbing ({@code [Content_Types].xml} and relationships parts) is claimed by the package
+ * handler itself and never offered here.
+ */
+public final class PartRegistry {
+    private final List<PartHandler> handlers;
+
+    public PartRegistry(List<PartHandler> handlers) {
+        this.handlers = List.copyOf(handlers);
+    }
+
+    /** The handlers built so far (M3-2): removals and embedded packages. Every other part is unclaimed (exit 6). */
+    public static PartRegistry standard() {
+        return new PartRegistry(List.of(new RemovalHandler(), new NestedPackageHandler()));
+    }
+
+    /**
+     * The handler for a part of {@code contentType} named {@code name} that relationships of {@code types} point at
+     * (in the order they were found; empty when none does), or null when none claims it.
+     */
+    public PartHandler handlerFor(String contentType, List<String> types, PartName name) {
+        for (PartHandler h : handlers) {
+            if (types.isEmpty()) {
+                if (h.claims(contentType, null, name)) {
+                    return h;
+                }
+                continue;
+            }
+            for (String t : types) {
+                if (h.claims(contentType, t, name)) {
+                    return h;
+                }
+            }
+        }
+        return null;
+    }
+}

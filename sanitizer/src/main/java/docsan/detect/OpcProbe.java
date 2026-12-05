@@ -4,11 +4,10 @@ import docsan.core.ExitCode;
 import docsan.core.SanitizeException;
 import docsan.log.LogCode;
 
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamConstants;
-import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
-import java.io.ByteArrayInputStream;
+import docsan.xml.XmlOracle;
+import docsan.xml.XmlScanner;
+import docsan.xml.XmlToken;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -178,60 +177,48 @@ final class OpcProbe {
     /**
      * Calls {@code sink} with the given attributes (null when absent) of each child of the root, in document order,
      * keeping nothing. The root must be {@code root} in {@code ns}; children are taken when in {@code ns} and named
-     * {@code child}, or, when {@code child} is null, named {@code Default} or {@code Override}. A document type
-     * declaration is refused; malformed XML is exit 5.
+     * {@code child}, or, when {@code child} is null, named {@code Default} or {@code Override}. The part is checked by
+     * the lossless scanner and the StAX oracle ({@link XmlOracle#check}, M3-1), which never fetch anything and never
+     * print the parser's messages: a document type declaration is refused, malformed XML is exit 5, XML in an
+     * encoding other than UTF-8 or UTF-16 is exit 3.
      */
     static void forEachChild(byte[] xml, int index, String ns, String root, String child, String[] attrs,
                              java.util.function.Consumer<String[]> sink) throws SanitizeException {
-        XMLStreamReader r = null;
         try {
-            r = secureFactory().createXMLStreamReader(new ByteArrayInputStream(xml));
-            int depth = 0;
-            while (r.hasNext()) {
-                int ev = r.next();
-                if (ev == XMLStreamConstants.DTD || ev == XMLStreamConstants.ENTITY_REFERENCE) {
-                    throw new SanitizeException(ExitCode.CORRUPT_INPUT, LogCode.OPC_DOCTYPE, index);
-                }
-                if (ev == XMLStreamConstants.START_ELEMENT) {
-                    depth++;
-                    if (depth == 1 && !(ns.equals(r.getNamespaceURI()) && root.equals(r.getLocalName()))) {
-                        throw new SanitizeException(ExitCode.CORRUPT_INPUT, LogCode.OPC_XML, index);
-                    }
-                    if (depth == 2 && ns.equals(r.getNamespaceURI())
-                            && (child == null ? (r.getLocalName().equals("Default") || r.getLocalName().equals("Override"))
-                                              : child.equals(r.getLocalName()))) {
-                        String[] v = new String[attrs.length];
-                        for (int a = 0; a < attrs.length; a++) {
-                            v[a] = r.getAttributeValue(null, attrs[a]);
-                        }
-                        sink.accept(v);
-                    }
-                } else if (ev == XMLStreamConstants.END_ELEMENT) {
-                    depth--;
-                }
+            XmlOracle.check(xml, TypeDetector.DETECTION);
+        } catch (SanitizeException e) {
+            if (e.code() != ExitCode.CORRUPT_INPUT) {
+                throw e;
             }
-        } catch (XMLStreamException e) {
-            throw new SanitizeException(ExitCode.CORRUPT_INPUT, LogCode.OPC_XML, index);
-        } finally {
-            if (r != null) {
-                try {
-                    r.close();
-                } catch (XMLStreamException e) {
-                    // nothing held but memory
+            throw new SanitizeException(ExitCode.CORRUPT_INPUT,
+                    e.reason() == LogCode.XML_DOCTYPE ? LogCode.OPC_DOCTYPE : LogCode.OPC_XML, index);
+        }
+        XmlScanner.Cursor c = XmlScanner.cursor(XmlScanner.decode(xml), TypeDetector.DETECTION);
+        for (XmlToken t; (t = c.next()) != null; ) {
+            if (!(t instanceof XmlToken.Start s)) {
+                continue;
+            }
+            int depth = c.path().depth();
+            String uri = s.name().getNamespaceURI();
+            String local = s.name().getLocalPart();
+            if (depth == 1 && !(ns.equals(uri) && root.equals(local))) {
+                throw new SanitizeException(ExitCode.CORRUPT_INPUT, LogCode.OPC_XML, index);
+            }
+            if (depth == 2 && ns.equals(uri)
+                    && (child == null ? (local.equals("Default") || local.equals("Override")) : child.equals(local))) {
+                String[] v = new String[attrs.length];
+                for (XmlToken.Attr a : s.attributes()) {
+                    if (a.declaration() || !a.name().getNamespaceURI().isEmpty()) {
+                        continue;
+                    }
+                    for (int i = 0; i < attrs.length; i++) {
+                        if (attrs[i].equals(a.name().getLocalPart())) {
+                            v[i] = a.value();
+                        }
+                    }
                 }
+                sink.accept(v);
             }
         }
-    }
-
-    /** A StAX factory that never reads a DTD or an external entity. */
-    static XMLInputFactory secureFactory() {
-        XMLInputFactory f = XMLInputFactory.newDefaultFactory();
-        f.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-        f.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-        f.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
-        f.setXMLResolver((publicId, systemId, base, ns) -> {
-            throw new XMLStreamException("external entity");
-        });
-        return f;
     }
 }

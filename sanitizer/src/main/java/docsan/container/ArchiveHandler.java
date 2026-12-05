@@ -174,38 +174,4 @@ public final class ArchiveHandler implements Handler {
         Log.event(LogCode.MEMBER_OMITTED, index, o.exitCode().code());
         ctx.report(new PartRecord(index, null, ID, PartRecord.Action.OMITTED).reason(o.reason()));
     }
-
-    /**
-     * The run's budget for re-reading an archive pass 1 has already read and counted: members and bytes are not
-     * counted again (they would count twice against {@code --max-members} and {@code --max-total-bytes}); the
-     * timeout and nesting are the run's.
-     */
-    private record Rereading(Budget run) implements Budget {
-        @Override
-        public void member() {
-        }
-
-        @Override
-        public void inflated(long delta, long producedSoFar, long compressedSoFar) {
-        }
-
-        @Override
-        public void decoded(long delta) {
-        }
-
-        @Override
-        public void enter() throws SanitizeException {
-            run.enter();
-        }
-
-        @Override
-        public void leave() {
-            run.leave();
-        }
-
-        @Override
-        public void tick() throws SanitizeException {
-            run.tick();
-        }
-    }
 }

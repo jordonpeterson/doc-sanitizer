@@ -20,6 +20,7 @@ public class DetectionRunTest {
     static byte[] docx() {
         ZipMaker z = new ZipMaker();
         z.add("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
                 + "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument"
                 + ".wordprocessingml.document.main+xml\"/></Types>");
         z.add("_rels/.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
@@ -96,8 +97,8 @@ public class DetectionRunTest {
     public void extensionMismatchOnlyWarnsUnderStandard() throws Exception {
         try (Sandbox s = new Sandbox("notes.txt", docx())) {
             Sandbox.Result r = s.run(s.args("--strictness", "standard"));
-            Check.eq(70, r.exit(), "goes on to the not-yet-built steps");
-            Check.isTrue(r.stderr().startsWith("docsan: E7001 6"), "stopped at step 6");
+            Check.eq(6, r.exit(), "goes on to the package handler (M3-2), which has no handler for the main part");
+            Check.isTrue(r.stderr().startsWith("docsan: E0601 2"), "part 2 unclaimed");
             Map<?, ?> m = (Map<?, ?>) MiniJson.parse(r.report());
             Check.eq(List.of(), SchemaCheck.report().validate(r.report()), "schema");
             Check.eq("docx", ((Map<?, ?>) m.get("input")).get("detected_type"), "type");
@@ -107,10 +108,13 @@ public class DetectionRunTest {
         }
     }
 
-    /** Text succeeds (M1-5); the other supported types stop at step 6 until their handlers exist. */
+    /**
+     * Text succeeds (M1-5); a package reaches the package handler (M3-2), which refuses the part no part handler
+     * claims yet (exit 6); the other supported types stop at step 6 until their handlers exist.
+     */
     @Test
     public void supportedTypesReachTheirHandler() throws Exception {
-        String[][] cases = {{"a.docx", null, "70"}, {"a.txt", "plain words\n", "0"},
+        String[][] cases = {{"a.docx", null, "6"}, {"a.txt", "plain words\n", "0"},
             {"a.html", "<!doctype html><p>x", "70"}, {"a", "no extension at all\n", "0"}, {"empty.txt", "", "0"}};
         for (String[] c : cases) {
             byte[] bytes = c[1] == null ? docx() : c[1].getBytes(StandardCharsets.UTF_8);
@@ -119,6 +123,8 @@ public class DetectionRunTest {
                 Check.eq(Integer.parseInt(c[2]), r.exit(), "exit " + c[0]);
                 if (r.exit() == 70) {
                     Check.isTrue(r.stderr().startsWith("docsan: E7001 6"), "stopped at step 6: " + c[0]);
+                } else if (r.exit() == 6) {
+                    Check.isTrue(r.stderr().startsWith("docsan: E0601 2"), "unclaimed part 2: " + c[0]);
                 } else {
                     Check.eq("", r.stderr(), "nothing logged: " + c[0]);
                 }

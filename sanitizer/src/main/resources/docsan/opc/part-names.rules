@@ -1,0 +1,158 @@
+# Package part names and relationship types (PLAN.md 2.6 "Renames", 3i "Conventional part names" and "Package
+# plumbing"; review M3-2-a). Nothing here is taken from the gate's allowlist.
+#
+#   folder <name> ...          A folder segment kept as written wherever it occurs: the folder names of the
+#                              part-naming examples of ECMA-376 Part 1, clauses 11 to 15, and Part 2. Any other
+#                              folder segment is scrambled.
+#   office <type> <stem> ...   Relationship types 'http://schemas.openxmlformats.org/officeDocument/2006/
+#                              relationships/<type>' (transitional) and 'http://purl.oclc.org/ooxml/officeDocument/
+#                              relationships/<type>' (strict), with the conventional file stems of the parts they
+#                              point at.
+#   type <URI> <stem> ...      The same for a relationship type given in full.
+#
+# The relationship types listed here are the only ones a package may use: each is written to the output as it is,
+# so a type not listed exactly (no prefix match) is refused with exit 6. Sources:
+#   [P1]  ECMA-376 Part 1 (5th ed.), clauses 11-15: the relationship type of each part.
+#   [P2]  ECMA-376 Part 2 (OPC), 11 (core properties, thumbnail) and 12 (digital signatures).
+#   [OI]  [MS-OI29500] Office Implementation Information for ISO/IEC 29500 (transitional names Office writes).
+#   [MS]  [MS-DOCX], [MS-XLSX], [MS-PPTX], [MS-ODRAWXML], [MS-OFFMACRO], [MS-CUSTOMUI], [MS-OWEXML]: the
+#         Microsoft extension parts.
+#
+# A stem ending with '#' takes an ordinal: the word is kept and the ordinal renumbered (1, 2, ... per folder and
+# word), so 'header7.xml' and 'header12.xml' become 'header1.xml' and 'header2.xml'. Stems are compared without
+# regard to case. A part keeps its stem word only when one of the relationship types that point at it lists it;
+# '-' lists none. Every other stem is scrambled. Extensions follow docsan/opc/content-types.rules.
+
+folder _rels word xl ppt docProps customXml media embeddings theme glossary fonts activeX printerSettings
+folder worksheets chartsheets dialogsheets macrosheets drawings charts diagrams tables pivotTables pivotCache
+folder externalLinks queryTables revisions persons threadedComments slicers slicerCaches timelines timelineCaches
+folder richData model slides slideLayouts slideMasters notesSlides notesMasters handoutMasters tags comments
+folder commentAuthors authors ink webextensions _xmlsignatures
+
+# [P2] package-level relationships.
+type http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties core
+# ECMA-376 1st edition (2006), Part 2, 11: the core-properties type as first published (lower-case
+# "officedocument"); LibreOffice writes it and Office reads it.
+type http://schemas.openxmlformats.org/officedocument/2006/relationships/metadata/core-properties core
+type http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail thumbnail
+type http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/origin origin
+type http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/signature sig#
+type http://schemas.openxmlformats.org/package/2006/relationships/digital-signature/certificate cert#
+
+# [P1] 15: shared parts.
+office officeDocument document workbook presentation
+office extended-properties app
+office custom-properties custom
+office customXml item#
+office customXmlProps itemProps#
+office theme theme#
+office themeOverride themeOverride#
+office image image#
+office audio media#
+office video media#
+office font font#
+office oleObject oleObject#
+office package -
+office control activeX#
+office printerSettings printerSettings#
+office hyperlink -
+office chart chart#
+office chartUserShapes drawing#
+office diagramData data#
+office diagramLayout layout#
+office diagramQuickStyle quickStyle#
+office diagramColors colors#
+office drawing drawing#
+office vmlDrawing vmlDrawing#
+office comments comments# comment#
+office settings settings
+office styles styles
+
+# [P1] 11: WordprocessingML.
+office webSettings webSettings
+office fontTable fontTable
+office numbering numbering
+office footnotes footnotes
+office endnotes endnotes
+office header header#
+office footer footer#
+office glossaryDocument document
+office aFChunk afchunk#
+office attachedTemplate -
+office subDocument -
+office frame -
+office mailMergeSource -
+office mailMergeHeaderSource -
+office mailMergeRecipientData recipientData#
+
+# [P1] 12: SpreadsheetML.
+office worksheet sheet#
+office chartsheet sheet#
+office dialogsheet sheet#
+office sharedStrings sharedStrings
+office calcChain calcChain
+office table table#
+office pivotTable pivotTable#
+office pivotCacheDefinition pivotCacheDefinition#
+office pivotCacheRecords pivotCacheRecords#
+office externalLink externalLink#
+office externalLinkPath -
+office connections connections
+office queryTable queryTable#
+office tableSingleCells tableSingleCells#
+office volatileDependencies volatileDependencies
+office revisionHeaders revisionHeaders
+office revisionLog revisionLog#
+office usernames userNames
+office sheetMetadata metadata
+office xmlMaps xmlMaps
+
+# [P1] 13: PresentationML.
+office slide slide#
+office slideLayout slideLayout#
+office slideMaster slideMaster#
+office notesSlide notesSlide#
+office notesMaster notesMaster#
+office handoutMaster handoutMaster#
+office presProps presProps
+office viewProps viewProps
+office tableStyles tableStyles
+office commentAuthors commentAuthors
+office tags tag#
+office slideUpdateInfo slideUpdateInfo#
+
+# [MS] Microsoft Office extensions.
+type http://schemas.microsoft.com/office/2006/relationships/vbaProject vbaProject
+type http://schemas.microsoft.com/office/2006/relationships/vbaProjectSignature vbaProjectSignature
+type http://schemas.microsoft.com/office/2006/relationships/wordVbaData vbaData
+type http://schemas.microsoft.com/office/2006/relationships/activeXControlBinary activeX#
+type http://schemas.microsoft.com/office/2007/relationships/stylesWithEffects stylesWithEffects
+type http://schemas.microsoft.com/office/2007/relationships/diagramDrawing drawing#
+type http://schemas.microsoft.com/office/2007/relationships/hdphoto hdphoto#
+type http://schemas.microsoft.com/office/2007/relationships/media media#
+type http://schemas.microsoft.com/office/2007/relationships/slicer slicer#
+type http://schemas.microsoft.com/office/2007/relationships/slicerCache slicerCache#
+type http://schemas.microsoft.com/office/2011/relationships/people people
+type http://schemas.microsoft.com/office/2011/relationships/commentsExtended commentsExtended
+type http://schemas.microsoft.com/office/2011/relationships/chartStyle style#
+type http://schemas.microsoft.com/office/2011/relationships/chartColorStyle colors#
+type http://schemas.microsoft.com/office/2011/relationships/timeline timeline#
+type http://schemas.microsoft.com/office/2011/relationships/timelineCache timelineCache#
+type http://schemas.microsoft.com/office/2016/09/relationships/commentsIds commentsIds
+type http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible commentsExtensible
+type http://schemas.microsoft.com/office/2017/10/relationships/person person
+type http://schemas.microsoft.com/office/2017/10/relationships/threadedComment threadedComment#
+type http://schemas.microsoft.com/office/2018/10/relationships/authors authors
+type http://schemas.microsoft.com/office/2006/relationships/keyMapCustomizations customizations
+type http://schemas.microsoft.com/office/2006/relationships/attachedToolbars attachedToolbars
+type http://schemas.microsoft.com/office/2006/relationships/ui/extensibility customUI
+type http://schemas.microsoft.com/office/2007/relationships/ui/extensibility customUI#
+type http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet sheet#
+type http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet sheet#
+type http://schemas.microsoft.com/office/2014/relationships/chartEx chartEx#
+type http://schemas.microsoft.com/office/2011/relationships/webextension webextension#
+type http://schemas.microsoft.com/office/2011/relationships/webextensiontaskpanes taskpanes
+type http://schemas.microsoft.com/office/2018/10/relationships/comments modernComment#
+type http://schemas.microsoft.com/office/2020/02/relationships/classificationlabels classificationlabels
+office ctrlProp ctrlProp#
+office slideUpdateUrl -

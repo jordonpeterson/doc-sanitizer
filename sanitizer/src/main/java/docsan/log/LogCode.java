@@ -110,9 +110,36 @@ public enum LogCode {
     XML_ORACLE_REJECTS(516),
     /** The StAX oracle and the lossless scanner count the elements, attributes or declarations differently (D10). */
     XML_ORACLE_DISAGREES(517),
+    /** A package (an Office file) without {@code [Content_Types].xml} (ECMA-376 Part 2, 10.1.2). */
+    OPC_NO_CONTENT_TYPES(518),
+    /**
+     * {@code [Content_Types].xml} breaks the package rules: another root, a {@code Default} or {@code Override}
+     * without its attributes, an extension or part name given twice, a part name that is not absolute.
+     */
+    OPC_CONTENT_TYPES_INVALID(519),
+    /** A part whose name no {@code Override} and whose extension no {@code Default} types. Number: index. */
+    OPC_PART_UNTYPED(520),
+    /**
+     * A member name that is no part name (ECMA-376 Part 2, 6.2.2): an empty segment, a segment ending with a dot, or a
+     * part name that is also the folder of another part. Number: index.
+     */
+    OPC_PART_NAME_INVALID(521),
+    /**
+     * A relationships part that breaks the package rules: another root or content type, a relationship without
+     * {@code Id}, {@code Type} or {@code Target}, an {@code Id} given twice, a {@code TargetMode} other than
+     * {@code Internal} or {@code External}. Number: index.
+     */
+    OPC_RELATIONSHIPS_INVALID(522),
+    /** A relationships part whose source part does not exist, or is itself a relationships part. Number: index. */
+    OPC_RELATIONSHIPS_ORPHAN(523),
+    /** A package without its package relationships part {@code _rels/.rels}. */
+    OPC_NO_ROOT_RELATIONSHIPS(524),
 
     // 6xx: policy violations, exit 6.
-    /** Content of a type no handler claims (C2, default-deny, PLAN.md 2.7). */
+    /**
+     * Content of a type no handler claims (C2, default-deny, PLAN.md 2.7). For a package part (PLAN.md 2.6), number:
+     * the part's index in its package.
+     */
     POLICY_UNCLAIMED(601),
     /**
      * An archive member name that is absolute, has a {@code ..} segment, a backslash, a drive letter, a NUL or no
@@ -128,6 +155,22 @@ public enum LogCode {
      * the member's central-directory index in its archive.
      */
     UNKNOWN_MEMBER(605),
+    /**
+     * A relationship whose type is no relationship type of the package specifications (PLAN.md 3i): its URI is
+     * neither listed in {@code docsan/opc/part-names.rules} nor under a base the specifications own. Number: the
+     * index of its relationships part.
+     */
+    OPC_RELATIONSHIP_TYPE_UNKNOWN(606),
+    /**
+     * An embedded package part whose bytes are no Office package this tool sanitizes (C7: sanitized recursively or
+     * the run fails).
+     */
+    OPC_EMBEDDED_UNSUPPORTED(607),
+    /**
+     * A part whose content type is not in {@code docsan/opc/content-types.rules} exactly (no parameters, review
+     * M3-2-a): a content type is written to the output as it is, so only listed ones are. Number: index.
+     */
+    OPC_CONTENT_TYPE_UNKNOWN(609),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**
@@ -181,6 +224,11 @@ public enum LogCode {
      * visitor asks for) longer than {@code XmlScanner.MAX_VALUE_CHARS} (review M3-1-a).
      */
     LIMIT_XML_VALUE(817),
+    /**
+     * A package needs a relationship id or a part-name ordinal of six digits or more when renumbered (review M3-2-a:
+     * such a number could equal an input token).
+     */
+    LIMIT_PACKAGE_NUMBERING(818),
 
     // 10xx: omissions, exit 10 (not an error; the run delivers its output).
     /**

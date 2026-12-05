@@ -9,6 +9,7 @@ import docsan.testkit.CfbMaker;
 import docsan.testkit.Check;
 import docsan.testkit.Test;
 import docsan.testkit.ZipMaker;
+import docsan.xml.XmlScanner;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -481,14 +482,39 @@ public class TypeDetectorTest {
         Check.eq(LogCode.LIMIT_TOTAL_BYTES, e.reason(), "reason");
     }
 
-    /** Review M0-2 round 2: the XML probe never buffers more than a bounded amount for one parser event. */
+    /**
+     * Review M0-2 round 2, changed in M3-2: the XML probe is the lossless scanner with the StAX oracle, so it holds no
+     * more than the scanner's bounds allow; content past them is not probed further and stays text.
+     */
     @Test
-    public void xmlProbeIsBoundedPerEvent() throws Exception {
-        int n = (int) TypeDetector.MAX_XML_EVENT_BYTES + 1024;
+    public void xmlProbeIsBoundedByTheScanner() throws Exception {
+        int n = XmlScanner.MAX_VALUE_CHARS + 1024;
         byte[] attr = ("<a b=\"" + "v".repeat(n) + "\"/>").getBytes(StandardCharsets.US_ASCII);
         is(DetectedType.TXT, member(attr, "x.xml"), "an attribute past the bound is not probed further");
         byte[] text = ("<a>" + "w ".repeat(n) + "</a>").getBytes(StandardCharsets.US_ASCII);
-        is(DetectedType.XML, member(text, "x.xml"), "long text arrives in pieces and is fine");
+        is(DetectedType.TXT, member(text, "x.xml"), "a text node past the bound is not probed further");
+        byte[] pieces = ("<a>" + "<b>w w</b>".repeat(1 << 16) + "</a>").getBytes(StandardCharsets.US_ASCII);
+        is(DetectedType.XML, member(pieces, "x.xml"), "many small values are fine");
+        byte[] big = new byte[XmlScanner.MAX_PART_BYTES + 1];
+        java.util.Arrays.fill(big, (byte) ' ');
+        byte[] open = "<a>".getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(open, 0, big, 0, open.length);
+        is(DetectedType.TXT, member(big, "x.xml"), "a part past the bound is not probed");
+    }
+
+    /** M3-2: the probe prints nothing, not even for bytes that are not UTF-8 (the JDK's parser would). */
+    @Test
+    public void xmlProbePrintsNothing() throws Exception {
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        java.io.PrintStream old = System.err;
+        try {
+            System.setErr(new java.io.PrintStream(err, true, StandardCharsets.UTF_8));
+            byte[] bad = {'<', 'a', '>', (byte) 0xC3, (byte) 0x28, '<', '/', 'a', '>'};
+            is(DetectedType.TXT, member(bad, "x.xml"), "bad UTF-8 is no XML");
+        } finally {
+            System.setErr(old);
+        }
+        Check.eq("", err.toString(StandardCharsets.UTF_8), "nothing printed");
     }
 
     /** Review M0-2 round 2: the zip reader keeps a fixed number of entries, whatever the directory holds. */

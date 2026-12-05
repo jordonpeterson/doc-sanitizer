@@ -43,9 +43,12 @@ final class Pipeline implements RunController.Stages {
         // An archive is walked first: its refusals (unsafe names, bombs, unknown members) are pass 1's findings and
         // come before anything is built or transformed. Any other type is looked up first (exit 70 if not built).
         boolean archive = run.type() == DetectedType.ZIP;
+        // An Office package is an archive of parts too (M3-2): one report part per member, and its bytes count as
+        // its members inflate. Its handler is looked up first, like a single file's.
+        boolean office = run.type().office();
         Handler handler = archive ? null : registry.handlerFor(run.type());
         RunBudget budget = run.budget();
-        if (!archive) {
+        if (!archive && !office) {
             // A single file's own bytes are its uncompressed bytes; an archive's count as its members inflate.
             budget.decoded(run.input().length());
         }
@@ -69,11 +72,11 @@ final class Pipeline implements RunController.Stages {
                 run.options().numbers(), run.options().dates());
         engine.restrictTo(original.legacyCharsets());
 
-        // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6); an archive's members
-        // are the parts, one per central-directory entry, added by its handler.
+        // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6); an archive's or a
+        // package's members are the parts, one per central-directory entry, added by its handler.
         KeptTokens kept = new KeptTokens();
         HandlerContext ctx;
-        if (archive) {
+        if (archive || office) {
             ctx = registry.rootArchive(engine, budget, run.options(), run.report(), kept, run.context(), plan);
         } else {
             PartRecord record = run.report().part(0, run.options().outputName(), handler.id(),
@@ -87,7 +90,7 @@ final class Pipeline implements RunController.Stages {
             throw f.reason();
         }
         Path file = run.context().newFileWith(result);
-        if (archive) {
+        if (archive || office) {
             run.report().rename("members", plan.renamedMembers());
             for (int part : plan.mismatches()) {
                 run.report().warning(WarningCode.EXTENSION_MISMATCH, part);
