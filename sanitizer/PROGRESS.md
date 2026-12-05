@@ -121,3 +121,14 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Review findings fixed (3 rounds): names with spaces or `%XX` broke relationships (now matched and written textually; a draft gate-issue 020 that had the mapping backwards was withdrawn before commit); any part extension, `rId` digits and part ordinals survived (now spec-listed extensions only, ids and ordinals renumbered); relationship and content types accepted by URI prefix (now exact lists, parameters refused); fixed plumbing not recorded as kept (would have made every Office output exit 7); LibreOffice's 1st-edition core-properties type refused; kept link extensions not recorded.
 - Assumed: relationship ids are regenerated (`rId1..n`), so part handlers must map `r:id` through `PackagePlan.relationshipId`; an internal target pointing at no part is scrambled as a relative reference; a part with no content type is exit 5; a content type with parameters is exit 6; numbering that would need six digits is exit 8; member XML in a non-UTF encoding detects as txt.
 - Gate-side note: L-01 flags conventional part names (fontTable, presProps, webSettings) in real Office packages; the sanitizer keeps them by spec. No fixture has them yet.
+
+### M3-3 Rule engine — `066aa78`
+
+- Fixtures turned green: none (item has none). Baseline expected 89, actual 89.
+- Check: `gradlew test` 477/0; `make verify` passes.
+- Additions (PLAN 2.2): `RuleSet.knows/attrRule/textRule/instruction/knowsName`, `Rule` record, `PackagePlan.shared`, `ArchivePlan.warn`; warning codes `UNKNOWN_NAME`, `UNKNOWN_TEXT`, `UNKNOWN_POSITION`.
+- Review findings fixed (3 rounds): markup-compatibility lists kept arbitrary local names; namespace prefixes (author text) were kept; under standard, unknown names in a known namespace survived; `KEEP_FONT` validated only length; integer/index/measure keeps accepted long digit runs; then a regression refusing Office's and LibreOffice's own extension prefixes (now a prefix table with URIs).
+- `gate-issues/020`: kept typed structural values with 6+ digits (EMU coordinates, hex colours, 32-bit indexes, rows) are flagged by L-01 on real documents; owner to decide whether CONTRACT C1's "unless allowlisted" covers them.
+- Assumed: an unknown element, attribute or prefix is exit 6 in every strictness (names can't be rewritten; changes PLAN D6 for names); `PATH` treated as not built (exit 70); `KEEP_FONT` keeps letter-word font names only (D9), `@MS Mincho` style vertical fonts are scrambled; machine-form prefixes `ns0`–`ns999` and one lower-case letter + up to 3 digits are accepted; kept values are never listed in the report.
+- Unverified from memory (fail closed — a wrong URI refuses a real file): prefixes cx2–cx8, w16sdtfl, x12ac, x16r3, xpdl, p159, p188, a1611, ahyp, dgm14.
+- Not done: names differing only in case (Excel references) are not unified (M4).
