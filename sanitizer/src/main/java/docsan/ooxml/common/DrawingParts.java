@@ -24,7 +24,9 @@ import java.util.Set;
  *   <li>{@link SpreadsheetDrawing}: the drawing part of a worksheet ({@code xdr:wsDr}). A chart or other graphic
  *       object inside it has its own namespace, whose table is not built yet (exit 6).</li>
  * </ul>
- * Report handler id {@code file.text}, action {@code scrambled}.
+ * In a workbook, the spreadsheet formulas these parts hold ({@code x:Fmla*}, {@code xdr} {@code macro} and
+ * {@code textlink}) are rewritten by the workbook's formula rewriter (M4-2); elsewhere they still end the run with
+ * exit 70. Report handler id {@code file.text}, action {@code scrambled}.
  */
 public final class DrawingParts {
     private DrawingParts() {
@@ -57,6 +59,9 @@ public final class DrawingParts {
         @Override
         public Blob transform(Blob in, HandlerContext ctx, PackagePlan plan, PartName part)
                 throws SanitizeException, IOException {
+            if (docsan.ooxml.sml.SmlParts.workbook(plan)) {
+                docsan.ooxml.sml.SmlParts.values(ctx, plan);   // spreadsheet formulas in a workbook's drawings (M4-2)
+            }
             return DrawingRules.rewritePart(in, ctx, plan, part, DrawingRules.load());
         }
     }

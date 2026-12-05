@@ -36,7 +36,7 @@ format 1
 #                                                     KEEP_COLOR
 #   x:ST_UnsignedShortHex (legacy password hashes)    IDENT hex: regenerated in shape (C9), so no hash of an
 #                                                     author's password survives
-#   x:ST_Formula                                      FORMULA (not built: exit 70 until M4-2)
+#   x:ST_Formula                                      FORMULA (M4-2: docsan.ooxml.sml.formula, plugged per package)
 #   xsd:dateTime                                      DATE (shifted by the run's offset)
 #   r:ST_RelationshipId                               KEEP_REF rel (mapped through the package plan's new ids)
 #   s:ST_Guid                                         IDENT guid

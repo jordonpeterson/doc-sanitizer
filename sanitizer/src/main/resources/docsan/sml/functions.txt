@@ -1,0 +1,545 @@
+# Spreadsheet function names kept in formulas (PLAN.md 3e, 3i "Formula vocabulary"; work item M4-2).
+#
+# Format: one function per line, `NAME [select ARGS] [keyword ARG VALUE...]`; `#` starts a comment.
+#   NAME             as a formula writes it, upper case; a future function with its prefix (`_xlfn.`, `_xlfn._xlws.`),
+#                    which formulas may also write without it. Compared without regard to case.
+#   select ARGS      the 1-based arguments that select a position, a count or a mode by an integer (an index into a
+#                    range, a column number, a function number, a return type), per the function's definition in the
+#                    clause named below. A whole argument that is an unsigned integer literal of at most three digits
+#                    is kept there, so recalculation selects what the input selected; `N+` means argument N and every
+#                    later one. Any other number in a formula is data and scrambled.
+#   keyword ARG V..  the argument ARG takes a keyword from the listed values (case ignored); a whole argument that is
+#                    a string literal holding one of them is kept. Any other string literal is scrambled.
+# A name not listed here, with or without a prefix, is user content (a defined name, a LAMBDA or a user-defined
+# function) and scrambled consistently with the definitions.
+
+# ---- ECMA-376 Part 1, 18.17.7 Predefined Function Definitions ---------------------------------------------------------
+ABS
+ACCRINT
+ACCRINTM
+ACOS
+ACOSH
+ADDRESS select 3
+AMORDEGRC
+AMORLINC
+AND
+AREAS
+ASC
+ASIN
+ASINH
+ATAN
+ATAN2
+ATANH
+AVEDEV
+AVERAGE
+AVERAGEA
+AVERAGEIF
+AVERAGEIFS
+BAHTTEXT
+BESSELI
+BESSELJ
+BESSELK
+BESSELY
+BETADIST
+BETAINV
+BIN2DEC
+BIN2HEX
+BIN2OCT
+BINOMDIST
+CALL
+CEILING
+CELL keyword 1 address col color contents filename format parentheses prefix protect row type width
+CHAR
+CHIDIST
+CHIINV
+CHITEST
+CHOOSE select 1
+CLEAN
+CODE
+COLUMN
+COLUMNS
+COMBIN
+COMPLEX
+CONCATENATE
+CONFIDENCE
+CONVERT
+CORREL
+COS
+COSH
+COUNT
+COUNTA
+COUNTBLANK
+COUNTIF
+COUNTIFS
+COUPDAYBS
+COUPDAYS
+COUPDAYSNC
+COUPNCD
+COUPNUM
+COUPPCD
+COVAR
+CRITBINOM
+CUBEKPIMEMBER
+CUBEMEMBER
+CUBEMEMBERPROPERTY
+CUBERANKEDMEMBER
+CUBESET
+CUBESETCOUNT
+CUBEVALUE
+CUMIPMT
+CUMPRINC
+DATE
+DATEDIF keyword 3 Y M D MD YM YD
+DATEVALUE
+DAVERAGE
+DAY
+DAYS360
+DB
+DCOUNT
+DCOUNTA
+DDB
+DEC2BIN
+DEC2HEX
+DEC2OCT
+DEGREES
+DELTA
+DEVSQ
+DGET
+DISC
+DMAX
+DMIN
+DOLLAR
+DOLLARDE
+DOLLARFR
+DPRODUCT
+DSTDEV
+DSTDEVP
+DSUM
+DURATION
+DVAR
+DVARP
+EDATE
+EFFECT
+EOMONTH
+ERF
+ERFC
+ERROR.TYPE
+EVEN
+EXACT
+EXP
+EXPONDIST
+FACT
+FACTDOUBLE
+FALSE
+FDIST
+FIND
+FINDB
+FINV
+FISHER
+FISHERINV
+FIXED
+FLOOR
+FORECAST
+FREQUENCY
+FTEST
+FV
+FVSCHEDULE
+GAMMADIST
+GAMMAINV
+GAMMALN
+GCD
+GEOMEAN
+GESTEP
+GETPIVOTDATA
+GROWTH
+HARMEAN
+HEX2BIN
+HEX2DEC
+HEX2OCT
+HLOOKUP select 3
+HOUR
+HYPERLINK
+HYPGEOMDIST
+IF
+IFERROR
+IMABS
+IMAGINARY
+IMARGUMENT
+IMCONJUGATE
+IMCOS
+IMDIV
+IMEXP
+IMLN
+IMLOG10
+IMLOG2
+IMPOWER
+IMPRODUCT
+IMREAL
+IMSIN
+IMSQRT
+IMSUB
+IMSUM
+INDEX select 2 3 4
+INDIRECT
+INFO keyword 1 directory numfile origin osversion recalc release system memavail memused totmem
+INT
+INTERCEPT
+INTRATE
+IPMT
+IRR
+ISBLANK
+ISERR
+ISERROR
+ISEVEN
+ISLOGICAL
+ISNA
+ISNONTEXT
+ISNUMBER
+ISODD
+ISPMT
+ISREF
+ISTEXT
+JIS
+KURT
+LARGE select 2
+LCM
+LEFT
+LEFTB
+LEN
+LENB
+LINEST
+LN
+LOG
+LOG10
+LOGEST
+LOGINV
+LOGNORMDIST
+LOOKUP
+LOWER
+MATCH select 3
+MAX
+MAXA
+MDETERM
+MDURATION
+MEDIAN
+MID
+MIDB
+MIN
+MINA
+MINUTE
+MINVERSE
+MIRR
+MMULT
+MOD
+MODE
+MONTH
+MROUND
+MULTINOMIAL
+N
+NA
+NEGBINOMDIST
+NETWORKDAYS
+NOMINAL
+NORMDIST
+NORMINV
+NORMSDIST
+NORMSINV
+NOT
+NOW
+NPER
+NPV
+OCT2BIN
+OCT2DEC
+OCT2HEX
+ODD
+ODDFPRICE
+ODDFYIELD
+ODDLPRICE
+ODDLYIELD
+OFFSET select 2 3 4 5
+OR
+PEARSON
+PERCENTILE
+PERCENTRANK
+PERMUT
+PHONETIC
+PI
+PMT
+POISSON
+POWER
+PPMT
+PRICE
+PRICEDISC
+PRICEMAT
+PROB
+PRODUCT
+PROPER
+PV
+QUARTILE select 2
+QUOTIENT
+RADIANS
+RAND
+RANDBETWEEN
+RANK select 3
+RATE
+RECEIVED
+REGISTER.ID
+REPLACE
+REPLACEB
+REPT
+RIGHT
+RIGHTB
+ROMAN
+ROUND
+ROUNDDOWN
+ROUNDUP
+ROW
+ROWS
+RSQ
+RTD
+SEARCH
+SEARCHB
+SECOND
+SERIESSUM
+SIGN
+SIN
+SINH
+SKEW
+SLN
+SLOPE
+SMALL select 2
+SQL.REQUEST
+SQRT
+SQRTPI
+STANDARDIZE
+STDEV
+STDEVA
+STDEVP
+STDEVPA
+STEYX
+SUBSTITUTE
+SUBTOTAL select 1
+SUM
+SUMIF
+SUMIFS
+SUMPRODUCT
+SUMSQ
+SUMX2MY2
+SUMX2PY2
+SUMXMY2
+SYD
+T
+TAN
+TANH
+TBILLEQ
+TBILLPRICE
+TBILLYIELD
+TDIST select 3
+TEXT
+TIME
+TIMEVALUE
+TINV
+TODAY
+TRANSPOSE
+TREND
+TRIM
+TRIMMEAN
+TRUE
+TRUNC
+TTEST select 3 4
+TYPE
+UPPER
+USDOLLAR
+VALUE
+VAR
+VARA
+VARP
+VARPA
+VDB
+VLOOKUP select 3
+WEEKDAY select 2
+WEEKNUM select 2
+WEIBULL
+WORKDAY
+XIRR
+XNPV
+YEAR
+YEARFRAC
+YIELD
+YIELDDISC
+YIELDMAT
+ZTEST
+
+# ---- [MS-XLSX] 2.2.2 Formulas: future functions, written with the _xlfn. prefix (Excel 2010 and later) ----------------
+# Written from memory of the specification's list and of what Excel 2010-365 write; fail closed: a name missing here
+# is scrambled, so the output shows #NAME? for that call, and never keeps author text.
+_xlfn.ACOT
+_xlfn.ACOTH
+_xlfn.AGGREGATE select 1 2
+_xlfn.ANCHORARRAY
+_xlfn.ARABIC
+_xlfn.ARRAYTOTEXT
+_xlfn.BASE
+_xlfn.BETA.DIST
+_xlfn.BETA.INV
+_xlfn.BINOM.DIST
+_xlfn.BINOM.DIST.RANGE
+_xlfn.BINOM.INV
+_xlfn.BITAND
+_xlfn.BITLSHIFT
+_xlfn.BITOR
+_xlfn.BITRSHIFT
+_xlfn.BITXOR
+_xlfn.BYCOL
+_xlfn.BYROW
+_xlfn.CEILING.MATH
+_xlfn.CEILING.PRECISE
+_xlfn.CHISQ.DIST
+_xlfn.CHISQ.DIST.RT
+_xlfn.CHISQ.INV
+_xlfn.CHISQ.INV.RT
+_xlfn.CHISQ.TEST
+_xlfn.CHOOSECOLS select 2+
+_xlfn.CHOOSEROWS select 2+
+_xlfn.COMBINA
+_xlfn.CONCAT
+_xlfn.CONFIDENCE.NORM
+_xlfn.CONFIDENCE.T
+_xlfn.COT
+_xlfn.COTH
+_xlfn.COVARIANCE.P
+_xlfn.COVARIANCE.S
+_xlfn.CSC
+_xlfn.CSCH
+_xlfn.DAYS
+_xlfn.DECIMAL
+_xlfn.DROP select 2 3
+_xlfn.ECMA.CEILING
+_xlfn.ENCODEURL
+_xlfn.ERF.PRECISE
+_xlfn.ERFC.PRECISE
+_xlfn.EXPAND select 2 3
+_xlfn.EXPON.DIST
+_xlfn.F.DIST
+_xlfn.F.DIST.RT
+_xlfn.F.INV
+_xlfn.F.INV.RT
+_xlfn.F.TEST
+_xlfn.FIELDVALUE
+_xlfn.FILTERXML
+_xlfn.FLOOR.MATH
+_xlfn.FLOOR.PRECISE
+_xlfn.FORECAST.ETS
+_xlfn.FORECAST.ETS.CONFINT
+_xlfn.FORECAST.ETS.SEASONALITY
+_xlfn.FORECAST.ETS.STAT
+_xlfn.FORECAST.LINEAR
+_xlfn.FORMULATEXT
+_xlfn.GAMMA
+_xlfn.GAMMA.DIST
+_xlfn.GAMMA.INV
+_xlfn.GAMMALN.PRECISE
+_xlfn.GAUSS
+_xlfn.GROUPBY
+_xlfn.HSTACK
+_xlfn.HYPGEOM.DIST
+_xlfn.IFNA
+_xlfn.IFS
+_xlfn.IMAGE
+_xlfn.IMCOSH
+_xlfn.IMCOT
+_xlfn.IMCSC
+_xlfn.IMCSCH
+_xlfn.IMSEC
+_xlfn.IMSECH
+_xlfn.IMSINH
+_xlfn.IMTAN
+_xlfn.ISFORMULA
+_xlfn.ISO.CEILING
+_xlfn.ISOMITTED
+_xlfn.ISOWEEKNUM
+_xlfn.LAMBDA
+_xlfn.LET
+_xlfn.LOGNORM.DIST
+_xlfn.LOGNORM.INV
+_xlfn.MAKEARRAY
+_xlfn.MAP
+_xlfn.MAXIFS
+_xlfn.MINIFS
+_xlfn.MODE.MULT
+_xlfn.MODE.SNGL
+_xlfn.MUNIT
+_xlfn.NEGBINOM.DIST
+_xlfn.NETWORKDAYS.INTL select 3
+_xlfn.NORM.DIST
+_xlfn.NORM.INV
+_xlfn.NORM.S.DIST
+_xlfn.NORM.S.INV
+_xlfn.NUMBERVALUE
+_xlfn.PDURATION
+_xlfn.PERCENTILE.EXC
+_xlfn.PERCENTILE.INC
+_xlfn.PERCENTOF
+_xlfn.PERCENTRANK.EXC
+_xlfn.PERCENTRANK.INC
+_xlfn.PERMUTATIONA
+_xlfn.PHI
+_xlfn.PIVOTBY
+_xlfn.POISSON.DIST
+_xlfn.QUARTILE.EXC select 2
+_xlfn.QUARTILE.INC select 2
+_xlfn.RANDARRAY
+_xlfn.RANK.AVG select 3
+_xlfn.RANK.EQ select 3
+_xlfn.REDUCE
+_xlfn.REGEXEXTRACT
+_xlfn.REGEXREPLACE
+_xlfn.REGEXTEST
+_xlfn.RRI
+_xlfn.SCAN
+_xlfn.SEC
+_xlfn.SECH
+_xlfn.SEQUENCE select 1 2
+_xlfn.SHEET
+_xlfn.SHEETS
+_xlfn.SINGLE
+_xlfn.SKEW.P
+_xlfn.SORTBY
+_xlfn.STDEV.P
+_xlfn.STDEV.S
+_xlfn.STOCKHISTORY
+_xlfn.SWITCH
+_xlfn.T.DIST
+_xlfn.T.DIST.2T
+_xlfn.T.DIST.RT
+_xlfn.T.INV
+_xlfn.T.INV.2T
+_xlfn.T.TEST select 3 4
+_xlfn.TAKE select 2 3
+_xlfn.TEXTAFTER select 3 4 5
+_xlfn.TEXTBEFORE select 3 4 5
+_xlfn.TEXTJOIN
+_xlfn.TEXTSPLIT
+_xlfn.TOCOL select 2 3
+_xlfn.TOROW select 2 3
+_xlfn.TRIMRANGE
+_xlfn.UNICHAR
+_xlfn.UNICODE
+_xlfn.UNIQUE
+_xlfn.VALUETOTEXT
+_xlfn.VAR.P
+_xlfn.VAR.S
+_xlfn.VSTACK
+_xlfn.WEBSERVICE
+_xlfn.WEIBULL.DIST
+_xlfn.WORKDAY.INTL select 3
+_xlfn.WRAPCOLS select 2
+_xlfn.WRAPROWS select 2
+_xlfn.XLOOKUP select 5 6
+_xlfn.XMATCH select 3 4
+_xlfn.XOR
+_xlfn.Z.TEST
+# the worksheet functions Excel writes with a second prefix ([MS-XLSX] 2.2.2)
+_xlfn._xlws.FILTER
+_xlfn._xlws.PY
+_xlfn._xlws.SORT select 2 3 4

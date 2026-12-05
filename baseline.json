@@ -194,42 +194,12 @@
   },
   {
    "check": "*",
-   "fixture": "xlsx/X07-formula-literals.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X08-cached-results.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X09-sheet-names.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "xlsx/X10-comments.xlsx",
    "location": "*"
   },
   {
    "check": "*",
-   "fixture": "xlsx/X11-data-validation.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X12-conditional-format.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "xlsx/X13-header-footer.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X14-defined-names.xlsx",
    "location": "*"
   },
   {
@@ -260,11 +230,6 @@
   {
    "check": "*",
    "fixture": "xlsx/X26-styles.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X28-hyperlinks.xlsx",
    "location": "*"
   },
   {

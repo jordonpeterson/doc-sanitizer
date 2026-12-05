@@ -287,7 +287,8 @@ public class DrawingRulesTest {
         Check.eq("rId1", attr(o, "a:blip", "r:embed"), "picture reference mapped");
         Check.isTrue(o.indexOf(attr(o, "xdr:cNvPr", "name")) != o.lastIndexOf(attr(o, "xdr:cNvPr", "name")),
                 "a shape name used twice maps the same twice");
-        // a shape linked to a cell holds a spreadsheet formula: not built yet, never scrambled as text
+        // a shape linked to a cell holds a spreadsheet formula: outside a workbook (no formula plug, M4-2) exit 70,
+        // never scrambled as text
         SanitizeException x = refused(in.replace("textlink=\"\"", "textlink=\"$B$4\""));
         Check.eq(ExitCode.INTERNAL_ERROR, x.code(), "exit 70");
         Check.eq(LogCode.RULE_KIND_NOT_BUILT, x.reason(), "reason");
@@ -403,7 +404,7 @@ public class DrawingRulesTest {
 
         for (String bad : List.of("<x:FmlaLink>$A$1</x:FmlaLink>", "<x:FmlaMacro>[0]!Gorsemoor</x:FmlaMacro>")) {
             SanitizeException x = refused(in.replace("<x:Visible/>", bad));
-            Check.eq((long) Kind.FORMULA.ordinal(), x.numbers()[0], "spreadsheet formula: not built, exit 70");
+            Check.eq((long) Kind.FORMULA.ordinal(), x.numbers()[0], "spreadsheet formula outside a workbook: exit 70");
         }
         SanitizeException x = refused(in.replace("o:insetmode=\"auto\"", "o:gfxdata=\"UEsDBBQABgAIAAAAIQA=\""));
         Check.eq((long) Kind.BASE64.ordinal(), x.numbers()[0], "an embedded DrawingML package: BASE64, exit 70");

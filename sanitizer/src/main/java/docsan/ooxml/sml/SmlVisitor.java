@@ -2,6 +2,7 @@ package docsan.ooxml.sml;
 
 import docsan.core.SanitizeException;
 import docsan.leak.KeptTokens;
+import docsan.ooxml.sml.formula.FormulaRewriter;
 import docsan.rules.Kind;
 import docsan.rules.Rule;
 import docsan.rules.RuleSet;
@@ -19,20 +20,37 @@ import java.util.regex.Pattern;
  * return in a cell, and {@code _x005F_} for an underscore that would otherwise start an escape. A {@code TEXT} or
  * {@code NAME} value is decoded first, so the escaped characters are scrambled by their class like any other (a
  * control character stays as it is, an escaped letter becomes another letter of its class), and every escaped
- * position is written back as an escape in the input's hexadecimal case. Every other kind gets the value as written.
+ * position is written back as an escape in the input's hexadecimal case; a {@code FORMULA} likewise (M4-2: its
+ * rewrite keeps the length). Every other kind gets the value as written.
  */
 class SmlVisitor extends RuleVisitor {
     private static final Pattern ESCAPE = Pattern.compile("_x([0-9A-Fa-f]{4})_");
 
+    private final FormulaRewriter formulas;
+
+    /**
+     * @param formulas the package's formula rewriter (M4-2), which also rewrites every {@code NAME defined-name}
+     *                 value, so a name maps alike in its definition and in formulas and the built-in {@code _xlnm.}
+     *                 names are kept
+     */
     SmlVisitor(RuleSet rules, ValueRewriter values, KeptTokens kept, Policy policy,
-               UnaryOperator<String> relationships) {
+               UnaryOperator<String> relationships, FormulaRewriter formulas) {
         super(rules, values, kept, policy, relationships);
+        this.formulas = formulas;
+    }
+
+    /** A value by its rule, the escapes already decoded: defined names through the formula rewriter. */
+    private String plain(Rule r, String value, ValueRewriter.Scope scope) throws SanitizeException {
+        if (r.kind() == Kind.NAME && FormulaRewriter.DEFINED_NAME_SCOPE.equals(r.scope())) {
+            return formulas.definedName(value);
+        }
+        return super.rewrite(r, value, scope);
     }
 
     @Override
     protected String rewrite(Rule r, String value, ValueRewriter.Scope scope) throws SanitizeException {
-        if ((r.kind() != Kind.TEXT && r.kind() != Kind.NAME) || value.indexOf("_x") < 0) {
-            return super.rewrite(r, value, scope);
+        if ((r.kind() != Kind.TEXT && r.kind() != Kind.NAME && r.kind() != Kind.FORMULA) || value.indexOf("_x") < 0) {
+            return plain(r, value, scope);
         }
         Matcher m = ESCAPE.matcher(value);
         StringBuilder decoded = new StringBuilder(value.length());
@@ -49,11 +67,11 @@ class SmlVisitor extends RuleVisitor {
             last = m.end();
         }
         if (!any) {
-            return super.rewrite(r, value, scope);
+            return plain(r, value, scope);
         }
         decoded.append(value, last, value.length());
         form.append("\0".repeat(value.length() - last));
-        String out = super.rewrite(r, decoded.toString(), scope);
+        String out = plain(r, decoded.toString(), scope);
         if (out.length() != decoded.length()) {
             throw new IllegalStateException("a scrambled string changed length");
         }

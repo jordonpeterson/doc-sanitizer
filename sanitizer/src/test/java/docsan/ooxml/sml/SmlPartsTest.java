@@ -531,24 +531,15 @@ public class SmlPartsTest {
     }
 
     @Test
-    public void formulasFormatCodesAndHeadersStillEndWithExit70() throws Exception {
+    public void formatCodesAndHeadersStillEndWithExit70() throws Exception {
+        // formulas and defined names are built since M4-2 (FormulaRewriterTest, FormulaWorkbookTest)
         String ws = "<worksheet xmlns=\"" + X + "\">";
-        SanitizeException f = refused("sheet2.xml", ws + "<sheetData><row r=\"1\"><c r=\"A1\"><f>SUM(B1:B2)</f>"
-                + "<v>3</v></c></row></sheetData></worksheet>");
-        Check.eq(ExitCode.INTERNAL_ERROR, f.code(), "a formula: exit 70 until M4-2");
-        Check.eq(LogCode.RULE_KIND_NOT_BUILT, f.reason(), "not built");
-        Check.eq((long) Kind.FORMULA.ordinal(), f.numbers()[0], "FORMULA");
         SanitizeException h = refused("sheet3.xml", ws + "<sheetData/><headerFooter><oddHeader>&amp;CPage</oddHeader>"
                 + "</headerFooter></worksheet>");
         Check.eq((long) Kind.HEADER_FOOTER.ordinal(), h.numbers()[0], "HEADER_FOOTER until M4-3");
         SanitizeException n = refused("styles.xml", "<styleSheet xmlns=\"" + X + "\"><numFmts count=\"1\"><numFmt "
                 + "numFmtId=\"164\" formatCode=\"0.00&quot; kg&quot;\"/></numFmts></styleSheet>");
         Check.eq((long) Kind.NUMFMT.ordinal(), n.numbers()[0], "NUMFMT until M4-3");
-        SanitizeException d = refused("workbook.xml", "<workbook xmlns=\"" + X + "\" xmlns:r=\"" + T.replace(
-                "relationships/", "relationships") + "\"><sheets><sheet name=\"A\" sheetId=\"1\" r:id=\"rId1\"/>"
-                + "</sheets><definedNames><definedName name=\"Vexmoor\">A!$A$1</definedName></definedNames>"
-                + "</workbook>");
-        Check.eq((long) Kind.FORMULA.ordinal(), d.numbers()[0], "defined names' formulas until M4-2");
         // a rule set used without SmlParts' plugs still ends with exit 70: STYLE_ID stays "not built" (PLAN.md 2.2)
         ValueRewriter plain = new ValueRewriter(new ScrambleEngine(RunKey.fromSeed(new byte[] {1}),
                 AvoidSet.EMPTY), new KeptTokens());

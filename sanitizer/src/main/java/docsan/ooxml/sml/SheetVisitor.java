@@ -4,6 +4,7 @@ import docsan.core.ExitCode;
 import docsan.core.SanitizeException;
 import docsan.log.LogCode;
 import docsan.leak.KeptTokens;
+import docsan.ooxml.sml.formula.FormulaRewriter;
 import docsan.rules.Kind;
 import docsan.rules.Rule;
 import docsan.rules.RuleSet;
@@ -53,8 +54,7 @@ final class SheetVisitor extends SmlVisitor {
      * for dynamic arrays, data types and connections ([MS-XLSX], written from memory). An error value not listed is
      * scrambled as text.
      */
-    static final Set<String> ERRORS = Set.of("#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A",
-            "#GETTING_DATA", "#SPILL!", "#CALC!", "#FIELD!", "#BLOCKED!", "#UNKNOWN!", "#CONNECT!", "#BUSY!");
+    static final Set<String> ERRORS = FormulaRewriter.ERRORS;
 
     static final Rule SHARED_STRING = new Rule(Kind.KEEP_REF, null, false, null, null, null, null, null,
             Rule.Ref.INDEX, null, List.of("index"));
@@ -74,8 +74,8 @@ final class SheetVisitor extends SmlVisitor {
     private String style;
 
     SheetVisitor(RuleSet rules, ValueRewriter values, KeptTokens kept, Policy policy,
-                 UnaryOperator<String> relationships, WorkbookIndex book) {
-        super(rules, values, kept, policy, relationships);
+                 UnaryOperator<String> relationships, WorkbookIndex book, FormulaRewriter formulas) {
+        super(rules, values, kept, policy, relationships, formulas);
         this.book = book;
         this.partIndex = policy.partIndex();
     }

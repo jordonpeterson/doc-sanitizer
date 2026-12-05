@@ -154,6 +154,17 @@ public final class ValueRewriter {
 
     /** A name of {@code scope}: its text scramble, re-drawn only if another name of the scope already came out so. */
     public String name(String scope, String value) {
+        return name(scope, value, n -> true);
+    }
+
+    /**
+     * A name of {@code scope} whose output must also satisfy {@code acceptable} (added in M4-2: a scrambled sheet or
+     * defined name must not take the shape of a cell reference, a boolean or a function name its original did not
+     * have), which is given candidates after NFC and lower-casing. The condition applies to the name's first draw only:
+     * a name already drawn keeps its output, so a scope's names are drawn with their condition before anything else
+     * uses them ({@code WorkbookIndex}, M4-2's formula rewriter).
+     */
+    public String name(String scope, String value, java.util.function.Predicate<String> acceptable) {
         if (value.isEmpty()) {
             return value;
         }
@@ -166,10 +177,10 @@ public final class ValueRewriter {
         String self = Uni.norm(value);
         String out = engine.text(value);
         String owner = owners.get(Uni.norm(out));
-        if (owner != null && !owner.equals(self)) {
+        if (owner != null && !owner.equals(self) || !acceptable.test(Uni.norm(out))) {
             out = engine.memberNameRedraw(value, n -> {
                 String o = owners.get(n);
-                return o == null || o.equals(self);
+                return (o == null || o.equals(self)) && acceptable.test(n);
             });
         }
         owners.putIfAbsent(Uni.norm(out), self);

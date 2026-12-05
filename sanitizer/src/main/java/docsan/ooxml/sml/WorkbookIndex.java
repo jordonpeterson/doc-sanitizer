@@ -7,6 +7,7 @@ import docsan.core.SanitizeException;
 import docsan.opc.ContentTypes;
 import docsan.opc.OpcPackage;
 import docsan.opc.PackagePlan;
+import docsan.ooxml.sml.formula.Shapes;
 import docsan.rules.Keep;
 import docsan.rules.ValueRewriter;
 import docsan.scramble.DateShift;
@@ -161,8 +162,16 @@ public final class WorkbookIndex {
     void draw(ValueRewriter values) {
         this.values = values;
         for (Sheet s : sheets) {
-            values.name(SmlParts.SHEET_SCOPE, s.name());
+            sheet(s.name());
         }
+    }
+
+    /**
+     * A sheet name's output as a {@code NAME sheet}, drawn so it takes no shape its original did not have
+     * ({@link Shapes#keeps}, M4-2): an unquoted reference {@code Name!A1} stays readable.
+     */
+    private String sheet(String name) {
+        return values.name(SmlParts.SHEET_SCOPE, name, Shapes.keeps(name));
     }
 
     /**
@@ -301,11 +310,11 @@ public final class WorkbookIndex {
     public String sheetName(String asWritten) {
         String defined = sheetsByNorm.get(Uni.norm(asWritten));
         if (defined == null || defined.equals(asWritten)) {
-            return values.name(SmlParts.SHEET_SCOPE, asWritten);
+            return sheet(asWritten);
         }
-        String out = values.name(SmlParts.SHEET_SCOPE, defined);
+        String out = sheet(defined);
         String recased = recase(asWritten, defined, out);
-        return recased != null ? recased : values.name(SmlParts.SHEET_SCOPE, asWritten);
+        return recased != null ? recased : sheet(asWritten);
     }
 
     /**
@@ -313,7 +322,7 @@ public final class WorkbookIndex {
      * {@code defined}, or null when the three do not line up code point by code point or a re-cased character would
      * not have the written character's general category.
      */
-    static String recase(String written, String defined, String out) {
+    public static String recase(String written, String defined, String out) {
         int[] w = written.codePoints().toArray();
         int[] d = defined.codePoints().toArray();
         int[] o = out.codePoints().toArray();
