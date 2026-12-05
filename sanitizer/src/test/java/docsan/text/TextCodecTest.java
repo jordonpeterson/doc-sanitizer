@@ -311,32 +311,28 @@ public class TextCodecTest {
     }
 
     /**
-     * PLAN.md 3b: under windows-1252, U+02C6 (a letter, byte 0x88) has no encodable same-shape alternative, so the
-     * engine draws from the unfiltered pool. The encoder must refuse such a draw (exit 70, no output) and never
-     * write a substitute; when the draw happens to be encodable the bytes are exact.
+     * PLAN.md 3b, review M1-5-a finding 4: under windows-1252, U+02C6 (a letter, byte 0x88) has no encodable
+     * same-class alternative, so it stays as it is (CONTRACT 1.7) and the rest of its unit is drawn as usual. Before,
+     * the engine drew from the unfiltered pool and the encoder refused the draw with exit 70.
      */
     @Test
-    public void engineFallbackUnderWindows1252IsRefused() throws Exception {
-        byte[] d = cat(s("Morv", CP1252), b(0x88), s("elan tusk", CP1252));
+    public void letterWithoutEncodableAlternativeStaysUnderWindows1252() throws Exception {
+        byte[] d = cat(s("Morv", CP1252), b(0x88), s("elan tusk ", CP1252), b(0x88), s(" ok", CP1252));
         ByteText t = TextCodec.decode(d, false);
         Check.eq(Charset.forName("windows-1252"), t.encoding().legacy().orElseThrow(), "legacy charset");
         Check.eq(0x02C6L, (long) t.codePoint(4), "U+02C6 decoded as a letter");
-        int refusals = 0;
         for (int k = 0; k < 20; k++) {
             ScrambleEngine eng = new ScrambleEngine(RunKey.fromSeed(("seed" + k).getBytes(StandardCharsets.US_ASCII)),
                     AvoidSet.ofText(t.text()));
             eng.restrictTo(Set.of(t.encoding().legacy().orElseThrow()));
             String scrambled = eng.text(t.text());
-            try {
-                byte[] out = TextCodec.encode(t, scrambled);
-                Check.eq(scrambled, new String(out, CP1252), "encoded exactly");
-            } catch (SanitizeException e) {
-                Check.eq(LogCode.TEXT_UNENCODABLE, e.reason(), "refused as unencodable");
-                Check.eq(4L, e.numbers()[0], "at the U+02C6 position");
-                refusals++;
-            }
+            byte[] out = TextCodec.encode(t, scrambled);
+            Check.eq(scrambled, new String(out, CP1252), "encoded exactly");
+            Check.eq((long) d.length, (long) out.length, "same length");
+            Check.eq(0x88L, (long) (out[4] & 0xFF), "U+02C6 inside a unit stays");
+            Check.eq(0x88L, (long) (out[15] & 0xFF), "a lone U+02C6 stays");
+            Check.isFalse(new String(out, CP1252).startsWith("Morv"), "its neighbours change");
         }
-        Check.isTrue(refusals > 0, "the fallback is reached and refused");
     }
 
     /** With the engine restricted to the charset, an ordinary windows-1252 text scrambles and encodes. */
@@ -639,5 +635,82 @@ public class TextCodecTest {
                 s("\u03ac\u0389\u03ae", Charset.forName("windows-1253")), nbsp,
                 s("Quarterly figures were checked twice.", StandardCharsets.UTF_8));
         hidden(d, false, "greek word between no-break spaces");
+    }
+
+    // ---- M1-5: refusals carried over from the M1-3 review, round 4 ---------------------------------------------
+
+    /** Prose that makes a short line read as windows-1252 (accented letters inside words). */
+    private static final String ANCHOR_1252 = "La reunión de Brévannes terminó tarde y nadie llamó.\n";
+
+    /**
+     * M1-3 review round 4, finding 1. In windows-1252, {@code « » ¿ ¡ × §} are punctuation, but letters in
+     * ISO-8859-2 or ISO-8859-5, so they count toward a hidden word; a one-letter ASCII word beside them counted
+     * too ({@code «¿Y tú?»}). The engine never maps a lone letter to itself, so such a letter is not kept. Every line
+     * and the whole file are accepted and scrambled, and no input token survives.
+     */
+    @Test
+    public void oneLetterWordsBesideQuotesAreAcceptedInWindows1252() throws Exception {
+        String text = resource("quotes-one-letter.txt");
+        for (String line : text.split("\n")) {
+            Check.eq(EncodingDetector.Step.WINDOWS_1252, acceptedAndScrambled(ANCHOR_1252 + line + "\n", CP1252, line),
+                    "read as windows-1252: " + line);
+        }
+        Check.eq(EncodingDetector.Step.WINDOWS_1252, acceptedAndScrambled(text, CP1252, "whole file"), "whole file");
+    }
+
+    /**
+     * M1-3 review round 4, finding 2. The trail bytes of {@code ： 「 」 （ ） 、 。} are ASCII letters and their
+     * lead byte 0x81 is a windows-1251 letter, so one half-width katakana beside them made three counted bytes. A
+     * trail byte inside a two-byte punctuation character is not a letter of any other reading's word: not counted.
+     */
+    @Test
+    public void halfWidthKanaBesideFullWidthPunctuationIsAccepted() throws Exception {
+        String text = resource("halfwidth-kana.txt");
+        for (String line : text.split("\n")) {
+            Check.eq(EncodingDetector.Step.SHIFT_JIS, acceptedAndScrambled(line + "\n", SJIS, line), "Shift_JIS: " + line);
+        }
+        Check.eq(EncodingDetector.Step.SHIFT_JIS, acceptedAndScrambled(text, SJIS, "whole file"), "whole file");
+    }
+
+    /**
+     * The leak the two changes above must not reopen. Words of the candidate code pages that mix high-byte letters
+     * with ASCII letters, among them real Polish words whose windows-1252 reading is a lone ASCII letter between
+     * kept punctuation ({@code mąż} reads {@code m¹¿}, {@code żał} reads {@code ¿a³}), in windows-1252 prose and in
+     * Shift_JIS prose, each under several keys: refused, or their bytes changed; never copied.
+     */
+    @Test
+    public void wordsWithLoneAsciiLettersAreNeverCopied() throws Exception {
+        Charset cp1250 = Charset.forName("windows-1250");
+        String[] polish = {"mąż", "żał", "łąż", "ąaż", "Żaś", "żeż"};
+        int[] count = new int[Outcome.values().length];
+        for (String w : polish) {
+            for (int k = 0; k < 40; k++) {
+                count[hiddenWordRun(w, cp1250, PROSE[0], CONTEXT[k % CONTEXT.length], k, CP1252).ordinal()]++;
+            }
+        }
+        String jaProse = "来週の会議で資料を確認します。担当者は山田です。";
+        Random r = new Random(1505);
+        for (String name : EncodingDetector.CANDIDATE_CODE_PAGES) {
+            Charset cs = Charset.forName(name);
+            int[] table = TextCodec.singleByteTable(cs);
+            List<Integer> letters = new ArrayList<>();
+            for (int b = 0x80; b < 0x100; b++) {
+                if (table[b] >= 0 && Uni.isLetter(table[b])) {
+                    letters.add(table[b]);
+                }
+            }
+            for (int k = 0; k < 120; k++) {
+                int len = 3 + r.nextInt(3);
+                StringBuilder w = new StringBuilder();
+                for (int c = 0; c < len; c++) {
+                    w.appendCodePoint(r.nextInt(2) == 0 ? 'a' + r.nextInt(26) : letters.get(r.nextInt(letters.size())));
+                }
+                String[] ctx = CONTEXT[r.nextInt(CONTEXT.length)];
+                boolean ja = r.nextBoolean() && SJIS.newEncoder().canEncode(ctx[0] + ctx[1]);
+                count[hiddenWordRun(w.toString(), cs, ja ? jaProse : PROSE[0], ctx, k, ja ? SJIS : CP1252).ordinal()]++;
+            }
+        }
+        System.out.println("    lone-ascii fuzz: " + java.util.Arrays.toString(Outcome.values()) + " "
+                + java.util.Arrays.toString(count));
     }
 }

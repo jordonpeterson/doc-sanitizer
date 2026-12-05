@@ -276,6 +276,35 @@ public class ScrambleEngineTest {
         Check.fails(IllegalStateException.class, () -> late.restrictTo(Set.of(sjis)), "after a draw");
     }
 
+    /**
+     * M1-5: a unit of one letter never maps to itself when its pool has another letter, also under a legacy
+     * restriction. {@code TextCodec.hiddenLegacyWord} relies on it for lone ASCII letters.
+     */
+    @Test
+    public void aLoneLetterNeverMapsToItself() {
+        Charset[] restrict = {null, Charset.forName("windows-1252"), Charset.forName("Shift_JIS")};
+        StringBuilder letters = new StringBuilder();
+        for (char c = 'a'; c <= 'z'; c++) {
+            letters.append(c).append(Character.toUpperCase(c));
+        }
+        letters.append("éÉжЖωｱ東あア");
+        for (int k = 0; k < 60; k++) {
+            ScrambleEngine e = engine("lone" + k);
+            Charset cs = restrict[k % 3];
+            if (cs != null) {
+                e.restrictTo(Set.of(cs));
+            }
+            for (int i = 0; i < letters.length(); i++) {
+                String c = String.valueOf(letters.charAt(i));
+                if (cs != null && !cs.newEncoder().canEncode(c)) {
+                    continue;
+                }
+                Check.isFalse(e.unit(c, Units.Kind.WORD).equals(c), "lone " + c + ", key " + k + ", " + cs);
+            }
+            Check.eq(0, e.exhausted(), "no exhausted draw");
+        }
+    }
+
     @Test
     public void aLetterWithoutAlternativeStays() {
         ScrambleEngine e = engine("micro");

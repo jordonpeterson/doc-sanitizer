@@ -22,9 +22,24 @@ public final class AvoidSet {
     public static final AvoidSet EMPTY = new AvoidSet(Set.of());
 
     private final Set<String> tokens;
+    private final TokenSet compact;
 
     private AvoidSet(Set<String> tokens) {
         this.tokens = tokens;
+        this.compact = null;
+    }
+
+    private AvoidSet(TokenSet compact) {
+        this.tokens = null;
+        this.compact = compact;
+    }
+
+    /**
+     * A read-only view of pass 1's tokens, not a copy (review M1-5-a finding 2). The caller must not add to
+     * {@code tokens} afterwards; pass 1's set is complete before the engine exists.
+     */
+    public static AvoidSet view(TokenSet tokens) {
+        return new AvoidSet(tokens);
     }
 
     /** A set of tokens already in {@link Units} form (pass 1 collects them that way). */
@@ -42,22 +57,22 @@ public final class AvoidSet {
     }
 
     public int size() {
-        return tokens.size();
+        return compact != null ? compact.size() : tokens.size();
     }
 
     public boolean contains(String token) {
-        return tokens.contains(token);
+        return compact != null ? compact.contains(token) : tokens.contains(token);
     }
 
     /** Whether any checkable token of {@code s} is in the set. */
     public boolean hitBy(CharSequence s) {
-        if (tokens.isEmpty()) {
+        if (size() == 0) {
             return false;
         }
         List<String> found = new ArrayList<>(4);
         Units.addTokens(s, found);
         for (String t : found) {
-            if (tokens.contains(t)) {
+            if (contains(t)) {
                 return true;
             }
         }

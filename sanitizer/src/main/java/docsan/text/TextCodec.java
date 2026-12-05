@@ -179,9 +179,14 @@ public final class TextCodec {
             int s = t.byteStart(i);
             int e = t.byteEnd(i);
             boolean singleHigh = e - s == 1 && (d[s] & 0xFF) >= 0x80;
+            // Shift_JIS: the ASCII trail byte of a two-byte punctuation character (：「」（）、。 are 81 46, 81 75, ...)
+            // is no letter of a word in another reading: the lead byte 0x81 is a letter only in windows-1251 and
+            // windows-1256, whose words hold no ASCII letters (M1-3 review round 4, finding 2).
+            boolean punctPair = r == Reading.SHIFT_JIS && e - s == 2 && !t.opaque(i)
+                    && !Uni.isLetter(t.codePoint(i)) && !Uni.isDigit(t.codePoint(i));
             for (int p = s; p < e; p++) {
                 int b = d[p] & 0xFF;
-                boolean counted = k && (b >= 0x80 ? EncodingDetector.LEGACY_LETTER[b] : asciiLetter(b));
+                boolean counted = k && (b >= 0x80 ? EncodingDetector.LEGACY_LETTER[b] : asciiLetter(b) && !(punctPair && p > s));
                 if (!counted) {
                     stretch = 0;
                     continue;
@@ -239,6 +244,11 @@ public final class TextCodec {
             return true;
         }
         if (Uni.isLetter(cp)) {
+            if (!high) {
+                // An ASCII letter: in a longer unit the unit changes; alone, the engine never maps it to itself
+                // (ScrambleEngine's lone-letter rule; every ASCII letter has alternatives in every usable charset).
+                return false;
+            }
             return (i == 0 || !Uni.isLetter(t.codePoint(i - 1)))
                     && (i + 1 >= t.size() || !(Uni.isLetter(t.codePoint(i + 1)) || Uni.isMark(t.codePoint(i + 1))));
         }
@@ -461,7 +471,6 @@ public final class TextCodec {
         out.write(src, 0, original.bomLength());
         Strict legacy = enc.form() == Form.LEGACY ? new Strict(enc.charset()) : null;
         int n = original.size();
-        int[] cps = new int[n];
         int p = 0;
         for (int i = 0; i < n; i++) {
             if (p >= replaced.length()) {
@@ -469,7 +478,6 @@ public final class TextCodec {
             }
             int c = Character.codePointAt(replaced, p);
             p += Character.charCount(c);
-            cps[i] = c;
             if (original.opaque(i)) {
                 if (c != ByteText.OPAQUE) {
                     throw new IllegalArgumentException("an opaque item was replaced");
@@ -489,23 +497,49 @@ public final class TextCodec {
             throw new IllegalArgumentException("replacement text has more code points");
         }
         byte[] result = out.toByteArray();
-        verify(original, result, cps);
+        verify(original, result, replaced);
         return result;
     }
 
     /** The result decodes, in the same encoding, to the same items: opaque where they were, the expected code points. */
-    private static void verify(ByteText original, byte[] result, int[] cps) throws SanitizeException {
-        ByteText again = decode(result, original.encoding());
+    private static void verify(ByteText original, byte[] result, CharSequence replaced) throws SanitizeException {
+        // Item by item as the result decodes, without building a second ByteText (review M1-5-a finding 2: memory).
         int n = original.size();
-        if (again.size() != n) {
-            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.TEXT_REDECODE_MISMATCH, Math.min(n,
-                    again.size()));
-        }
-        for (int i = 0; i < n; i++) {
-            boolean op = original.opaque(i);
-            if (again.opaque(i) != op || (!op && again.codePoint(i) != cps[i])) {
-                throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.TEXT_REDECODE_MISMATCH, i);
+        int[] state = {0, 0, -1};   // item index, position in replaced, first mismatch
+        decodeItems(result, original.encoding(), new ItemSink() {
+            @Override
+            public void item(int cp, int start, int end) {
+                check(cp, false);
             }
+
+            @Override
+            public void opaque(int start, int end) {
+                check(0, true);
+            }
+
+            private void check(int cp, boolean op) {
+                int i = state[0]++;
+                if (i >= n) {
+                    state[2] = n;
+                    return;
+                }
+                int c = Character.codePointAt(replaced, state[1]);
+                state[1] += Character.charCount(c);
+                if (original.opaque(i) != op || (!op && cp != c)) {
+                    state[2] = i;
+                }
+            }
+
+            @Override
+            public boolean stop() {
+                return state[2] >= 0;
+            }
+        });
+        if (state[2] < 0 && state[0] != n) {
+            state[2] = Math.min(n, state[0]);
+        }
+        if (state[2] >= 0) {
+            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.TEXT_REDECODE_MISMATCH, state[2]);
         }
     }
 

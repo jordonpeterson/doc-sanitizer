@@ -112,8 +112,8 @@ public final class ByteText {
     static final class Builder implements TextCodec.ItemSink {
         private final byte[] data;
         private final TextCodec.Encoding encoding;
-        private int[] cps = new int[16];
-        private int[] starts = new int[16];
+        private int[] cps;
+        private int[] starts;
         private int size;
         private int opaque;
         private int next;
@@ -122,6 +122,14 @@ public final class ByteText {
             this.data = data;
             this.encoding = encoding;
             this.next = encoding.bomLength();
+            // Items never outnumber the bytes (half of them in UTF-16): sized once, never copied while growing
+            // (review M1-5-a finding 2: the growth copies held up to 12 bytes per input byte at once).
+            int items = Math.max(16, data.length - next);
+            if (encoding.form() == TextCodec.Form.UTF_16LE || encoding.form() == TextCodec.Form.UTF_16BE) {
+                items = Math.max(16, (data.length - next + 1) / 2);
+            }
+            cps = new int[items];
+            starts = new int[items];
         }
 
         @Override

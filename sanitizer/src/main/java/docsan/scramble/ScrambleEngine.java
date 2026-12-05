@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +50,9 @@ import java.util.function.Predicate;
  *   <li><i>Token</i>: no token of the {@link AvoidSet} (the input's tokens), no deny-list entry, not one of
  *       {@code http https ftp file mailto}. If every draw breaks this, the best draw stands and
  *       {@link #exhausted()} grows; the self-check then finds the token and the run ends with exit 7.</li>
+ *   <li><i>Lone letter</i> (a unit of one letter, M1-5): never the letter itself when its pool has another letter;
+ *       a hard rule, so the fall-back walk finds one. {@code TextCodec.hiddenLegacyWord} relies on it: a lone ASCII
+ *       letter between kept bytes is never copied, so a word of another code page cannot survive through it.</li>
  *   <li><i>Soft</i> (shorter units, digit runs, constants): not the unit itself (two or more letters or digits),
  *       and not another output while fewer than half the outputs of the unit's shape (its sequence of pools) are
  *       taken. A short unit whose space is full may share an output or keep its value; that is no error.</li>
@@ -86,6 +90,8 @@ public final class ScrambleEngine {
     private final Map<String, String> memo = new HashMap<>();
     /** unit to the allowlist entry that kept it */
     private final Map<String, String> allowHit = new HashMap<>();
+    /** allowlisted units, normalized, that a deny-list match covers somewhere in the run: scrambled everywhere */
+    private final Set<String> revoked = new HashSet<>();
     private final Map<String, String> identMemo = new HashMap<>();
     private final Map<String, String> constMemo = new HashMap<>();
     /** every output of a unit, allowlisted unit or constant, normalized */
@@ -150,6 +156,61 @@ public final class ScrambleEngine {
         return memo.size();
     }
 
+    /**
+     * A deny-list entry wins over the allowlist (CONTRACT 1.1, D7), also when it spans or extends allowlisted units
+     * ({@code Henrietta Blackwood}, {@code Corp.}; review M1-5-a finding 3). Finds the deny-list matches in
+     * {@code text} (after {@link Uni#norm}) and revokes the allowlist for every allowlisted unit that overlaps one,
+     * for the whole run, so the same unit still maps the same everywhere (F7). A handler calls this on every text of
+     * a part before scrambling any of it. A unit already kept earlier in the run stays kept (its output is fixed);
+     * the self-check then ends the run with exit 7. Returns the number of units newly revoked.
+     *
+     * <p>Units are normalized one at a time and joined with their normalized neighbours; NFC never composes across a
+     * unit's edge (a unit ends where letters and marks end).
+     */
+    public int revokeAllowlistWithinDenied(CharSequence text) {
+        List<String> deny = lists.denyNormalized();
+        if (deny.isEmpty() || lists.allowNormalized().isEmpty()) {
+            return 0;
+        }
+        int longest = 0;
+        for (String d : deny) {
+            longest = Math.max(longest, d.length());
+        }
+        int w = 2 * longest + 8;
+        int[] newly = {0};
+        Units.scan(text, (start, end, kind) -> {
+            String unit = text.subSequence(start, end).toString();
+            if (lists.allowEntry(unit) == null) {
+                return;
+            }
+            String n = Uni.norm(unit);
+            if (revoked.contains(n)) {
+                return;
+            }
+            int ws = Math.max(0, start - w);
+            if (ws > 0 && Character.isLowSurrogate(text.charAt(ws))) {
+                ws--;
+            }
+            int we = Math.min(text.length(), end + w);
+            if (we < text.length() && Character.isLowSurrogate(text.charAt(we))) {
+                we++;
+            }
+            String before = Uni.norm(text.subSequence(ws, start));
+            String joined = before + n + Uni.norm(text.subSequence(end, we));
+            int us = before.length();
+            int ue = us + n.length();
+            for (String d : deny) {
+                int at = joined.indexOf(d, Math.max(0, us - d.length() + 1));
+                if (at >= 0 && at < ue) {
+                    revoked.add(n);
+                    newly[0]++;
+                    return;
+                }
+            }
+        });
+        return newly[0];
+    }
+
     // ---- text ---------------------------------------------------------------------------------------------------
 
     /** Scrambles {@code s} unit by unit; everything that is not a unit is copied. */
@@ -179,6 +240,9 @@ public final class ScrambleEngine {
             return m;
         }
         String entry = lists.allowEntry(unit);
+        if (entry != null && !revoked.isEmpty() && revoked.contains(Uni.norm(unit))) {
+            entry = null;
+        }
         if (entry != null) {
             memo.put(unit, unit);
             allowHit.put(unit, entry);
@@ -190,12 +254,14 @@ public final class ScrambleEngine {
         Plan plan = plan(unit);
         String self = Uni.norm(unit);
         boolean injective = plan.letters >= INJECTIVE_LETTERS;
+        boolean lone = plan.letters == 1 && plan.positions == 1;
         Integer taken = perShape.get(plan.shape);
         boolean unique = taken == null || taken * 2.0 < plan.capacity;
-        Predicate<String> hard = injective ? n -> !n.equals(self) && !used.contains(n) : n -> true;
+        Predicate<String> hard = injective ? n -> !n.equals(self) && !used.contains(n)
+                : lone ? n -> !n.equals(self) : n -> true;
         Predicate<String> soft = injective ? n -> true
                 : n -> !(plan.positions >= 2 && n.equals(self)) && !(unique && used.contains(n));
-        String res = solve(plan, new byte[0], utf8(unit), injective, hard, soft);
+        String res = solve(plan, new byte[0], utf8(unit), injective || lone, hard, soft);
         memo.put(unit, res);
         used.add(Uni.norm(res));
         perShape.merge(plan.shape, 1, Integer::sum);

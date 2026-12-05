@@ -92,6 +92,10 @@ public enum LogCode {
     /** A package part the root relationships need is missing or is not where they say. */
     OPC_PART_MISSING(511),
 
+    // 6xx: policy violations, exit 6.
+    /** Content of a type no handler claims (C2, default-deny, PLAN.md 2.7). */
+    POLICY_UNCLAIMED(601),
+
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**
      * Original tokens or deny-list entries survive in the output, or the scramble engine could not avoid one.
@@ -109,6 +113,12 @@ public enum LogCode {
      * Numbers: the part index, the layers walked.
      */
     LIMIT_LAYERS(804),
+    /** A plain text above {@code TxtHandler.MAX_BYTES}, the size it is handled in one piece (review M1-5-a). */
+    LIMIT_TEXT_SIZE(805),
+    /** The run ran out of memory (the launcher's heap); never a defect report (review M1-5-a). */
+    LIMIT_MEMORY(806),
+    /** Pass 1's set of distinct input tokens outgrew its bound (review M1-5-a2): exit 8 within seconds, not a thrash. */
+    LIMIT_TOKENS(807),
 
     // 70xx: internal, exit 70.
     /** Number: the run step (PLAN.md 2.3) that is not built yet. */

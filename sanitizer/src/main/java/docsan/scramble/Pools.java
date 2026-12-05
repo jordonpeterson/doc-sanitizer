@@ -33,9 +33,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>Charsets.</b> An instance restricted to legacy charsets filters a character's pool by those of the charsets
  * that can encode the character itself: the replacement is then encodable wherever the original was, so the same
  * unit can map to the same output in a legacy member and a UTF-8 one. A charset that cannot encode the character
- * cannot hold it either, so it does not restrict it. The size rules above are applied after filtering; if the
- * filtered pool is too small while the unfiltered one is not, the unfiltered pool is used: a restriction never
- * leaves a letter unscrambled (the member's encoder then refuses an unencodable result instead of leaking).
+ * cannot hold it either, so it does not restrict it. The size rules above are applied after filtering. A character
+ * whose filtered pool is too small has no encodable same-class alternative and stays as it is (CONTRACT 1.7; review
+ * M1-5-a finding 4: U+02C6 under windows-1252; U+02D0, U+207F, U+2113 under EUC-KR; U+30FE under Big5). Until then
+ * the unfiltered pool was used and the encoder refused the result with exit 70. A kept letter inside a longer unit
+ * does not keep the unit: its other letters are drawn as usual.
  *
  * <p>Base pools (unfiltered) are computed once per JVM and cached; filtered pools and their ids belong to one
  * instance, which belongs to one engine.
@@ -92,9 +94,6 @@ final class Pools {
         if (p == null && !letterCache.containsKey(cp)) {
             int mask = applicable(cp);
             p = sized(cp, mask);
-            if (p == null && mask != 0) {
-                p = sized(cp, 0);
-            }
             letterCache.put(cp, p);
         }
         return p;
@@ -120,9 +119,6 @@ final class Pools {
         if (p == null && !digitCache.containsKey(key)) {
             int[] block = digitBlock(base, nonZero);
             p = filter(block, mask);
-            if (p.size() < MIN_POOL) {
-                p = filter(block, 0);
-            }
             if (p.size() < MIN_POOL) {
                 p = null;
             }
