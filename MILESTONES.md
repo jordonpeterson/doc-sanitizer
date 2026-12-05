@@ -4,7 +4,7 @@ Work top to bottom. A milestone is finished when its fixtures have no entry left
 
 Run only a milestone's fixtures with the command shown; add `--no-render --no-determinism` while iterating.
 
-- [ ] **M0. Skeleton.** Gradle project, `sanitizer/build.sh`, `sanitizer/bin/sanitize`. Argument parsing (exit 2 on misuse), exit codes, a schema-valid report on every run including failures, type detection by content, atomic output named `out<ext>`.
+- [x] **M0. Skeleton.** Gradle project, `sanitizer/build.sh`, `sanitizer/bin/sanitize`. Argument parsing (exit 2 on misuse), exit codes, a schema-valid report on every run including failures, type detection by content, atomic output named `out<ext>`.
       Green: `t3/legacy.doc`, `t3/unsupported.pdf`, `t3/unsupported.rtf`, `t3/empty.docx`, `t3/extension-mismatch.txt`.
       `python3 -m gate run --fixture t3/legacy --fixture t3/unsupported --fixture t3/empty --fixture t3/extension`
 
