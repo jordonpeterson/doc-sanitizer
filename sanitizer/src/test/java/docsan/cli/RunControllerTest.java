@@ -12,7 +12,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** M0-1: every valid run ends with exit 70 and a schema-valid report; misuse with exit 2 and a minimal one. */
+/**
+ * M0-1: a valid run whose type has no handler yet ends with exit 70 and a schema-valid report; misuse with exit 2 and
+ * a minimal one. (Until M1-5 every valid run ended with exit 70; plain text now succeeds, see {@code TxtRunTest}.)
+ */
 public class RunControllerTest {
 
     private static void noContent(Sandbox.Result r) {
@@ -23,9 +26,15 @@ public class RunControllerTest {
         }
     }
 
+    /** An HTML page holding the words of the sample text: its handler is not built yet (M6). */
+    static byte[] page() {
+        return ("<!doctype html><p>Quillborne Vantreck ordered seventeen marrowpins from the Ostrelline depot. "
+                + "Invoice 4471902, filed under Brannoway.</p>\n").getBytes(StandardCharsets.UTF_8);
+    }
+
     @Test
-    public void validRunEndsWithInternalErrorAndAReport() throws Exception {
-        try (Sandbox s = new Sandbox()) {
+    public void aTypeWithoutAHandlerEndsWithInternalErrorAndAReport() throws Exception {
+        try (Sandbox s = new Sandbox("page.html", page())) {
             Sandbox.Result r = s.run(s.args());
             Check.eq(70, r.exit(), "exit");
             Check.isTrue(r.report() != null, "report written");
@@ -35,7 +44,7 @@ public class RunControllerTest {
             Check.eq(Boolean.TRUE, ((Map<?, ?>) m.get("config")).get("seeded"), "seeded");
             Check.isTrue(m.containsKey("output") && m.get("output") == null, "output null");
             Check.eq("", r.stdout(), "stdout");
-            Check.isTrue(r.stderr().startsWith("docsan: E7001"), "logged not-implemented");
+            Check.eq("docsan: E7001 6\n", r.stderr(), "logged not-implemented, step 6");
             Check.eq(List.of(), docsan.testkit.TestPaths.listing(s.out), "output dir empty");
             Check.eq(List.of(), s.strays(), "stray writes");
             Check.isTrue(s.inputUnchanged(), "input unchanged");
@@ -48,7 +57,7 @@ public class RunControllerTest {
         try (Sandbox s = new Sandbox()) {
             Sandbox.Result r = s.run("--input", s.input.toString(), "--output-dir", s.out.toString(),
                     "--report", s.report.toString(), "--strictness", "standard");
-            Check.eq(70, r.exit(), "exit");
+            Check.eq(0, r.exit(), "exit");
             Map<?, ?> cfg = (Map<?, ?>) ((Map<?, ?>) MiniJson.parse(r.report())).get("config");
             Check.eq(Boolean.FALSE, cfg.get("seeded"), "seeded");
             Check.eq("standard", cfg.get("strictness"), "strictness");
@@ -167,7 +176,7 @@ public class RunControllerTest {
             Check.eq(2, r.exit(), "exit");
             noContent(r);
             r = s.run(s.args());
-            Check.eq(70, r.exit(), "exit");
+            Check.eq(0, r.exit(), "exit");
             noContent(r);
         }
     }

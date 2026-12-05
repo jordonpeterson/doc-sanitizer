@@ -1,0 +1,22 @@
+package docsan.leak;
+
+import java.nio.charset.Charset;
+
+/** Receives what {@link LayerWalker} decodes (PLAN.md 2.2). Frozen interface. */
+public interface LayerSink {
+    /**
+     * A piece of decoded text. Pieces end only at characters that end every unit and every token (line feeds, and
+     * spaces, tabs or form feeds in long lines), so tokenizing piece by piece gives the tokens of the whole layer.
+     * The text holds no lone surrogate: an undecodable item is U+FFFD, so Java can never join two of them into one
+     * code point.
+     *
+     * @param partIndex the part (0 for a single file)
+     * @param offset    a byte offset in the part: the piece's line when the piece is read straight from the
+     *                  part's bytes, otherwise where the decoded layer's source starts (a base64 run, a stream), or
+     *                  the enclosing layer's offset when a whole layer was decoded
+     */
+    void text(CharSequence decoded, LayerKind kind, int partIndex, long offset);
+
+    /** A legacy charset a part is read in, so the scramble engine can be restricted to it (PLAN.md 3b). */
+    void legacy(Charset cs);
+}

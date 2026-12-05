@@ -9,7 +9,11 @@ import java.security.SecureRandom;
 /**
  * The run's key (PLAN.md 2.3 step 2). With a seed file: {@code HMAC-SHA-256(key = "docsan key 1", message = file
  * bytes)}. Without: 32 bytes from {@link SecureRandom}. The key never leaves this class and is never printed;
- * the report says only whether the run was seeded. M0-2 builds derivation only; M1-2 adds what the engine needs.
+ * the report says only whether the run was seeded.
+ *
+ * <p>Everything keyed in a run is an HMAC under this key: the scramble streams ({@link #newMac()}, one instance
+ * reused by the engine) and the derived values such as the date offset ({@link #mac(byte[])}). Callers separate
+ * their uses by the message they authenticate, never by deriving or exporting key bytes.
  */
 public final class RunKey {
     static final byte[] SEED_LABEL = "docsan key 1".getBytes(StandardCharsets.US_ASCII);
@@ -45,6 +49,20 @@ public final class RunKey {
     /** {@code HMAC-SHA-256(run key, message)}: the one primitive everything keyed is built on. */
     public byte[] mac(byte[] message) {
         return hmac(key, message);
+    }
+
+    /**
+     * A fresh {@code HMAC-SHA-256} instance initialized with the run key, for callers that authenticate many
+     * messages (the scramble engine draws one stream per unit and attempt). Not thread-safe; one per user.
+     */
+    public Mac newMac() {
+        try {
+            Mac m = Mac.getInstance(HMAC);
+            m.init(new SecretKeySpec(key, HMAC));
+            return m;
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HmacSHA256 missing", e);
+        }
     }
 
     /** Equal keys, compared in constant time. For tests of determinism. */

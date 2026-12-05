@@ -1,0 +1,9 @@
+docsan includes third-party data:
+
+src/main/resources/docsan/html/entities.json
+    The named character references of the HTML Living Standard, as published by the WHATWG in
+    https://github.com/whatwg/html-build (entities/out/entities.json), unchanged.
+    Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
+    Licensed under the Creative Commons Attribution 4.0 International License
+    (https://creativecommons.org/licenses/by/4.0/). The same LICENSE states that portions of the work incorporated
+    into source code are licensed under the BSD 3-Clause License instead.

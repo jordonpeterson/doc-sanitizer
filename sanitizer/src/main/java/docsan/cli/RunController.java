@@ -1,5 +1,6 @@
 package docsan.cli;
 
+import docsan.container.HandlerRegistry;
 import docsan.core.Blob;
 import docsan.core.ExitCode;
 import docsan.core.Options;
@@ -13,6 +14,7 @@ import docsan.log.LogCode;
 import docsan.report.ReportBuilder;
 import docsan.report.WarningCode;
 import docsan.scramble.RunKey;
+import docsan.scramble.UserLists;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,21 +30,20 @@ import java.util.HexFormat;
 import java.util.regex.Pattern;
 
 /**
- * One run, from arguments to the move (PLAN.md 2.3). Built so far: step 1 (arguments), 2 (key), 3 (hash the
- * input into a blob), 4 (detection and the extension check), 8 (report, on every path), 9 (the atomic move) and
- * 10 (the run's temporary directory deleted on every path). Steps 5 to 7 are {@link Stages}; until they exist every
- * supported input ends with exit 70.
+ * One run, from arguments to the move (PLAN.md 2.3): step 1 (arguments, and the user's lists), 2 (key), 3 (hash the
+ * input into a blob), 4 (detection and the extension check), 5 to 7 ({@link Stages}: {@link Pipeline} collects,
+ * transforms and self-checks), 8 (report, on every path), 9 (the atomic move) and 10 (the run's temporary directory
+ * deleted on every path). A supported type whose handler is not built yet ends with exit 70 at step 6.
  */
 public final class RunController {
-    /** PLAN.md 2.3 step numbers, logged with {@link LogCode#NOT_IMPLEMENTED}. */
-    static final int STEP_TRANSFORM = 5;
     /** {@code detected_type} until detection has answered (a limit can stop it first). A word of the schema. */
     static final String UNDETECTED = "unknown";
     /** What the report schema accepts as {@code output.relative_path}. */
     private static final Pattern EXPRESSIBLE = Pattern.compile("out(\\.[A-Za-z0-9]+)?");
 
     /** Everything steps 5 to 7 get. */
-    record Run(Options options, RunContext context, RunKey key, Blob input, DetectedType type, ReportBuilder report) {
+    record Run(Options options, RunContext context, RunKey key, Blob input, DetectedType type, ReportBuilder report,
+               UserLists lists) {
     }
 
     /**
@@ -64,17 +65,12 @@ public final class RunController {
         Produced run(Run run) throws SanitizeException, IOException;
     }
 
-    /** Not built yet: every supported input stops here. */
-    static final Stages NOT_BUILT = run -> {
-        throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.NOT_IMPLEMENTED, STEP_TRANSFORM);
-    };
-
     private final Path cwd;
     private final Path tmpDir;
     private final Stages stages;
 
     public RunController(Path cwd, Path tmpDir) {
-        this(cwd, tmpDir, NOT_BUILT);
+        this(cwd, tmpDir, new Pipeline(HandlerRegistry.standard()));
     }
 
     RunController(Path cwd, Path tmpDir, Stages stages) {
@@ -115,6 +111,11 @@ public final class RunController {
         } catch (IOException e) {
             Log.event(LogCode.IO_ERROR);
             code = ExitCode.INTERNAL_ERROR;
+        } catch (OutOfMemoryError e) {
+            // Too big for the heap: a resource limit, not a defect (review M1-5-a). The run's large arrays were
+            // local to the stages and are unreachable now, so the report below can be built.
+            Log.event(LogCode.LIMIT_MEMORY);
+            code = ExitCode.RESOURCE_LIMIT;
         } catch (RuntimeException | Error e) {
             Log.crash(e);
             code = ExitCode.INTERNAL_ERROR;
@@ -130,6 +131,15 @@ public final class RunController {
     /** Steps 2 to 7. */
     private Produced execute(Options options, RunContext ctx, ReportBuilder report)
             throws SanitizeException, IOException {
+        // Step 1, continued: the user's lists (D7). A file that is not a valid list is misuse.
+        UserLists lists;
+        try {
+            lists = UserLists.load(options.allowlist(), options.denyList());
+        } catch (IOException e) {
+            throw new SanitizeException(ExitCode.USAGE_ERROR, LogCode.USAGE_LIST_FILE, 0);
+        }
+        report.userLists(lists.allowEntries(), lists.denyEntries());
+
         // Step 2: the key.
         RunKey key = options.seeded() ? RunKey.fromSeed(readSeed(options.seedFile())) : RunKey.random();
 
@@ -166,7 +176,7 @@ public final class RunController {
         }
 
         // Steps 5 to 7.
-        Produced p = stages.run(new Run(options, ctx, key, input, type, report));
+        Produced p = stages.run(new Run(options, ctx, key, input, type, report, lists));
         if (p == null || !p.file().startsWith(ctx.directory()) || !Files.isRegularFile(p.file(), LinkOption.NOFOLLOW_LINKS)) {
             throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.IO_ERROR);
         }

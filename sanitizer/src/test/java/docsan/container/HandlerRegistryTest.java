@@ -1,0 +1,46 @@
+package docsan.container;
+
+import docsan.core.ExitCode;
+import docsan.core.SanitizeException;
+import docsan.detect.DetectedType;
+import docsan.log.LogCode;
+import docsan.report.ReportVocabulary;
+import docsan.testkit.Check;
+import docsan.testkit.Test;
+import docsan.txt.TxtHandler;
+
+/** M1-5: default-deny dispatch (PLAN.md 2.7). */
+public class HandlerRegistryTest {
+
+    @Test
+    public void textHasItsHandler() throws Exception {
+        Handler h = HandlerRegistry.standard().handlerFor(DetectedType.TXT);
+        Check.isTrue(h instanceof TxtHandler, "txt handler");
+        Check.eq("text", h.id(), "id");
+        Check.eq(java.util.Set.of(), ReportVocabulary.unknownWords(h.id()), "id is a report word");
+    }
+
+    @Test
+    public void typesNotBuiltYetAreInternalErrorsAtStepSix() {
+        for (DetectedType t : DetectedType.values()) {
+            if (t == DetectedType.TXT || t.refused()) {
+                continue;
+            }
+            SanitizeException e = Check.fails(SanitizeException.class, () -> HandlerRegistry.standard().handlerFor(t),
+                    t.name());
+            Check.eq(ExitCode.INTERNAL_ERROR, e.code(), t + ": exit 70, never a stand-in handler");
+            Check.eq(LogCode.NOT_IMPLEMENTED, e.reason(), t + ": reason");
+            Check.eq(6L, e.numbers()[0], t + ": step 6");
+        }
+    }
+
+    @Test
+    public void refusedTypesAreNeverClaimed() {
+        for (DetectedType t : new DetectedType[] {DetectedType.UNSUPPORTED, DetectedType.ENCRYPTED, DetectedType.CORRUPT}) {
+            SanitizeException e = Check.fails(SanitizeException.class, () -> HandlerRegistry.standard().handlerFor(t),
+                    t.name());
+            Check.eq(ExitCode.POLICY_VIOLATION, e.code(), t + ": exit 6");
+            Check.eq(LogCode.POLICY_UNCLAIMED, e.reason(), t + ": reason");
+        }
+    }
+}

@@ -8,7 +8,7 @@ Run only a milestone's fixtures with the command shown; add `--no-render --no-de
       Green: `t3/legacy.doc`, `t3/unsupported.pdf`, `t3/unsupported.rtf`, `t3/empty.docx`, `t3/extension-mismatch.txt`.
       `python3 -m gate run --fixture t3/legacy --fixture t3/unsupported --fixture t3/empty --fixture t3/extension`
 
-- [ ] **M1. Scramble engine and plain text.** The engine of CONTRACT 1.7: units, class- and script-preserving replacement, HMAC keyed per unit, consistent and injective mapping, never reproducing an input token, seed file or fresh key. Encoding detection that keeps BOM, line endings and invalid bytes. Port `contract/tokenization-vectors.json` into unit tests.
+- [x] **M1. Scramble engine and plain text.** The engine of CONTRACT 1.7: units, class- and script-preserving replacement, HMAC keyed per unit, consistent and injective mapping, never reproducing an input token, seed file or fresh key. Encoding detection that keeps BOM, line endings and invalid bytes. Port `contract/tokenization-vectors.json` into unit tests.
       Green: every `txt/*`.
       `python3 -m gate run --format txt`
 
