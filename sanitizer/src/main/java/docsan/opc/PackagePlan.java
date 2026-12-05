@@ -72,6 +72,7 @@ public final class PackagePlan {
             if (h == null) {
                 throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.POLICY_UNCLAIMED, m.index());
             }
+            h.accept(m.name(), m.index());
             plan.handlers.put(m.index(), h);
             if (h.removes()) {
                 plan.removed.add(m.index());

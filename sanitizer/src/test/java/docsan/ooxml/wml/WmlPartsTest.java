@@ -607,12 +607,14 @@ public class WmlPartsTest {
                 "application/vnd.ms-word.template.macroEnabledTemplate.main+xml", WML + "document.glossary+xml",
                 WML + "header+xml", WML + "footer+xml", WML + "footnotes+xml", WML + "endnotes+xml",
                 WML + "styles+xml", "application/vnd.ms-word.stylesWithEffects+xml", WML + "numbering+xml",
-                WML + "settings+xml", WML + "webSettings+xml")) {
+                WML + "settings+xml", WML + "webSettings+xml",
+                // M3-7: comments and their companions, people, the font table.
+                WML + "comments+xml", WML + "commentsExtended+xml", WML + "commentsIds+xml",
+                WML + "commentsExtensible+xml", WML + "people+xml", WML + "fontTable+xml")) {
             Check.isTrue(r.handlerFor(type, List.of(), n) instanceof WmlParts, "claimed: " + type);
         }
-        for (String type : List.of(WML + "comments+xml", WML + "fontTable+xml", WML + "people+xml")) {
-            Check.eq(null, r.handlerFor(type, List.of(), n), "M3-7 claims: " + type);
-        }
+        Check.eq(null, r.handlerFor(WML + "mailMergeRecipientData+xml", List.of(), n),
+                "recipient data is not claimed (its unique tags are base64)");
     }
 
     // ---- style IDs alone --------------------------------------------------------------------------------------------

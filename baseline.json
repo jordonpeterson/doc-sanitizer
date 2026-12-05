@@ -4,11 +4,6 @@
  "entries": [
   {
    "check": "*",
-   "fixture": "docx/D03-comments-people.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "docx/D06-fields.docx",
    "location": "*"
   },

@@ -65,6 +65,9 @@ ns w http://schemas.openxmlformats.org/wordprocessingml/2006/main
 ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
 ns w14 http://schemas.microsoft.com/office/word/2010/wordml
 ns w15 http://schemas.microsoft.com/office/word/2012/wordml
+ns w16cid http://schemas.microsoft.com/office/word/2016/wordml/cid
+ns w16cex http://schemas.microsoft.com/office/word/2018/wordml/cex
+ns w16du http://schemas.microsoft.com/office/word/2023/wordml/word16du
 
 # ---- vocabularies ----------------------------------------------------------------------------------------------------
 
@@ -178,6 +181,12 @@ vocab wml.w.ST_LineNumberRestart newPage newSection continuous
 vocab wml.w.ST_Lock sdtLocked contentLocked unlocked sdtContentLocked
 # w:ST_MailMergeDocType
 vocab wml.w.ST_MailMergeDocType catalog envelopes mailingLabels formLetters email fax
+# w:ST_MailMergeDataType and w:ST_DocType (review M3-7-a): the transitional schema types both as strings, but the
+# values are closed lists: ECMA-376 1st edition, Part 4, ST_MailMergeDataType (textFile database spreadsheet query odbc
+# native, as [MS-OI29500] says Word writes them) and ST_DocType (notSpecified letter eMail), the latter with the
+# ST_MailMergeDocType values as well. Anything else is scrambled as text (fail closed).
+vocab wml.mail-merge-data-type textFile database spreadsheet query odbc native   # ST_MailMergeDataType, ECMA-376 1st ed.
+vocab wml.doc-type notSpecified letter eMail catalog envelopes mailingLabels formLetters email fax   # ST_DocType, ECMA-376 1st ed.; with ST_MailMergeDocType
 # w:ST_MultiLevelType
 vocab wml.w.ST_MultiLevelType singleLevel multilevel hybridMultilevel
 # w:ST_RestartNumber
@@ -831,7 +840,7 @@ attr w:dataSource r:id KEEP_REF rel   # r:ST_RelationshipId
 
 # w:dataType: w:CT_MailMergeDataType
 element w:dataType
-attr w:dataType w:val TEXT   # w:ST_MailMergeDataType
+attr w:dataType w:val KEEP_ENUM wml.mail-merge-data-type   # w:ST_MailMergeDataType (s:ST_String in the transitional schema): a closed list, see the vocabulary
 
 # w:date: w:CT_SdtDate
 element w:date
@@ -1127,7 +1136,7 @@ attr w:documentProtection w:salt BASE64   # xsd:base64Binary
 
 # w:documentType: w:CT_DocType
 element w:documentType
-attr w:documentType w:val TEXT   # w:ST_DocType
+attr w:documentType w:val KEEP_ENUM wml.doc-type   # w:ST_DocType (s:ST_String in the transitional schema): a closed list, see the vocabulary
 
 # w:drawing: w:CT_Drawing
 element w:drawing
@@ -3197,3 +3206,49 @@ attr w15:docId w15:val IDENT guid   # w15:ST_Guid
 # w15:chartTrackingRefBased (w:CT_OnOff, in settings)
 element w15:chartTrackingRefBased   # w:CT_OnOff
 attr w15:chartTrackingRefBased w:val KEEP_BOOL   # s:ST_OnOff
+
+# ---- Comment extension and people parts ([MS-DOCX] 2.5.3, 2.8.3; work item M3-7) ------------------------------------
+# Word 2013 and later keep, beside the comments part (w:comments, above), the people part (w15:people: who wrote
+# comments and revisions, with an identity-provider id), the extended comments part (w15:commentsEx: reply threading
+# and the done flag), and from Word 2016 and 2019 the comment ids part (w16cid:commentsIds) and the extensible
+# comments part (w16cex:commentsExtensible). Each links back to the comments part by paragraph id (the w14:paraId of a
+# comment's last paragraph) or by a durable comment id: both are regenerated with IDENT hex31, which the engine
+# memoizes per original, so every reference to one id gets the same new value and the links still match.
+#
+# w15:people: w15:CT_People ([MS-DOCX] 2.5.3): the root of the people part
+element w15:people   # w15:CT_People
+# w15:person: w15:CT_Person ([MS-DOCX] 2.5.3.5)
+element w15:person   # w15:CT_Person
+attr w15:person w15:author NAME author   # w12:ST_String: MUST match the author of at least one comment or revision ([MS-DOCX] 2.5.3.5); scrambled as a name in the scope of every w:author, so it still matches
+# w15:presenceInfo: w15:CT_PresenceInfo ([MS-DOCX] 2.5.3.6). providerId names the identity provider; the clause lists
+# "None", "AD" and "Windows Live". The first two are kept; "Windows Live" is two words, which a vocabulary of the
+# rule-file format cannot hold, so it is scrambled as text (fidelity only). userId is the user's id at that provider:
+# the author's name under "None", a security identifier or an Office 365 account string ("S::user@host::guid")
+# otherwise. Scrambled as a name in the author scope, so under "None" it still equals the scrambled author.
+vocab wml.w15.providerId None AD
+element w15:presenceInfo   # w15:CT_PresenceInfo
+attr w15:presenceInfo w15:providerId KEEP_ENUM wml.w15.providerId   # xsd:string: an identity provider [MS-DOCX] 2.5.3.6 lists
+attr w15:presenceInfo w15:userId NAME author   # xsd:string: a user id at the provider (C9)
+# w15:commentsEx: w15:CT_CommentsEx ([MS-DOCX] 2.5.3): the root of the extended comments part
+element w15:commentsEx   # w15:CT_CommentsEx
+# w15:commentEx: w15:CT_CommentEx ([MS-DOCX] 2.5.3; reply threading and the done flag)
+element w15:commentEx   # w15:CT_CommentEx
+attr w15:commentEx w15:paraId IDENT hex31   # w:ST_LongHexNumber: the paraId ([MS-DOCX] 2.6.2.3) of the comment's last paragraph; regenerated as that paraId is
+attr w15:commentEx w15:paraIdParent IDENT hex31   # w:ST_LongHexNumber: the paraId of the last paragraph of the comment replied to
+attr w15:commentEx w15:done KEEP_BOOL   # s:ST_OnOff
+# w16cid:commentsIds: w16cid:CT_CommentsIds ([MS-DOCX] 2.8.3.2): the root of the comment ids part
+element w16cid:commentsIds   # w16cid:CT_CommentsIds
+# w16cid:commentId: w16cid:CT_CommentId ([MS-DOCX] 2.8.3.1); durableId MUST be greater than 0 and less than 0x7FFFFFFF
+element w16cid:commentId   # w16cid:CT_CommentId
+attr w16cid:commentId w16cid:paraId IDENT hex31   # w:ST_LongHexNumber: the paraId of the comment's last paragraph
+attr w16cid:commentId w16cid:durableId IDENT hex31   # w:ST_LongHexNumber: an id Word draws for the comment (C9), matched by the extensible comments part
+# w16cex:commentsExtensible, w16cex:commentExtensible: the extensible comments part (Word 2019; [MS-DOCX], the cex
+# schema). Its extension list (w16cex:extLst: reactions and other Microsoft 365 additions) is not covered (exit 6).
+element w16cex:commentsExtensible   # w16cex:CT_CommentsExtensible
+element w16cex:commentExtensible   # w16cex:CT_CommentExtensible
+attr w16cex:commentExtensible w16cex:durableId IDENT hex31   # w:ST_LongHexNumber: the comment's durable id, as in the comment ids part
+attr w16cex:commentExtensible w16cex:dateUtc DATE   # w:ST_DateTime: when the comment was written, in UTC
+attr w16cex:commentExtensible w16cex:intelligentPlaceholder KEEP_BOOL   # s:ST_OnOff
+# w16du:dateUtc (Word 2023; the word16du schema): the UTC time Word adds beside a w:date. Declared on every element,
+# so wherever Word writes it the value is shifted as a date (or scrambled as text when it is none): never kept.
+attr * w16du:dateUtc DATE   # w:ST_DateTime

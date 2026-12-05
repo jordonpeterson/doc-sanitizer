@@ -199,6 +199,12 @@ public enum LogCode {
     IMAGE_UNSUPPORTED(612),
     /** A document-properties part whose root is not the one its schema defines (M3-4). Number: the part's index. */
     PROPERTIES_UNKNOWN_ROOT(613),
+    /**
+     * An embedded font (M3-7, D4, gate-issues/004): a part of a font content type, or any part a font relationship
+     * points at. A font file cannot be scrambled (its name table holds family, vendor and copyright strings) and is
+     * not on CONTRACT 1.8's removable list, so the document is refused. Number: the part's index in its package.
+     */
+    EMBEDDED_FONT(614),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**

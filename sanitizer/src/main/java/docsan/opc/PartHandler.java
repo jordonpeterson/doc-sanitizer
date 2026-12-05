@@ -29,6 +29,15 @@ public interface PartHandler extends Handler {
         return false;
     }
 
+    /**
+     * Added in M3-7: called once for every part this handler claims, while the package is planned and before any part
+     * is transformed or removed. A handler for parts the tool must refuse (embedded fonts, D4) throws here, so the
+     * refusal does not depend on where the part stands in the package. {@code index} is the part's index in its
+     * package. The default accepts.
+     */
+    default void accept(PartName name, int index) throws SanitizeException {
+    }
+
     /** The report action of a part this handler transforms. */
     default PartRecord.Action action() {
         return PartRecord.Action.SCRAMBLED;
