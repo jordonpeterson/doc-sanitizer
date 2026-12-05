@@ -125,10 +125,10 @@ final class Bytes {
         return false;
     }
 
-    /** A zip local header or end-of-central-directory signature anywhere in the data. */
-    static boolean zipSignature(byte[] d) {
+    /** A zip local-header signature anywhere in the data. */
+    static boolean localHeader(byte[] d) {
         for (int i = 0; i + 3 < d.length; i++) {
-            if (d[i] == 'P' && d[i + 1] == 'K' && ((d[i + 2] == 3 && d[i + 3] == 4) || (d[i + 2] == 5 && d[i + 3] == 6))) {
+            if (d[i] == 'P' && d[i + 1] == 'K' && d[i + 2] == 3 && d[i + 3] == 4) {
                 return true;
             }
         }

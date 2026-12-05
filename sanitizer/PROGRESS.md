@@ -82,3 +82,24 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Not done: multi-megabyte CJK text with no spaces can exceed the 60 s budget; `--timeout` and the real budget arrive with M2-1.
 - Assumed: plain-text ceiling 16 MiB (`TxtHandler.MAX_BYTES`, exit 8 `E0805`); pass-1 token set capped at ~320 MiB estimated heap (exit 8 `E0807`); only the three standard subdivision flag tag sequences are exempt from the Tag reading; unsupported types no handler will ever take are exit 6 (`E0601`).
 - Owner notes from the document review: log timestamps in running text are scrambled as text (`5819-08-03A28:58:87U`), not shifted as valid dates; hex and percent runs stop being valid hex/percent. Both match the gate's reference output.
+
+### M2-1 Zip reader, safety, limits — `9c79478`
+
+- Fixtures turned green: `t3/zip-encrypted-member`, `t3/zip-unsafe-{dotdot,absolute,backslash,drive-letter}`, `t3/zip-duplicate-names`, `t3/zip-case-collision`, `t3/zip-symlink`, `t3/zip-unknown-member`, `t3/zip-bomb-ratio` (and `t3/corrupt-truncated.docx` stays green), plus early `t3/zip-too-deep`. Baseline expected 97, actual 95.
+- Check: PASS 11/11; `make verify` passes; 338 unit tests. About 40 hostile zips at -Xmx1g ended with the right exit code and left nothing behind. Pass-1 tokens vs the gate's: 0 missing on committed `zip/*`, D01, D14, `all.*` and 171 fresh-seed fixtures.
+- Frozen interface change: `Budget.inflated(delta, producedSoFar, compressedSoFar)` and new `decoded(delta)` (PLAN 2.2, 2.3).
+- Review findings fixed (1 round): local header sizes/CRC not compared with the directory (gate read bytes pass 1 never collected); comments/extra fields/Unicode Path name not read the way the gate reads them (missing tokens; the 0x7075 path now also gets path-safety checks); stray local entries walked with fresh bounds each (minutes on a 62 KB zip; now shared, exit 8 in under a second).
+- Assumed: a member over 256 MiB is exit 8 (read whole into memory; contract has no such limit, see `gate-issues/017`); the ratio limit applies to zip members only, not to streams the walker inflates; at most 4096 stray local entries and 64 MiB of their bodies per archive (exit 8 beyond); an end record whose per-disk count differs from the total is exit 5.
+- For M2-2: encrypted members under `--on-member-failure omit` still end with exit 4 (the reader refuses before the classifier); pass 3 on an archive detects each member's encoding instead of using pass 1's; a zip with bytes in front, found inside another file, is read only via its local headers.
+- Owner note: an empty member with an extension other than `.txt` (e.g. an empty `__init__.py` or `.csv`) is exit 5 as corrupt, per PLAN 2.4; ordinary archives contain empty files.
+
+### M2-2 Zip writer and archive handler — `3991cbf`
+
+- Fixtures turned green: `zip/Z02`, `Z03`, `Z04`, `Z05`, `Z08`, `Z13` (`t3/zip-too-deep` already green). Baseline expected 90, actual 89.
+- Check: PASS 17/17; `make verify` passes; 358 unit tests. Document review: no leak in names, folders, contents, comments, extras, timestamps or nested archives; outputs pass `unzip -t` and Python `zipfile`; text members keep encoding and size; deterministic across time zones and locales.
+- Interface additions (PLAN 2.2/2.7): `HandlerContext.path()/archives()/report()/member()`, `ScrambleEngine.memberNameRedraw(stem, free)`, `LayerWalker.Members.member` returns a treatment, `ReportBuilder.part`.
+- Review findings fixed (1 round): omitted/unreadable members were not walked, so their words could reappear (now read leniently, and flat if a finding cuts the walk short); members had no extension-mismatch check and unknown extensions were scrambled against CONTRACT 1.3 (now every extension kept; strict mismatch = member failure — reverses M1-2's reading); name re-draws could run out on a valid archive (now injective per folder).
+- `gate-issues/019`: under `--strictness standard` a mismatched member extension is kept by the contract and flagged by L-01.
+- **Acceptance item for M3-4 and M6-4:** image and XML members have no extension list yet; give them lists justified by the format specs and the same strict/standard rule, or a content-bearing extension on such a member would survive under the default options.
+- Assumed: every member omitted still gives exit 10 and an empty archive (gate-issues/012 point d is only a proposal); an empty input zip gives an empty zip with no parts; a member's own read failure (3/4/5) or handler failure (3–6) can be omitted, limits/leaks/internal errors stay fatal; an archive that would need zip64 is exit 8.
+- Not done: a single very long digit run scrambles at about 52 s per MiB (engine; within the 16 MiB text ceiling it can exceed the 60 s budget and end with exit 8 via `--timeout`).

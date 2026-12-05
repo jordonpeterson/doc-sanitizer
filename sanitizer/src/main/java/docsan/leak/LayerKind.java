@@ -19,6 +19,13 @@ public enum LayerKind {
     BASE64,
     /** A zlib or gzip stream inflated. */
     INFLATED,
+    /** An archive member's name, as UTF-8 and as code page 437 (PLAN.md 3a). */
+    NAME,
+    /**
+     * An archive comment, a member comment, or a member's central or local extra field. Read like any layer: text
+     * readings when it is text, printable runs ({@link #BINARY_RUNS}) when it looks binary.
+     */
+    META,
     /**
      * Printable ASCII runs and UTF-16LE ASCII runs of six or more characters in a layer that looks binary. Random
      * bytes spell short words by accident on both sides, so only tokens of {@value #BINARY_MIN_TOKEN} or more code

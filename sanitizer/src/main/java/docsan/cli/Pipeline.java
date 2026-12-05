@@ -1,19 +1,21 @@
 package docsan.cli;
 
+import docsan.container.ArchivePlan;
 import docsan.container.Handler;
 import docsan.container.HandlerContext;
 import docsan.container.HandlerRegistry;
+import docsan.container.MemberClassifier;
 import docsan.core.Blob;
-import docsan.core.Budget;
 import docsan.core.ExitCode;
+import docsan.core.RunBudget;
 import docsan.core.SanitizeException;
 import docsan.detect.DetectedType;
 import docsan.leak.KeptTokens;
 import docsan.leak.LayerWalker;
 import docsan.leak.OriginalTokens;
 import docsan.leak.SelfLeakCheck;
-import docsan.log.LogCode;
 import docsan.report.PartRecord;
+import docsan.report.WarningCode;
 import docsan.scramble.ScrambleEngine;
 import docsan.scramble.ScrambleFailure;
 import docsan.scramble.UserLists;
@@ -24,9 +26,10 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Steps 5 to 7 of PLAN.md 2.3 for a single-file input: pass 1 collects the input's tokens (3a), pass 2 transforms
- * with the handler the registry picks (2.7), pass 3 checks the result (2.8). The handler is looked up first, so a type
- * that is not built or not claimed stops before any work.
+ * Steps 5 to 7 of PLAN.md 2.3: pass 1 collects the input's tokens (3a), pass 2 transforms with the handler the
+ * registry picks (2.7), pass 3 checks the result (2.8). For a single file the handler is looked up first, so a type
+ * that is not built or not claimed stops before any work; an archive is walked first, so its refusals (2.5) and
+ * the classification of its members (2.7) are pass 1's. Every limit is counted by the run's {@link RunBudget}.
  */
 final class Pipeline implements RunController.Stages {
     private final HandlerRegistry registry;
@@ -37,28 +40,46 @@ final class Pipeline implements RunController.Stages {
 
     @Override
     public RunController.Produced run(RunController.Run run) throws SanitizeException, IOException {
-        Handler handler = registry.handlerFor(run.type());
-        // The input's own bytes count against --max-total-bytes; a plain text has its own ceiling (review M1-5-a).
-        if (run.input().length() > run.options().limits().maxTotalBytes()) {
-            throw new SanitizeException(ExitCode.RESOURCE_LIMIT, LogCode.LIMIT_TOTAL_BYTES);
+        // An archive is walked first: its refusals (unsafe names, bombs, unknown members) are pass 1's findings and
+        // come before anything is built or transformed. Any other type is looked up first (exit 70 if not built).
+        boolean archive = run.type() == DetectedType.ZIP;
+        Handler handler = archive ? null : registry.handlerFor(run.type());
+        RunBudget budget = run.budget();
+        if (!archive) {
+            // A single file's own bytes are its uncompressed bytes; an archive's count as its members inflate.
+            budget.decoded(run.input().length());
         }
         if (run.type() == DetectedType.TXT) {
             TxtHandler.checkSize(run.input().length());
         }
         UserLists lists = run.lists();
-        Budget budget = Budget.unlimited();   // M2-1 builds the budget with every limit
-        LayerWalker walker = new LayerWalker(run.type() == DetectedType.HTML);
+        // What pass 1 decides about archive members (left out or not) and how it reads each, for passes 2 and 3.
+        ArchivePlan plan = new ArchivePlan();
+        LayerWalker walker = new LayerWalker(run.type() == DetectedType.HTML)
+                .withMembers(new MemberClassifier(run.options(), plan))
+                .recordingTo(plan);
 
-        // Step 5, pass 1: every token of every layer of the input, and the legacy charsets it is read in.
+        // Step 5, pass 1: every token of every layer of the input, and the legacy charsets it is read in. Every
+        // archive member is read, checked and classified here.
         OriginalTokens original = OriginalTokens.collect(run.input(), walker, budget);
+        if (archive) {
+            handler = registry.handlerFor(run.type());
+        }
         ScrambleEngine engine = new ScrambleEngine(run.key(), original.avoidSet(), lists,
                 run.options().numbers(), run.options().dates());
         engine.restrictTo(original.legacyCharsets());
 
-        // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6).
-        PartRecord record = run.report().part(0, run.options().outputName(), handler.id(), PartRecord.Action.SCRAMBLED);
+        // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6); an archive's members
+        // are the parts, one per central-directory entry, added by its handler.
         KeptTokens kept = new KeptTokens();
-        HandlerContext ctx = registry.root(engine, budget, run.options(), record, kept, run.context());
+        HandlerContext ctx;
+        if (archive) {
+            ctx = registry.rootArchive(engine, budget, run.options(), run.report(), kept, run.context(), plan);
+        } else {
+            PartRecord record = run.report().part(0, run.options().outputName(), handler.id(),
+                    PartRecord.Action.SCRAMBLED);
+            ctx = registry.root(engine, budget, run.options(), record, kept, run.context());
+        }
         Blob result;
         try {
             result = handler.transform(run.input(), ctx);
@@ -66,6 +87,12 @@ final class Pipeline implements RunController.Stages {
             throw f.reason();
         }
         Path file = run.context().newFileWith(result);
+        if (archive) {
+            run.report().rename("members", plan.renamedMembers());
+            for (int part : plan.mismatches()) {
+                run.report().warning(WarningCode.EXTENSION_MISMATCH, part);
+            }
+        }
 
         // Allowlist entries the engine used are kept on purpose: reported, and allowed through the check.
         for (Map.Entry<String, Long> e : engine.allowlistSurvivors().entrySet()) {
@@ -73,10 +100,12 @@ final class Pipeline implements RunController.Stages {
             run.report().allowlistedSurvivor(e.getKey(), e.getValue());
         }
 
-        // Step 7, pass 3: the finished file, read in the encoding pass 1 found. Survivors end the run with exit 7.
+        // Step 7, pass 3: the finished file, read in the encoding pass 1 found (each archive member in the one pass 1
+        // found for the member it came from). Survivors end the run with exit 7.
+        LayerWalker check = archive ? new LayerWalker(false).pinningMembers(plan) : walker;
         new SelfLeakCheck(original, kept, lists, run.key())
-                .check(run.context().fileBlob(file), walker, budget, engine.exhausted())
+                .check(run.context().fileBlob(file), check, budget.forOutput(), engine.exhausted())
                 .applyTo(run.report());
-        return new RunController.Produced(file, ExitCode.OK);
+        return new RunController.Produced(file, plan.omissions() > 0 ? ExitCode.OK_WITH_OMISSIONS : ExitCode.OK);
     }
 }

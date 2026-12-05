@@ -18,7 +18,10 @@ public final class ReportVocabulary {
 
     /** Words of the report schema in use today. Add only words that the schema contains. */
     public static final Set<String> SCHEMA_WORDS = Set.of(
-            "input", "extension", "and", "detected", "type", "mismatch", "text");
+            "input", "extension", "and", "detected", "type", "mismatch", "text",
+            // M2-2: archive handler ids, omission reasons, the members rename key
+            "archive", "directory", "policy", "unknown", "member", "members", "failure", "unsupported",
+            "encrypted", "corrupt");
 
     /** Words outside the schema's vocabulary, each with a reason. Empty so far. */
     public static final Set<String> EXTRA = Set.of();

@@ -3,12 +3,16 @@ package docsan.leak;
 import docsan.core.Blob;
 import docsan.core.Budget;
 import docsan.core.ExitCode;
+import docsan.core.MemberPath;
 import docsan.core.SanitizeException;
 import docsan.log.LogCode;
 import docsan.text.ByteText;
 import docsan.text.EncodingDetector;
 import docsan.text.TextCodec;
 import docsan.text.Uni;
+import docsan.zip.ZipDirectory;
+import docsan.zip.ZipMember;
+import docsan.zip.ZipReader;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -24,7 +28,10 @@ import java.util.Set;
  * Walks a part as layers, the way a leak checker would, and hands every piece of text it can decode to a
  * {@link LayerSink} (PLAN.md 2.2, 2.3 steps 5 and 7, 3a). The same walk serves pass 1 ({@link OriginalTokens}, the
  * avoid set) and pass 3 ({@link SelfLeakCheck}), so the two sides are always read alike. Built for a single file
- * (M1-4); zip members, names, comments and extra fields are M2-1's.
+ * (M1-4) and extended to archives (M2-1): an archive input, and any layer that is an archive (a member, a decoded
+ * base64 run), is walked member by member with {@link ZipReader}, so every refusal of PLAN.md 2.5 and every limit of
+ * the run's {@link Budget} applies at every depth; see {@link #archive}. Local headers inside a layer that is not an
+ * archive are read leniently, as a leak checker scans for them.
  *
  * <p>The walk is built to see at least what the gate's L-01 sees ({@code gate/layers.py}, {@code gate/leak.py}:
  * read as a description, not called or copied): every layer the gate tokenizes is walked here too, in the readings
@@ -79,13 +86,17 @@ import java.util.Set;
  * is more (room for a page with a few screenshots, whose pixels inflate to 8 MiB each); and all decoding work, every
  * decoded or inflated byte whether or not it turns out to be a duplicate, at most {@value #WORK_FACTOR} times that.
  * A stream is inflated only into what is left under both (at most {@link Decoders#MAX_INFLATED}, where the gate stops
- * too) and is held in 1 MiB blocks; base64 runs are decoded one at a time. Fewer than {@value #MAX_LAYERS} layers. A
- * zip signature inside a layer ends the run with exit 70 until M2-1 walks members
- * ({@link LogCode#WALK_CONTAINER_NOT_BUILT}). {@link Budget#tick} is called per layer and per piece. The options
- * {@code --max-total-bytes} and {@code --max-ratio} are M2-1's budget for members and do not apply here yet.
+ * too) and is held in 1 MiB blocks; base64 runs are decoded one at a time. Fewer than {@value #MAX_LAYERS} layers.
+ * These bounds are the walker's own, per part, to keep its memory and time in check. The run's limits are the
+ * {@link Budget}'s: every byte a zlib or gzip stream inflates counts against {@code --max-total-bytes}
+ * ({@link Budget#decoded}; no ratio, which is an archive member's); archive members count against
+ * {@code --max-members}, {@code --max-total-bytes} and {@code --max-ratio} as they inflate; every archive below the
+ * input is a nesting level; {@link Budget#tick} is called per layer, per piece and per member. A member larger than
+ * {@link #MAX_MEMBER_BYTES} is exit 8.
  *
  * <p><b>Pass 3</b> reads the part itself in the encoding pass 1 found ({@link #pinnedTo}), not in one detected on
- * the output.
+ * the output; an archive's members likewise, each in the encoding pass 1 found for the input member it came from
+ * ({@link #recordingTo}, {@link #pinningMembers}; M2-2).
  *
  * <p>Deterministic: layers and pieces come in input order. Not thread-safe; one walk at a time.
  */
@@ -122,24 +133,141 @@ public final class LayerWalker {
     private final long derivedFloor;
     /** The part's encoding as pass 1 found it, for pass 3; null to detect. */
     private final TextCodec.Encoding pinned;
+    /** Told about each archive member before it is read; null to read members by name alone. */
+    private final Members members;
+    /** Pass 1: told how each archive member was read, by its path in the input; null to tell no one. */
+    private final ReadingSink recorder;
+    /** Pass 3: how to read each archive member, by its path in the output; null to detect. */
+    private final Readings pins;
+    /**
+     * Most bytes of leniently read local entries (strays, headers inside other data) one walk reads, over all its
+     * archives and layers; exit 8 beyond. The gate reads no layer above 64 MiB either.
+     */
+    static final long MAX_LENIENT = 64L * 1024 * 1024;
+    /**
+     * Most leniently read local entries one walk reads, over all its archives and layers; exit 8 beyond. Ordinary
+     * archives have none; thousands of overlapping headers are a bomb (the gate stops at 4000 layers in all).
+     */
+    static final int MAX_LENIENT_ENTRIES = 4096;
+    /** Lenient bytes and entries read in the current walk; reset by {@link #walk(Blob, LayerSink, Budget)}. */
+    private long lenientBytes;
+    private int lenientEntries;
+
+    /**
+     * Largest archive member walked (exit 8 beyond, {@link LogCode#LIMIT_MEMBER_SIZE}): a member is read whole into
+     * one array, as a single file is. The gate reads no layer above 64 MiB at all.
+     */
+    public static final long MAX_MEMBER_BYTES = 256L * 1024 * 1024;
+
+    /**
+     * An archive member about to be walked.
+     *
+     * @param path where it lies, from the input down; null for a member of an archive found inside a member's
+     *             decoded content (base64, say), which no handler writes as an archive
+     */
+    public record Member(int index, String name, boolean packagePart, Blob content, MemberPath path) {
+    }
+
+    /** How a member's content is walked. */
+    public enum Treatment {
+        /** As text, its encoding detected. */
+        TEXT,
+        /** As HTML: a {@code charset} declaration counts. */
+        HTML,
+        /**
+         * Left out of the output (M2-2, D14): still walked as text, so its words join the avoid set, but a finding
+         * of the kind that left it out (exit 3, 4, 5 or 6 inside it) does not end the run.
+         */
+        OMITTED
+    }
+
+    /**
+     * Told about each member of each archive, at any depth, before its content is walked (PLAN.md 2.7: pass 1
+     * classifies every member before anything is transformed). May end the run by throwing.
+     */
+    @FunctionalInterface
+    public interface Members {
+        /** @return how to walk the member's content */
+        Treatment member(Member m) throws SanitizeException, IOException;
+
+        /**
+         * A member whose data cannot be read: encrypted (exit 4), an unknown method (exit 3), a local header or data
+         * that disagrees with the directory (exit 5). Returns to leave the member out of the walk; throws to end
+         * the run. By default the finding ends the run.
+         *
+         * @param path as in {@link Member#path()}
+         */
+        default void unreadable(int index, MemberPath path, SanitizeException e) throws SanitizeException {
+            throw e;
+        }
+    }
+
+    /** Pass 1's record of how each member was read ({@link #recordingTo}). */
+    @FunctionalInterface
+    public interface ReadingSink {
+        void reading(MemberPath inputPath, MemberReading r);
+    }
+
+    /** Pass 3's source of how to read each member ({@link #pinningMembers}). */
+    @FunctionalInterface
+    public interface Readings {
+        /** @return how pass 1 read the input member that became this output member; null to detect */
+        MemberReading reading(MemberPath outputPath);
+    }
+
+    /** Exit codes a member's own data can end with (see {@link Members#unreadable}). */
+    static boolean memberFinding(ExitCode c) {
+        return c == ExitCode.UNSUPPORTED_TYPE || c == ExitCode.ENCRYPTED_OR_PROTECTED || c == ExitCode.CORRUPT_INPUT;
+    }
+
+    /** Exit codes that do not end the run while an omitted member is walked. */
+    static boolean omittedFinding(ExitCode c) {
+        return memberFinding(c) || c == ExitCode.POLICY_VIOLATION;
+    }
 
     /**
      * @param html whether the part is HTML: its detected encoding then honours a {@code charset} declaration
      *             (PLAN.md 3f step 2), as the HTML handler will
      */
     public LayerWalker(boolean html) {
-        this(html, DERIVED_FLOOR, null);
+        this(html, DERIVED_FLOOR, null, null, null, null);
     }
 
     /** With another floor for the decoded-bytes bound, for tests. */
     LayerWalker(boolean html, long derivedFloor) {
-        this(html, derivedFloor, null);
+        this(html, derivedFloor, null, null, null, null);
     }
 
-    private LayerWalker(boolean html, long derivedFloor, TextCodec.Encoding pinned) {
+    private LayerWalker(boolean html, long derivedFloor, TextCodec.Encoding pinned, Members members,
+                        ReadingSink recorder, Readings pins) {
         this.html = html;
         this.derivedFloor = derivedFloor;
         this.pinned = pinned;
+        this.members = members;
+        this.recorder = recorder;
+        this.pins = pins;
+    }
+
+    /** The same walker, telling {@code m} about every archive member before it is read. */
+    public LayerWalker withMembers(Members m) {
+        return new LayerWalker(html, derivedFloor, pinned, m, recorder, pins);
+    }
+
+    /**
+     * The same walker, telling {@code r} how it read each archive member that lies on a chain of archives from the
+     * input down (pass 1, M2-2): HTML or not, and the encoding it detected.
+     */
+    public LayerWalker recordingTo(ReadingSink r) {
+        return new LayerWalker(html, derivedFloor, pinned, members, r, pins);
+    }
+
+    /**
+     * The same walker, reading each archive member of the output as {@code r} says pass 1 read the input member it
+     * came from (pass 3, M2-2), as {@link #pinnedTo} does for a single file. A member {@code r} knows nothing about
+     * is read as before: HTML by its name, its encoding detected.
+     */
+    public LayerWalker pinningMembers(Readings r) {
+        return new LayerWalker(html, derivedFloor, pinned, members, recorder, r);
     }
 
     /**
@@ -149,15 +277,21 @@ public final class LayerWalker {
      * byte-order mark. Null gives a walker that detects.
      */
     public LayerWalker pinnedTo(TextCodec.Encoding enc) {
-        return new LayerWalker(html, derivedFloor, enc);
+        return new LayerWalker(html, derivedFloor, enc, members, recorder, pins);
     }
 
-    /** The encoding the part itself is read in: what {@link LayerSink#legacy} and pass 3 go by. */
+    /**
+     * The encoding the part itself is read in: what {@link LayerSink#legacy} and pass 3 go by. Null for an archive,
+     * whose members are each read in their own.
+     */
     public TextCodec.Encoding encodingOf(Blob b) throws IOException {
-        return topEncoding(b.bytes());
+        if (ZipReader.container(b.read(0, 4))) {
+            return null;
+        }
+        return encoding(b.bytes(), html, pinned);
     }
 
-    private TextCodec.Encoding topEncoding(byte[] d) {
+    private static TextCodec.Encoding encoding(byte[] d, boolean html, TextCodec.Encoding pinned) {
         if (pinned != null) {
             TextCodec.Encoding found = EncodingDetector.detect(d, html);
             boolean bomAgrees = pinned.bomLength() == 0 ? Bytes.bom(d) == 0
@@ -170,14 +304,254 @@ public final class LayerWalker {
         return EncodingDetector.detect(d, html);
     }
 
-    /** Walks a single file: part 0, read as text. */
+    /**
+     * Walks the input: a single file is part 0, read as text; an archive (a zip or an OPC package) is walked member
+     * by member, each member its own part ({@link #archive}). The input itself is depth 0 and is never
+     * {@linkplain Budget#enter entered}.
+     */
     public void walk(Blob b, LayerSink sink, Budget budget) throws SanitizeException, IOException {
+        lenientBytes = 0;
+        lenientEntries = 0;
+        if (ZipReader.container(b.read(0, 4))) {
+            archive(b, -1, sink, budget, false, MemberPath.ROOT);
+            return;
+        }
         walk(b.bytes(), 0, sink, budget);
     }
 
     /** Walks one part's bytes, read as text. */
     void walk(byte[] data, int partIndex, LayerSink sink, Budget budget) throws SanitizeException {
-        new Walk(partIndex, sink, budget, data.length).layer(data, LayerKind.RAW, Mode.TEXT, false, 0, 0, true);
+        new Walk(partIndex, sink, budget, data.length, html, pinned, null)
+                .layer(data, LayerKind.RAW, Mode.TEXT, false, 0, 0, true);
+    }
+
+    /**
+     * Walks an archive (PLAN.md 3a): read with {@link ZipReader}, so every refusal of PLAN.md 2.5 applies at any
+     * depth; then, as a leak checker reads one (the raw container bytes themselves are not tokenized), every
+     * member name, the archive comment, each member's comment and central and local extra fields
+     * ({@link LayerKind#NAME}, {@link LayerKind#META}), each member's content as a part of its own, recursively, and
+     * the local entries the directory does not list ({@link ZipReader#strays}), so their words join the avoid set.
+     *
+     * @param part  -1 for the input itself, whose members are parts 0, 1, ...; otherwise the part this archive lies
+     *              in, which its members are reported under too
+     * @param enter whether this archive is below the input and counts as a nesting level
+     * @param path  where this archive lies ({@link MemberPath#ROOT} for the input); null for one found in a member's
+     *              decoded content, whose members are neither recorded nor pinned
+     */
+    private void archive(Blob zip, int part, LayerSink sink, Budget budget, boolean enter, MemberPath path)
+            throws SanitizeException, IOException {
+        if (enter) {
+            budget.enter();
+        }
+        try {
+            Joined joined = new Joined();
+            byte[] archiveComment = ZipDirectory.locate(zip).comment();
+            joined.add(archiveComment);
+            ZipReader z = ZipReader.open(zip, budget, e -> {
+                int p = part < 0 ? e.index() : part;
+                names(e.rawName(), p, sink);
+                byte[] up = ZipReader.unicodeNameBytes(e.extra());
+                if (up != null && up.length > 5) {
+                    names(java.util.Arrays.copyOfRange(up, 5, up.length), p, sink);
+                }
+                meta(e.extra(), p, sink, budget);
+                meta(e.comment(), p, sink, budget);
+                joined.add(e.comment());
+                joined.add(e.extra());
+                return false;
+            });
+            int top = Math.max(part, 0);
+            meta(archiveComment, top, sink, budget);
+            ZipReader.localExtras(zip, budget, Joined.MAX_HEADERS, joined::add);
+            joined.walk(top, sink, budget);
+            for (ZipMember m : z.members()) {
+                budget.tick();
+                int p = part < 0 ? m.index() : part;
+                MemberPath mp = path == null ? null : path.child(m.index());
+                byte[] data;
+                try {
+                    meta(z.local(m).extra(), p, sink, budget);
+                    if (m.directory()) {
+                        continue;
+                    }
+                    Exact out = new Exact(m.size(), m.index());
+                    z.content(m, budget, out, MAX_MEMBER_BYTES, LogCode.LIMIT_MEMBER_SIZE);
+                    data = out.data();
+                } catch (SanitizeException e) {
+                    // The member's own data, not the archive, is at fault: the listener decides (omit or end).
+                    if (members == null || !memberFinding(e.code())) {
+                        throw e;
+                    }
+                    members.unreadable(m.index(), mp, e);
+                    unreadable(zip, m, p, sink, budget);
+                    continue;
+                }
+                String name = z.name(m);
+                Treatment t = members != null
+                        ? members.member(new Member(m.index(), name, z.opc(), Blob.of(data), mp))
+                        : htmlName(name) ? Treatment.HTML : Treatment.TEXT;
+                boolean memberHtml = t == Treatment.HTML;
+                TextCodec.Encoding pin = null;
+                MemberReading known = pins == null || mp == null ? null : pins.reading(mp);
+                if (known != null) {
+                    memberHtml = known.html();
+                    pin = known.encoding();
+                }
+                Walk w = new Walk(p, sink, budget, data.length, memberHtml, pin, mp);
+                if (t != Treatment.OMITTED) {
+                    w.layer(data, LayerKind.RAW, Mode.TEXT, false, 0, 0, true);
+                    continue;
+                }
+                try {
+                    w.layer(data, LayerKind.RAW, Mode.TEXT, false, 0, 0, true);
+                } catch (SanitizeException e) {
+                    // Nothing of an omitted member reaches the output, so what made it omittable (a broken archive
+                    // inside, say) does not end the run; but its words must still reach the avoid set (review
+                    // M2-2-a): it is read again flat, its local entries leniently, as a leak checker reads it.
+                    if (!omittedFinding(e.code())) {
+                        throw e;
+                    }
+                    new Walk(p, sink, budget, data.length, memberHtml, pin, null).flat()
+                            .layer(data, LayerKind.RAW, Mode.TEXT, false, 0, 0, true);
+                }
+            }
+            // One walk, so one set of bounds, for all strays of this archive: a few kilobytes of overlapping headers
+            // must not buy a fresh bound per header. Repeated bodies are walked once.
+            Walk strays = new Walk(top, sink, budget, zip.length(), false, null, null);
+            z.strays(budget, strays::lenientRoom, st -> {
+                names(st.rawName(), top, sink);
+                meta(st.extra(), top, sink, budget);
+                strays.lenient(st, false, 1, 0);
+            });
+        } finally {
+            if (enter) {
+                budget.leave();
+            }
+        }
+    }
+
+    /**
+     * A member whose data the reader refused (exit 3, 4 or 5) but which the listener left out rather than ending the
+     * run (review M2-2-a): its words still join the avoid set, read as a leak checker reads a damaged entry. Its local
+     * entry is read leniently (stored bytes by the local compressed size, deflate inflated as far as it goes, as
+     * {@link ZipReader#strays} reads), and its raw data bytes are read as a layer of their own (text readings when
+     * text, printable runs when binary). Neither reading opens an archive, so nothing in it can end the run but a
+     * limit.
+     */
+    private void unreadable(Blob zip, ZipMember m, int part, LayerSink sink, Budget budget)
+            throws SanitizeException, IOException {
+        byte[] h = zip.read(m.localOffset(), ZipDirectory.LOCAL_SIZE);
+        if (h.length < ZipDirectory.LOCAL_SIZE) {
+            return;
+        }
+        long start = m.localOffset() + ZipDirectory.LOCAL_SIZE + ZipDirectory.u16(h, 26) + ZipDirectory.u16(h, 28);
+        long end = Math.min(Math.min(start + m.compressedSize(), m.nextStart()), zip.length());
+        long n = Math.min(Math.max(0, end - start), MAX_MEMBER_BYTES);
+        Walk w = new Walk(part, sink, budget, Math.max(n, m.size() > MAX_MEMBER_BYTES ? 0 : m.size()), false, null,
+                null).flat();
+        ZipReader.localEntries(zip, m.localOffset(), m.localOffset() + 4, budget, w::lenientRoom,
+                st -> w.lenient(st, false, 1, 0));
+        if (n > 0) {
+            byte[] raw = zip.read(start, (int) n);
+            budget.decoded(raw.length);
+            w.layer(raw, LayerKind.RAW, Mode.PLAIN, false, 1, 0, false);
+        }
+    }
+
+    /** A member name, read as a leak checker reads one: UTF-8 (damage as U+FFFD) and code page 437. */
+    private static void names(byte[] raw, int part, LayerSink sink) {
+        if (raw.length == 0) {
+            return;
+        }
+        String utf8 = new String(raw, StandardCharsets.UTF_8);
+        String cp437 = new String(raw, ZipReader.CP437);
+        sink.text(utf8, LayerKind.NAME, part, 0);
+        if (!cp437.equals(utf8)) {
+            sink.text(cp437, LayerKind.NAME, part, 0);
+        }
+    }
+
+    /**
+     * A comment or extra field on its own: every text reading, and printable runs when it looks binary. Text
+     * readings even of a binary-looking field, because a leak checker may read it as text inside the joined layer
+     * ({@link Joined}) when that is too large to build here.
+     */
+    private void meta(byte[] d, int part, LayerSink sink, Budget budget) throws SanitizeException {
+        if (d.length == 0) {
+            return;
+        }
+        new Walk(part, sink, budget, d.length, false, null, null).layer(d, LayerKind.META, Mode.TEXT, false, 1, 0, false);
+    }
+
+    /**
+     * The archive's comments and extra fields as one layer, the way the gate's walker builds it: the archive comment,
+     * then each directory entry's comment and extra field, then the extra field of every local header found in the
+     * file, joined by line feeds (empty ones left out). Whether that layer is text is decided by its head, so a text
+     * comment makes the short words of a binary extra field count. Built up to {@value #MAX_BYTES} bytes; beyond
+     * that the per-field readings ({@link #meta}) stand alone, and the residue is a joined layer that a leak checker
+     * would read as Latin-1 or UTF-16 as a whole.
+     */
+    private final class Joined {
+        static final int MAX_BYTES = 16 * 1024 * 1024;
+        static final int MAX_HEADERS = 65536;
+        private final java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        private boolean overflow;
+
+        void add(byte[] field) {
+            if (field.length == 0 || overflow) {
+                return;
+            }
+            if (out.size() + 1L + field.length > MAX_BYTES) {
+                overflow = true;
+                return;
+            }
+            if (out.size() > 0) {
+                out.write('\n');
+            }
+            out.writeBytes(field);
+        }
+
+        void walk(int part, LayerSink sink, Budget budget) throws SanitizeException {
+            if (overflow || out.size() == 0) {
+                return;
+            }
+            byte[] d = out.toByteArray();
+            new Walk(part, sink, budget, d.length, false, null, null).layer(d, LayerKind.META, Mode.TEXT, false, 1, 0, false);
+        }
+    }
+
+    /** Without a {@link Members} listener: a member is HTML when its extension says so. */
+    private static boolean htmlName(String name) {
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        return n.endsWith(".htm") || n.endsWith(".html") || n.endsWith(".xhtml");
+    }
+
+    /** An output stream into an array of exactly the size a member's directory entry claims (the reader checks it). */
+    private static final class Exact extends java.io.OutputStream {
+        private final byte[] buf;
+        private int n;
+
+        Exact(long size, int index) throws SanitizeException {
+            if (size > MAX_MEMBER_BYTES) {
+                throw new SanitizeException(ExitCode.RESOURCE_LIMIT, LogCode.LIMIT_MEMBER_SIZE, index);
+            }
+            buf = new byte[(int) size];
+        }
+
+        @Override
+        public void write(int b) {
+            buf[n++] = (byte) b;
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            System.arraycopy(b, off, buf, n, len);
+            n += len;
+        }
+
+        byte[] data() {
+            return n == buf.length ? buf : java.util.Arrays.copyOf(buf, n);
+        }
     }
 
     /** One walk over one part. */
@@ -195,8 +569,19 @@ public final class LayerWalker {
         /** The part's own legacy encoding, if any: also applied to every layer decoded from it but base64. */
         private TextCodec.Encoding codec;
         private final Set<LineHash> lineHashes = new HashSet<>();
+        /** Whether this part is HTML, and the encoding pass 1 found for it (pass 3 only). */
+        private final boolean partHtml;
+        private final TextCodec.Encoding partPinned;
+        /** The archive member this walk reads, when it lies on a chain of archives from the input down. */
+        private final MemberPath memberPath;
+        /** Never open an archive: read its local entries leniently instead (a member left out, review M2-2-a). */
+        private boolean flat;
 
-        Walk(int part, LayerSink sink, Budget budget, long partLength) {
+        Walk(int part, LayerSink sink, Budget budget, long partLength, boolean partHtml, TextCodec.Encoding partPinned,
+             MemberPath memberPath) {
+            this.partHtml = partHtml;
+            this.partPinned = partPinned;
+            this.memberPath = memberPath;
             this.part = part;
             this.sink = sink;
             this.budget = budget;
@@ -207,6 +592,12 @@ public final class LayerWalker {
             } catch (NoSuchAlgorithmException e) {
                 throw new IllegalStateException("SHA-256 missing", e);
             }
+        }
+
+        /** This walk, reading archives flat ({@link #flat}). */
+        Walk flat() {
+            flat = true;
+            return this;
         }
 
         /**
@@ -229,15 +620,28 @@ public final class LayerWalker {
                     throw new SanitizeException(ExitCode.RESOURCE_LIMIT, LogCode.LIMIT_LAYERS, part, layers);
                 }
             }
-            if (Bytes.zipSignature(d)) {
-                throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.WALK_CONTAINER_NOT_BUILT, part);
-            }
             budget.tick();
+            if (!flat && ZipReader.container(d)) {
+                // A container's content is its members; its own bytes are compressed noise plus their names.
+                try {
+                    archive(Blob.of(d), part, sink, budget, true, depth == 0 ? memberPath : null);
+                } catch (IOException e) {
+                    throw new IllegalStateException("memory blob", e);
+                }
+                return;
+            }
             read(d, kind, mode, viaBase64, depth == 0, origin, aligned);
             if (depth >= MAX_DEPTH || d.length > MAX_DERIVE) {
                 return;
             }
             int next = depth + 1;
+            boolean locals = Bytes.localHeader(d);
+            if (flat && locals) {
+                // An archive read flat is its local entries, as a leak checker falls back to reading a broken one;
+                // read before the UTF-16 test, which compressed bytes can pass and which ends the derivations.
+                localEntries(d, viaBase64, next, origin);
+                locals = false;
+            }
             byte[] wide = Decoders.utf16(d);
             if (wide != null) {
                 child(wide, LayerKind.UTF16, mode, viaBase64, next, origin);
@@ -271,8 +675,26 @@ public final class LayerWalker {
             if (bsl != null) {
                 child(bsl, LayerKind.BACKSLASH, mode, viaBase64, next, origin);
             }
+            if (locals) {
+                // Local entries of an archive embedded at some offset (or a stray header): read leniently, as a leak
+                // checker scans for them. They only add words to the avoid set.
+                localEntries(d, viaBase64, next, origin);
+            }
             for (Decoders.Decoded r = Decoders.nextBase64Run(d, 0); r != null; r = Decoders.nextBase64Run(d, r.end())) {
                 child(r.data(), LayerKind.BASE64, encoded, true, next, aligned ? r.start() : origin);
+            }
+        }
+
+        /** Every local entry in {@code d}, read leniently with its name and extra field. */
+        private void localEntries(byte[] d, boolean viaBase64, int next, long origin) throws SanitizeException {
+            try {
+                ZipReader.localEntries(Blob.of(d), 0, d.length, budget, this::lenientRoom, st -> {
+                    names(st.rawName(), part, sink);
+                    meta(st.extra(), part, sink, budget);
+                    lenient(st, viaBase64, next, origin);
+                });
+            } catch (IOException e) {
+                throw new IllegalStateException("memory blob", e);
             }
         }
 
@@ -297,6 +719,26 @@ public final class LayerWalker {
             return Math.min(derivedCap - derivedBytes, workCap - work);
         }
 
+        /** How much one more leniently read local entry's body may hold: this walk's room and the run's. */
+        long lenientRoom() {
+            return Math.max(0, Math.min(room(), MAX_LENIENT - lenientBytes));
+        }
+
+        /**
+         * A leniently read local entry's body: charged to this walk's work and to the run's lenient bytes, then read
+         * as a layer. A body cut short by either bound, the run's lenient bytes past {@link #MAX_LENIENT} or its
+         * lenient entries past {@link #MAX_LENIENT_ENTRIES} end the run with exit 8 rather than reading less.
+         */
+        void lenient(ZipReader.Stray st, boolean viaBase64, int depth, long origin) throws SanitizeException {
+            int n = st.body().length;
+            lenientBytes += n;
+            charge(n);
+            if (st.cut() || lenientBytes > MAX_LENIENT || ++lenientEntries > MAX_LENIENT_ENTRIES) {
+                throw new SanitizeException(ExitCode.RESOURCE_LIMIT, LogCode.LIMIT_LAYERS, part, layers);
+            }
+            layer(st.body(), LayerKind.INFLATED, Mode.PLAIN, viaBase64, depth, origin, false);
+        }
+
         /**
          * How much a stream may inflate to: what is left under both bounds, at most {@link Decoders#MAX_INFLATED}.
          * Inflation stops there, so a bomb never takes more memory or time than the bounds.
@@ -316,6 +758,7 @@ public final class LayerWalker {
             }
             boolean bounded = room() <= Decoders.MAX_INFLATED;
             charge(z.data().length);
+            budget.decoded(z.data().length);
             if (z.more() && bounded) {
                 throw new SanitizeException(ExitCode.RESOURCE_LIMIT, LogCode.LIMIT_LAYERS, part, layers);
             }
@@ -339,7 +782,10 @@ public final class LayerWalker {
                 return;
             }
             if (mode == Mode.TEXT || !binary) {
-                TextCodec.Encoding enc = top ? topEncoding(d) : EncodingDetector.detect(d, html);
+                TextCodec.Encoding enc = top ? encoding(d, partHtml, partPinned) : EncodingDetector.detect(d, partHtml);
+                if (top && recorder != null && memberPath != null) {
+                    recorder.reading(memberPath, new MemberReading(partHtml, enc));
+                }
                 if (top && enc.legacy().isPresent()) {
                     sink.legacy(enc.charset());
                     codec = new TextCodec.Encoding(enc.form(), enc.charset(), 0, enc.step());
