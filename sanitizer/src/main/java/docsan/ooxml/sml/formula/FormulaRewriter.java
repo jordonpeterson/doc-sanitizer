@@ -475,7 +475,9 @@ public final class FormulaRewriter implements ValueRewriter.KindRewriter {
 
         private void bracket() throws Unreadable {
             Matcher m = BOOK.matcher(s).region(i, n);
-            if (m.lookingAt() && m.end() < n && (s.charAt(m.end()) == '!' || wordStart(s.codePointAt(m.end())))) {
+            // [1]Sheet!, [1]!Name, and (review M4-4-b) [1]'Sheet name'!: the book index outside the quotes
+            if (m.lookingAt() && m.end() < n && (s.charAt(m.end()) == '!' || s.charAt(m.end()) == '\''
+                    || wordStart(s.codePointAt(m.end())))) {
                 keep(m.group());
                 out.append(m.group());
                 i = m.end();

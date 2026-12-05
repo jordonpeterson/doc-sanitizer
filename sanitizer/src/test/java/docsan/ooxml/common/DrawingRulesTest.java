@@ -202,7 +202,10 @@ public class DrawingRulesTest {
         Check.isFalse(r.knows(null, new QName(WP, "align")), "only under its parents");
         Check.eq(List.of("style"), r.attrRule(none, new QName(V, "shape"), new QName("", "style")).args(), "style");
         Check.eq(List.of("path"), r.attrRule(none, new QName(V, "shapetype"), new QName("", "path")).args(), "path");
-        Check.eq(Kind.TEXT, r.attrRule(none, new QName(V, "shape"), new QName("", "id")).kind(), "VML ids");
+        Check.eq(Kind.KEEP_REF, r.attrRule(none, new QName(V, "shape"), new QName("", "id")).kind(),
+                "VML shape ids: Office's generated form kept, any other scrambled as text (M4-4)");
+        Check.eq(List.of("spid"), r.attrRule(none, new QName(V, "shape"), new QName("", "id")).args(), "spid");
+        Check.eq(Kind.TEXT, r.attrRule(none, new QName(V, "fill"), new QName("", "id")).kind(), "other VML ids");
         Check.eq(Kind.KEEP_INT, r.textRule(none, new QName(X, "Row")).kind(), "x:Row");
         Check.eq(Kind.FORMULA, r.textRule(none, new QName(X, "FmlaLink")).kind(), "x:FmlaLink");
         Check.eq(Kind.KEEP_ENUM, r.attrRule(none, new QName(X, "ClientData"), new QName("", "ObjectType")).kind(),
@@ -399,7 +402,9 @@ public class DrawingRulesTest {
         Check.eq("Note", attr(o, "x:ClientData", "ObjectType"), "object type kept");
         Check.eq("#" + attr(o, "v:shapetype", "id"), attr(o, "v:shape", "type"),
                 "an id and the reference to it are scrambled the same way");
-        Check.isFalse(attr(o, "v:shape", "id").equals("_x0000_s1025"), "ids scrambled");
+        // review M4-4-a: Office's generated shape ids are application numbers that controls, objects and o:idmap
+        // tie to; kept (Keep.vmlShapeId)
+        Check.eq("_x0000_s1025", attr(o, "v:shape", "id"), "an Office shape id kept");
         Check.isTrue(out.kept().count("VML_STYLE") > 10, "VML values recorded as kept");
 
         for (String bad : List.of("<x:FmlaLink>$A$1</x:FmlaLink>", "<x:FmlaMacro>[0]!Gorsemoor</x:FmlaMacro>")) {

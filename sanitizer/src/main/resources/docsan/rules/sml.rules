@@ -635,7 +635,7 @@ element x:comment
 attr x:comment ref KEEP_REF cell   # x:ST_Ref
 attr x:comment authorId KEEP_INT 0..4294967295   # xsd:unsignedInt
 attr x:comment guid IDENT guid   # s:ST_Guid
-attr x:comment shapeId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:comment shapeId TEXT   # xsd:unsignedInt: the number of the VML shape (Part 1, comment): kept when a VML part of the sheet keeps the shape id _x0000_s<n> with that number (docsan.ooxml.sml.SmlVisitor, vml.rules KEEP_REF spid), otherwise scrambled as the digit unit of a scrambled id is (M4-4)
 
 # x:commentList: x:CT_CommentList
 element x:commentList
@@ -709,7 +709,7 @@ attr x:consolidation autoPage KEEP_BOOL   # xsd:boolean
 
 # x:control: x:CT_Control
 element x:control
-attr x:control shapeId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:control shapeId TEXT   # xsd:unsignedInt: the number of the VML shape (Part 1, control): kept when a VML part of the sheet keeps the shape id _x0000_s<n> with that number (docsan.ooxml.sml.SmlVisitor, vml.rules KEEP_REF spid), otherwise scrambled as the digit unit of a scrambled id is (M4-4)
 attr x:control r:id KEEP_REF rel   # r:ST_RelationshipId
 attr x:control name TEXT   # xsd:string
 
@@ -847,7 +847,7 @@ attr x:dataFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
 # x:dataRef: x:CT_DataRef
 element x:dataRef
 attr x:dataRef ref KEEP_REF cell   # x:ST_Ref
-attr x:dataRef name TEXT   # s:ST_Xstring
+attr x:dataRef name FORMULA   # s:ST_Xstring: the defined name a consolidation reads (Part 1, dataRef), mapped as a formula naming it does (M4-4)
 attr x:dataRef sheet NAME sheet   # s:ST_Xstring: the name of a sheet a consolidation reads (Part 1, dataRef)
 attr x:dataRef r:id KEEP_REF rel   # r:ST_RelationshipId
 
@@ -908,7 +908,7 @@ element x:ddeItems
 # x:ddeLink: x:CT_DdeLink
 element x:ddeLink
 attr x:ddeLink ddeService TEXT   # s:ST_Xstring
-attr x:ddeLink ddeTopic TEXT   # s:ST_Xstring
+attr x:ddeLink ddeTopic PATH   # s:ST_Xstring: the DDE topic, for Excel and Word the linked file's path (Part 1, ddeLink; M4-4)
 
 # x:definedName: x:CT_DefinedName, x:CT_ExternalDefinedName; the types differ by parent, so it is declared under each parent
 element x:definedNames/x:definedName FORMULA   # x:ST_Formula
@@ -927,6 +927,8 @@ attr x:definedNames/x:definedName functionGroupId KEEP_INT 0..4294967295   # xsd
 attr x:definedNames/x:definedName shortcutKey TEXT   # s:ST_Xstring
 attr x:definedNames/x:definedName publishToServer KEEP_BOOL   # xsd:boolean
 attr x:definedNames/x:definedName workbookParameter KEEP_BOOL   # xsd:boolean
+attr x:definedNames/x:definedName refersTo FORMULA   # s:ST_Xstring: the formula of an external workbook's defined name (x:CT_ExternalDefinedName, Part 1, definedName in externalLink; M4-4)
+attr x:definedNames/x:definedName sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_ExternalDefinedName)
 
 # x:definedNames: x:CT_DefinedNames, x:CT_ExternalDefinedNames
 element x:definedNames
@@ -1651,7 +1653,7 @@ attr x:oleObject dvAspect KEEP_ENUM sml.x.ST_DvAspect   # x:ST_DvAspect
 attr x:oleObject link FORMULA   # s:ST_Xstring: the link formula of a linked object (Part 1, oleObject; built in M4-2)
 attr x:oleObject oleUpdate KEEP_ENUM sml.x.ST_OleUpdate   # x:ST_OleUpdate
 attr x:oleObject autoLoad KEEP_BOOL   # xsd:boolean
-attr x:oleObject shapeId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:oleObject shapeId TEXT   # xsd:unsignedInt: the number of the VML shape (Part 1, oleObject): kept when a VML part of the sheet keeps the shape id _x0000_s<n> with that number (docsan.ooxml.sml.SmlVisitor, vml.rules KEEP_REF spid), otherwise scrambled as the digit unit of a scrambled id is (M4-4)
 attr x:oleObject r:id KEEP_REF rel   # r:ST_RelationshipId
 
 # x:oleObjects: x:CT_OleObjects
@@ -1924,7 +1926,7 @@ attr x:pivotSelection r:id KEEP_REF rel   # r:ST_RelationshipId
 
 # x:pivotTableDefinition: x:CT_pivotTableDefinition
 element x:pivotTableDefinition
-attr x:pivotTableDefinition name TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition name NAME pivot-table   # s:ST_Xstring: the pivot table's name (Part 1, pivotTableDefinition), unique in its sheet; slicer caches name the pivot tables they filter by it (M4-4)
 attr x:pivotTableDefinition cacheId KEEP_INT 0..4294967295   # xsd:unsignedInt
 attr x:pivotTableDefinition dataOnRows KEEP_BOOL   # xsd:boolean
 attr x:pivotTableDefinition dataPosition KEEP_INT 0..4294967295   # xsd:unsignedInt
@@ -2039,7 +2041,7 @@ attr x:queryCache count KEEP_INT 0..4294967295   # xsd:unsignedInt
 
 # x:queryTable: x:CT_QueryTable
 element x:queryTable
-attr x:queryTable name TEXT   # s:ST_Xstring
+attr x:queryTable name NAME defined-name   # s:ST_Xstring: Excel names the defined name over a query table's range after the query table (Part 1, queryTable), so both map alike (M4-4)
 attr x:queryTable headers KEEP_BOOL   # xsd:boolean
 attr x:queryTable rowNumbers KEEP_BOOL   # xsd:boolean
 attr x:queryTable disableRefresh KEEP_BOOL   # xsd:boolean
@@ -2135,7 +2137,7 @@ attr x:rangeSet i2 KEEP_INT 0..4294967295   # xsd:unsignedInt
 attr x:rangeSet i3 KEEP_INT 0..4294967295   # xsd:unsignedInt
 attr x:rangeSet i4 KEEP_INT 0..4294967295   # xsd:unsignedInt
 attr x:rangeSet ref KEEP_REF cell   # x:ST_Ref
-attr x:rangeSet name TEXT   # s:ST_Xstring
+attr x:rangeSet name FORMULA   # s:ST_Xstring: the defined name a consolidation range reads (Part 1, rangeSet), mapped as a formula naming it does (M4-4)
 attr x:rangeSet sheet NAME sheet   # s:ST_Xstring: the name of a sheet a consolidation range reads (Part 1, rangeSet)
 attr x:rangeSet r:id KEEP_REF rel   # r:ST_RelationshipId
 
@@ -2929,6 +2931,7 @@ attr x:workbook conformance KEEP_ENUM sml.s.ST_ConformanceClass   # s:ST_Conform
 # x:workbookPr: x:CT_WorkbookPr
 element x:workbookPr
 attr x:workbookPr date1904 KEEP_BOOL   # xsd:boolean
+attr x:workbookPr dateCompatibility KEEP_BOOL   # xsd:boolean: whether dates before 1900-03-01 follow the 1900 leap-year rule; CT_WorkbookPr of ISO/IEC 29500-1:2016 transitional (18.2.28), which LibreOffice writes (M4-4)
 attr x:workbookPr showObjects KEEP_ENUM sml.x.ST_Objects   # x:ST_Objects
 attr x:workbookPr showBorderUnselectedTables KEEP_BOOL   # xsd:boolean
 attr x:workbookPr filterPrivacy KEEP_BOOL   # xsd:boolean
@@ -2987,7 +2990,7 @@ element x:worksheet
 # x:worksheetSource: x:CT_WorksheetSource
 element x:worksheetSource
 attr x:worksheetSource ref KEEP_REF cell   # x:ST_Ref
-attr x:worksheetSource name TEXT   # s:ST_Xstring
+attr x:worksheetSource name FORMULA   # s:ST_Xstring: the defined name or table a pivot cache reads (Part 1, worksheetSource), mapped as a formula naming it does (M4-4)
 attr x:worksheetSource sheet NAME sheet   # s:ST_Xstring: the name of the sheet a pivot cache reads (Part 1, worksheetSource)
 attr x:worksheetSource r:id KEEP_REF rel   # r:ST_RelationshipId
 

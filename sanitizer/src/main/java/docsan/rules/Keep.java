@@ -370,6 +370,23 @@ public final class Keep {
         return r >= 1 && r <= MAX_ROW;
     }
 
+    /** Office's VML shape ids: {@code _x0000_}, a type letter, the shape's number (added in M4-4). */
+    private static final Pattern VML_SHAPE_ID = Pattern.compile("_x0000_[sti](0|[1-9][0-9]{0,5})");
+
+    /**
+     * A VML shape id as Office writes it (added in M4-4): {@code _x0000_} (the escaped NUL Office prefixes its
+     * generated ids with), {@code s} for a shape, {@code t} for a shape type, {@code i} for Word's inline objects, and
+     * the shape's number in canonical form, at most six digits (review M4-4-c: Office numbers shapes block * 1024 +
+     * n, so six digits cover 976 blocks; a longer run would be kept as a number token). The number is assigned by the application in
+     * the blocks of 1024 a drawing's {@code o:idmap} lists ([MS-ODRAW] 2.2.2 OfficeArtFDGG: shape ids by cluster;
+     * ECMA-376 Part 4, idmap), and a worksheet's control, OLE object and comment name the shape by it
+     * ({@code shapeId}, Part 1, 18.3.1.19, 18.3.1.59): structure, not content (PLAN.md 3i "Internal references").
+     * Any other id is scrambled as text.
+     */
+    public static boolean vmlShapeId(String v) {
+        return VML_SHAPE_ID.matcher(v).matches();
+    }
+
     /**
      * An index or id the application assigns: an integer of the schemas' 32-bit types, {@code ST_DecimalNumber}
      * ({@code xsd:int}) and {@code ST_UnsignedDecimalNumber} / {@code xsd:unsignedInt}, so within

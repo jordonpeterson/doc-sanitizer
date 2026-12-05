@@ -15,10 +15,12 @@ import docsan.rules.Kind;
 import docsan.rules.RuleSet;
 import docsan.rules.RuleVisitor;
 import docsan.rules.ValueRewriter;
+import docsan.url.FilePaths;
 import docsan.xml.XmlRewriter;
 
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -54,7 +56,11 @@ import java.util.Set;
  *   <li>threaded comments and persons (M4-3, {@code smltc.rules}): names and user ids {@code NAME author}, GUIDs
  *       regenerated consistently, dates shifted, text as text;</li>
  *   <li>tables (M4-3): table names drawn by {@link WorkbookIndex#tableName} before any part uses them, the same
- *       case-insensitively in formulas; column names and totals labels as text, the same as the header cells.</li>
+ *       case-insensitively in formulas; column names and totals labels as text, the same as the header cells;</li>
+ *   <li>pivot cache definitions and records, external links (M4-4): by {@link CacheVisitor}, so every cached copy
+ *       maps as the cell it copies; pivot tables, connections and query tables (M4-4) by their rules (pivot table
+ *       names {@code NAME pivot-table}, query table names as their defined names, connection strings and commands as
+ *       text, file paths by {@code PATH}, {@link FilePaths}).</li>
  * </ul>
  * Report handler id {@code file.text}, action {@code scrambled}.
  */
@@ -85,6 +91,13 @@ public final class SmlParts implements PartHandler {
         s.add(WorkbookIndex.TABLE_TYPE);
         s.add("application/vnd.ms-excel.threadedcomments+xml");
         s.add("application/vnd.ms-excel.person+xml");
+        // M4-4: pivot caches and tables, external links, connections and query tables (ECMA-376 Part 1, 12.3)
+        s.add(CacheVisitor.DEFINITION_TYPE);
+        s.add(CacheVisitor.RECORDS_TYPE);
+        s.add(CacheVisitor.EXTERNAL_LINK_TYPE);
+        s.add(SML + "pivottable+xml");
+        s.add(SML + "connections+xml");
+        s.add(SML + "querytable+xml");
         return Set.copyOf(s);
     }
 
@@ -109,13 +122,27 @@ public final class SmlParts implements PartHandler {
         ValueRewriter v = values(ctx, plan);
         WorkbookIndex book = WorkbookIndex.of(plan, ctx, v);
         OpcPackage.Member m = plan.pkg().part(part);
-        boolean sheet = m != null && ContentTypes.mediaType(m.contentType()).equals(WORKSHEET);
+        String type = m == null ? "" : ContentTypes.mediaType(m.contentType());
         FormulaRewriter formulas = FormulaRewriter.of(plan, v, ctx.kept(), book);
-        RuleVisitor visitor = sheet
-                ? new SheetVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx), id -> plan.relationshipId(part, id),
-                        book, formulas)
-                : new SmlVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx), id -> plan.relationshipId(part, id),
-                        formulas);
+        CacheVisitor.Form cache = CacheVisitor.formOf(type);
+        RuleVisitor visitor;
+        if (type.equals(WORKSHEET)) {
+            visitor = new SheetVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
+                    id -> plan.relationshipId(part, id), book, formulas);
+        } else if (cache != null) {
+            List<Boolean> dates = cache == CacheVisitor.Form.RECORDS
+                    ? CacheVisitor.recordDates(plan, part, book, ctx.budget()) : List.of();
+            List<java.util.Set<String>> numbers = cache == CacheVisitor.Form.DEFINITION
+                    ? CacheVisitor.fieldNumbers(plan, part, ctx.budget()) : List.of();
+            visitor = new CacheVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
+                    id -> plan.relationshipId(part, id), formulas, book, cache, dates, numbers);
+        } else {
+            visitor = new SmlVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
+                    id -> plan.relationshipId(part, id), formulas, book);
+        }
+        if (visitor instanceof SmlVisitor sv && (type.equals(WORKSHEET) || type.equals(SML + "comments+xml"))) {
+            sv.keptShapes(shapeNumbers(plan, part, type.equals(WORKSHEET), ctx.budget()), ctx.kept());
+        }
         return Blob.of(XmlRewriter.rewrite(in.bytes(), visitor, ctx.budget()).bytes());
     }
 
@@ -138,7 +165,61 @@ public final class SmlParts implements PartHandler {
         v.plug(Kind.FORMULA, FormulaRewriter.of(plan, v, ctx.kept(), book));
         v.plug(Kind.NUMFMT, new FormatCodes(v.engine(), ctx.kept()));
         v.plug(Kind.HEADER_FOOTER, new HeaderFooterCodes(v.engine(), ctx.kept()));
+        FilePaths paths = new FilePaths(v.engine(), ctx.kept());
+        v.plug(Kind.PATH, (rule, value, scope) -> paths.rewrite(value));
         return v;
+    }
+
+    private static final String VML_TYPE = "application/vnd.openxmlformats-officedocument.vmldrawing";
+
+    /**
+     * The VML shape numbers the sheet of {@code part} keeps (review M4-4-c, {@link docsan.rules.VmlShapeIds#keptNumbers}):
+     * those of the VML parts the worksheet's relationships point at; for a comments part, those of every worksheet
+     * whose relationships point at it.
+     */
+    static Set<String> shapeNumbers(PackagePlan plan, PartName part, boolean worksheet, docsan.core.Budget budget)
+            throws SanitizeException, IOException {
+        List<PartName> sheets = new java.util.ArrayList<>();
+        if (worksheet) {
+            sheets.add(part);
+        } else {
+            OpcPackage.Member self = plan.pkg().part(part);
+            for (OpcPackage.Member m : plan.pkg().members()) {
+                if (m.kind() == OpcPackage.Kind.PART && ContentTypes.mediaType(m.contentType()).equals(WORKSHEET)
+                        && pointsAt(plan, m.name(), self)) {
+                    sheets.add(m.name());
+                }
+            }
+        }
+        Set<String> out = new java.util.LinkedHashSet<>();
+        for (PartName sheet : sheets) {
+            docsan.opc.Relationships rels = plan.pkg().relationshipsOf(sheet);
+            for (docsan.opc.Relationships.Relationship r : rels == null
+                    ? List.<docsan.opc.Relationships.Relationship>of() : rels.list()) {
+                OpcPackage.Member t = r.external() ? null : plan.pkg().target(r.resolved());
+                if (t != null && ContentTypes.mediaType(t.contentType()).equals(VML_TYPE)) {
+                    Blob b = plan.read(t);
+                    if (b != null) {
+                        out.addAll(docsan.rules.VmlShapeIds.keptNumbers(b.bytes(), budget));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean pointsAt(PackagePlan plan, PartName source, OpcPackage.Member target) {
+        docsan.opc.Relationships rels = plan.pkg().relationshipsOf(source);
+        if (rels == null || target == null) {
+            return false;
+        }
+        for (docsan.opc.Relationships.Relationship r : rels.list()) {
+            OpcPackage.Member t = r.external() ? null : plan.pkg().target(r.resolved());
+            if (t != null && t.index() == target.index()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

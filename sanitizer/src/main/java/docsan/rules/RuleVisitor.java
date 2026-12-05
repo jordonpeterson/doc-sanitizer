@@ -122,7 +122,9 @@ public class RuleVisitor implements XmlVisitor {
             throws SanitizeException, IOException {
         RuleVisitor v = new RuleVisitor(rules, ValueRewriter.of(ctx, plan), ctx.kept(), policy(ctx),
                 id -> plan.relationshipId(part, id));
-        return Blob.of(XmlRewriter.rewrite(in.bytes(), v, ctx.budget()).bytes());
+        byte[] bytes = in.bytes();
+        v.shapeIdBlocks(bytes, ctx.budget());
+        return Blob.of(XmlRewriter.rewrite(bytes, v, ctx.budget()).bytes());
     }
 
     // ---- lookups handlers may refine --------------------------------------------------------------------------------
@@ -242,7 +244,20 @@ public class RuleVisitor implements XmlVisitor {
     }
 
     private ValueRewriter.Scope scope(ElementPath path) {
-        return new ValueRewriter.Scope(path.namespaces()::uri, relationships, rules::knowsName);
+        return new ValueRewriter.Scope(path.namespaces()::uri, relationships, rules::knowsName, shapeIds);
+    }
+
+    /** Which Office VML shape ids this part keeps beyond their form; null: the part has no {@code o:idmap}. */
+    private java.util.function.Predicate<String> shapeIds;
+
+    /**
+     * Added in M4-4 (review M4-4-c): reads the {@code o:idmap} blocks of the part {@code part} before it is rewritten
+     * ({@link VmlShapeIds#idmap}), so a shape id of Office's form is kept only when its block is listed there.
+     */
+    public RuleVisitor shapeIdBlocks(byte[] part, docsan.core.Budget budget) throws SanitizeException {
+        Set<Long> blocks = VmlShapeIds.idmap(part, budget);
+        shapeIds = blocks == null ? null : id -> VmlShapeIds.inBlocks(id, blocks);
+        return this;
     }
 
     @Override

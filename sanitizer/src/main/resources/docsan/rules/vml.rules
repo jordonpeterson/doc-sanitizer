@@ -35,7 +35,15 @@ format 1
 #                                                                scrambled the same way, so they still match;
 #                                                                except the built-in shape types (_x0000_t0 to
 #                                                                _x0000_t202) in v:shapetype/@id and v:shape/@type,
-#                                                                kept on both sides (review M4-1-b)
+#                                                                kept on both sides (review M4-1-b), and the shape
+#                                                                ids Office generates (below)
+#   shape ids in Office's generated form (_x0000_s1025) in a shape's id and o:spid and an OLE object's ShapeID
+#                                                                KEEP_REF spid (M4-4): the number is assigned by the
+#                                                                application in the 1024-blocks o:idmap lists, and
+#                                                                worksheets (control, oleObject, comment shapeId),
+#                                                                Word (w:control, w:objectEmbed shapeId) and the
+#                                                                mso-next-textbox style name the shape by it; any
+#                                                                other id is TEXT as above
 #   OLE ProgIDs (o:OLEObject/@ProgID)                            KEEP_ENUM ole.progid (review M4-1-b)
 # A VML_STYLE value that does not pass its grammar's check is scrambled as text, never kept (PLAN.md 2.7).
 
@@ -149,7 +157,7 @@ vocab vml.w10.ST_VerticalAnchor margin page text line
 
 # v:arc: v:CT_Arc
 element v:arc
-attr v:arc id TEXT   # xsd:string
+attr v:arc id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:arc style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:arc href URL   # xsd:string holding a URL
 attr v:arc target TEXT   # xsd:string
@@ -160,7 +168,7 @@ attr v:arc coordsize VML_STYLE numbers   # xsd:string holding a VML number list 
 attr v:arc coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:arc wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:arc print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:arc o:spid TEXT   # xsd:string
+attr v:arc o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:arc o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:arc o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:arc o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -217,7 +225,7 @@ attr v:background o:targetscreensize KEEP_ENUM vml.o.ST_ScreenSize   # o:ST_Scre
 
 # v:curve: v:CT_Curve
 element v:curve
-attr v:curve id TEXT   # xsd:string
+attr v:curve id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:curve style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:curve href URL   # xsd:string holding a URL
 attr v:curve target TEXT   # xsd:string
@@ -228,7 +236,7 @@ attr v:curve coordsize VML_STYLE numbers   # xsd:string holding a VML number lis
 attr v:curve coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:curve wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:curve print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:curve o:spid TEXT   # xsd:string
+attr v:curve o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:curve o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:curve o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:curve o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -314,7 +322,7 @@ element v:formulas
 
 # v:group: v:CT_Group
 element v:group
-attr v:group id TEXT   # xsd:string
+attr v:group id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:group style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:group href URL   # xsd:string holding a URL
 attr v:group target TEXT   # xsd:string
@@ -325,7 +333,7 @@ attr v:group coordsize VML_STYLE numbers   # xsd:string holding a VML number lis
 attr v:group coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:group wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:group print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:group o:spid TEXT   # xsd:string
+attr v:group o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:group o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:group o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:group o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -371,7 +379,7 @@ element v:handles
 
 # v:image: v:CT_Image
 element v:image
-attr v:image id TEXT   # xsd:string
+attr v:image id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:image style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:image href URL   # xsd:string holding a URL
 attr v:image target TEXT   # xsd:string
@@ -382,7 +390,7 @@ attr v:image coordsize VML_STYLE numbers   # xsd:string holding a VML number lis
 attr v:image coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:image wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:image print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:image o:spid TEXT   # xsd:string
+attr v:image o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:image o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:image o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:image o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -464,7 +472,7 @@ attr v:imagedata r:href KEEP_REF rel   # r:ST_RelationshipId
 
 # v:line: v:CT_Line
 element v:line
-attr v:line id TEXT   # xsd:string
+attr v:line id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:line style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:line href URL   # xsd:string holding a URL
 attr v:line target TEXT   # xsd:string
@@ -475,7 +483,7 @@ attr v:line coordsize VML_STYLE numbers   # xsd:string holding a VML number list
 attr v:line coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:line wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:line print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:line o:spid TEXT   # xsd:string
+attr v:line o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:line o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:line o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:line o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -522,7 +530,7 @@ attr v:line to VML_STYLE numbers   # xsd:string holding a VML number list (numbe
 
 # v:oval: v:CT_Oval
 element v:oval
-attr v:oval id TEXT   # xsd:string
+attr v:oval id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:oval style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:oval href URL   # xsd:string holding a URL
 attr v:oval target TEXT   # xsd:string
@@ -533,7 +541,7 @@ attr v:oval coordsize VML_STYLE numbers   # xsd:string holding a VML number list
 attr v:oval coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:oval wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:oval print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:oval o:spid TEXT   # xsd:string
+attr v:oval o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:oval o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:oval o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:oval o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -596,7 +604,7 @@ attr v:path o:extrusionok KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 
 # v:polyline: v:CT_PolyLine
 element v:polyline
-attr v:polyline id TEXT   # xsd:string
+attr v:polyline id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:polyline style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:polyline href URL   # xsd:string holding a URL
 attr v:polyline target TEXT   # xsd:string
@@ -607,7 +615,7 @@ attr v:polyline coordsize VML_STYLE numbers   # xsd:string holding a VML number 
 attr v:polyline coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:polyline wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:polyline print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:polyline o:spid TEXT   # xsd:string
+attr v:polyline o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:polyline o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:polyline o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:polyline o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -653,7 +661,7 @@ attr v:polyline points VML_STYLE numbers   # xsd:string holding a VML number lis
 
 # v:rect: v:CT_Rect
 element v:rect
-attr v:rect id TEXT   # xsd:string
+attr v:rect id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:rect style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:rect href URL   # xsd:string holding a URL
 attr v:rect target TEXT   # xsd:string
@@ -664,7 +672,7 @@ attr v:rect coordsize VML_STYLE numbers   # xsd:string holding a VML number list
 attr v:rect coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:rect wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:rect print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:rect o:spid TEXT   # xsd:string
+attr v:rect o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:rect o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:rect o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:rect o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -709,7 +717,7 @@ attr v:rect o:clip KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 
 # v:roundrect: v:CT_RoundRect
 element v:roundrect
-attr v:roundrect id TEXT   # xsd:string
+attr v:roundrect id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:roundrect style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:roundrect href URL   # xsd:string holding a URL
 attr v:roundrect target TEXT   # xsd:string
@@ -720,7 +728,7 @@ attr v:roundrect coordsize VML_STYLE numbers   # xsd:string holding a VML number
 attr v:roundrect coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:roundrect wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:roundrect print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:roundrect o:spid TEXT   # xsd:string
+attr v:roundrect o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:roundrect o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:roundrect o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:roundrect o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -780,7 +788,7 @@ attr v:shadow matrix VML_STYLE numbers   # xsd:string holding a VML number list 
 
 # v:shape: v:CT_Shape
 element v:shape
-attr v:shape id TEXT   # xsd:string
+attr v:shape id KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:shape style VML_STYLE style   # xsd:string holding CSS-like declarations
 attr v:shape href URL   # xsd:string holding a URL
 attr v:shape target TEXT   # xsd:string
@@ -791,7 +799,7 @@ attr v:shape coordsize VML_STYLE numbers   # xsd:string holding a VML number lis
 attr v:shape coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:shape wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:shape print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:shape o:spid TEXT   # xsd:string
+attr v:shape o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:shape o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:shape o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:shape o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -852,7 +860,7 @@ attr v:shapetype coordsize VML_STYLE numbers   # xsd:string holding a VML number
 attr v:shapetype coordorigin VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:shapetype wrapcoords VML_STYLE numbers   # xsd:string holding a VML number list (numbers, measures, @n and #n references, colours)
 attr v:shapetype print KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
-attr v:shapetype o:spid TEXT   # xsd:string
+attr v:shapetype o:spid KEEP_REF spid   # xsd:string: the shape's id; Office's generated form _x0000_s<n> kept (listed above), any other scrambled as text
 attr v:shapetype o:oned KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
 attr v:shapetype o:regroupid KEEP_INT -2147483648..2147483647   # xsd:integer; Office stores it as a 32-bit integer
 attr v:shapetype o:doubleclicknotify KEEP_ENUM vml.s.ST_TrueFalse   # s:ST_TrueFalse
@@ -962,7 +970,7 @@ element o:LockedField KEEP_ENUM vml.s.ST_TrueFalseBlank   # s:ST_TrueFalseBlank
 element o:OLEObject
 attr o:OLEObject Type KEEP_ENUM vml.o.ST_OLEType   # o:ST_OLEType
 attr o:OLEObject ProgID KEEP_ENUM ole.progid   # xsd:string: an OLE ProgID (listed above)
-attr o:OLEObject ShapeID TEXT   # xsd:string
+attr o:OLEObject ShapeID KEEP_REF spid   # xsd:string: the id of the object's shape; Office's generated form kept (listed above), any other scrambled as text
 attr o:OLEObject DrawAspect KEEP_ENUM vml.o.ST_OLEDrawAspect   # o:ST_OLEDrawAspect
 attr o:OLEObject ObjectID TEXT   # xsd:string
 attr o:OLEObject r:id KEEP_REF rel   # r:ST_RelationshipId

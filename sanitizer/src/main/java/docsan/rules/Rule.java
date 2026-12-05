@@ -36,7 +36,12 @@ public record Rule(Kind kind, Set<String> vocabulary, boolean list, Long min, Lo
         /** A whitespace-separated list of cell references or ranges ({@code sqref}). */
         CELLS,
         /** An integer index or id assigned by the application ({@code w:id}, {@code s}, shape ids). */
-        INDEX
+        INDEX,
+        /**
+         * A VML shape id in Office's form ({@code _x0000_s1025}; added in M4-4): a fixed prefix and the shape's
+         * number, which the application assigns ({@link Keep#vmlShapeId}).
+         */
+        SPID
     }
 
     /** What a {@code KEEP_NS} value holds (ECMA-376 Part 3). */

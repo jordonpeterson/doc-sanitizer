@@ -570,9 +570,18 @@ public class SmlPartsTest {
                 "application/vnd.ms-excel.person+xml")) {
             Check.isTrue(r.handlerFor(type, List.of(), n) instanceof SmlParts, "claimed (M4-1, M4-3): " + type);
         }
-        for (String type : List.of(SML + "pivotCacheDefinition+xml", SML + "externalLink+xml",
-                SML + "chartsheet+xml", SML + "queryTable+xml")) {
-            Check.eq(null, r.handlerFor(type, List.of(), n), "not claimed yet (M4-4, M4-5): " + type);
+        for (String type : List.of(SML + "pivotCacheDefinition+xml", SML + "pivotCacheRecords+xml",
+                SML + "pivotTable+xml", SML + "externalLink+xml", SML + "connections+xml", SML + "queryTable+xml")) {
+            Check.isTrue(r.handlerFor(type, List.of(), n) instanceof SmlParts, "claimed (M4-4): " + type);
+        }
+        for (String type : List.of(SML + "printerSettings", "application/vnd.openxmlformats-officedocument"
+                + ".wordprocessingml.printerSettings", "application/vnd.openxmlformats-officedocument"
+                + ".presentationml.printerSettings")) {
+            Check.isTrue(r.handlerFor(type, List.of(), PartName.ofMember("xl/printerSettings/p.bin", 0))
+                    instanceof docsan.ooxml.common.PrinterSettings, "zeroed (M4-4): " + type);
+        }
+        for (String type : List.of(SML + "chartsheet+xml", "application/vnd.ms-excel.slicerCache+xml")) {
+            Check.eq(null, r.handlerFor(type, List.of(), n), "not claimed yet (M4-5): " + type);
         }
     }
 

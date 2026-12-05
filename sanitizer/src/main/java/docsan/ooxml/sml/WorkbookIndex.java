@@ -131,6 +131,8 @@ public final class WorkbookIndex {
     /** normalized sheet name (NFC, lower case) to the name as the workbook defines it */
     private final Map<String, String> sheetsByNorm = new HashMap<>();
     private final List<Boolean> dateFormats = new ArrayList<>();
+    /** The custom number formats of the styles part: id to format code (M4-4: pivot cache fields name them by id). */
+    private final Map<Long, String> formatCodes = new HashMap<>();
     private final StyleNames styles = new StyleNames();
     private boolean date1904;
     /** The number of shared strings ({@code sst/si}); null when unknown (no part could be read). */
@@ -184,6 +186,7 @@ public final class WorkbookIndex {
                 }
             }
         }
+        formatCodes.putAll(codes);
         for (Long id : xfFormats) {
             dateFormats.add(id != null && (NumberFormats.builtInDate(id)
                     || codes.containsKey(id) && NumberFormats.dateCode(codes.get(id))));
@@ -406,6 +409,17 @@ public final class WorkbookIndex {
     public boolean dateStyle(String s) {
         Long i = index(s == null ? "0" : s);
         return i != null && i < dateFormats.size() && dateFormats.get((int) (long) i);
+    }
+
+    /**
+     * Whether number format {@code numFmtId} (as written: a pivot cache field's {@code numFmtId}, M4-4) shows a date
+     * or a time: a built-in date format, or a custom format of the styles part whose code does. A value that is not a
+     * canonical index is not a date.
+     */
+    public boolean dateFormat(String numFmtId) {
+        Long id = numFmtId == null ? null : index(numFmtId);
+        return id != null && (NumberFormats.builtInDate(id)
+                || formatCodes.containsKey(id) && NumberFormats.dateCode(formatCodes.get(id)));
     }
 
     /**

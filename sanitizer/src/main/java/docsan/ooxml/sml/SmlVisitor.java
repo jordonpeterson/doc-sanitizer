@@ -48,17 +48,24 @@ class SmlVisitor extends RuleVisitor {
 
     private final FormulaRewriter formulas;
     private final ValueRewriter values;
+    /** The workbook's index: sheet names map through it wherever they stand (M4-4). */
+    final WorkbookIndex book;
 
     /**
      * @param formulas the package's formula rewriter (M4-2), which also rewrites every {@code NAME defined-name}
      *                 value, so a name maps alike in its definition and in formulas and the built-in {@code _xlnm.}
      *                 names are kept
+     * @param book     the workbook's index (M4-4): every {@code NAME sheet} value (a sheet's definition, a pivot
+     *                 cache's or consolidation's source sheet, an external workbook's sheet names) maps through
+     *                 {@link WorkbookIndex#sheetName}, as sheet names in formulas do, so a name maps alike, and is
+     *                 drawn under the same shape condition, whatever part comes first
      */
     SmlVisitor(RuleSet rules, ValueRewriter values, KeptTokens kept, Policy policy,
-               UnaryOperator<String> relationships, FormulaRewriter formulas) {
+               UnaryOperator<String> relationships, FormulaRewriter formulas, WorkbookIndex book) {
         super(rules, values, kept, policy, relationships);
         this.formulas = formulas;
         this.values = values;
+        this.book = book;
     }
 
     /**
@@ -68,11 +75,18 @@ class SmlVisitor extends RuleVisitor {
      * keeps beside each thread) keeps {@code tc=} and gets the GUID's regenerated form, so it still names the thread.
      */
     private String plain(Rule r, String value, ValueRewriter.Scope scope) throws SanitizeException {
+        if (r == SHAPE_ID && keptShapes.contains(value) && !engine().denied(value)) {
+            keptTokens.keep(value, Kind.KEEP_REF.name());
+            return value;
+        }
         if (r.kind() == Kind.NAME && FormulaRewriter.DEFINED_NAME_SCOPE.equals(r.scope())) {
             return formulas.definedName(value);
         }
         if (r.kind() == Kind.NAME && FormulaRewriter.TABLE_SCOPE.equals(r.scope())) {
             return formulas.tableName(value);
+        }
+        if (r.kind() == Kind.NAME && SmlParts.SHEET_SCOPE.equals(r.scope())) {
+            return book.sheetName(value);
         }
         if (r.kind() == Kind.NAME && AUTHOR_SCOPE.equals(r.scope()) && THREAD_AUTHOR.matcher(value).matches()) {
             return value.substring(0, 3) + engine().ident(Idents.Shape.GUID, value.substring(3));
@@ -82,6 +96,35 @@ class SmlVisitor extends RuleVisitor {
 
     private ScrambleEngine engine() {
         return values.engine();
+    }
+
+    /** A control's, OLE object's or note's VML shape number ({@code shapeId}; M4-4). */
+    static final Rule SHAPE_ID = Rule.of(Kind.TEXT);
+    private static final java.util.Set<String> SHAPE_ID_OWNERS = java.util.Set.of("control", "oleObject", "comment");
+    private static final QName SHAPE_ID_ATTR = new QName("", "shapeId");
+    /** The VML shape numbers the sheet's VML parts keep (review M4-4-c); empty: none. */
+    private java.util.Set<String> keptShapes = java.util.Set.of();
+    private KeptTokens keptTokens;
+
+    /**
+     * The shape numbers the VML parts of this part's sheet keep ({@code VmlShapeIds#keptNumbers}): a {@code shapeId}
+     * among them is kept, so it still names its shape; any other is scrambled as text, as the digit unit of a
+     * scrambled shape id is.
+     */
+    SmlVisitor keptShapes(java.util.Set<String> numbers, KeptTokens kept) {
+        this.keptShapes = numbers;
+        this.keptTokens = kept;
+        return this;
+    }
+
+    @Override
+    protected Rule attrRule(XmlToken.Start e, ElementPath path, XmlToken.Attr a) {
+        Rule r = super.attrRule(e, path, a);
+        if (r != null && a.name().equals(SHAPE_ID_ATTR) && WorkbookIndex.X.equals(e.name().getNamespaceURI())
+                && SHAPE_ID_OWNERS.contains(e.name().getLocalPart())) {
+            return SHAPE_ID;
+        }
+        return r;
     }
 
     private static final QName DATE_GROUP_ITEM = new QName(WorkbookIndex.X, "dateGroupItem");

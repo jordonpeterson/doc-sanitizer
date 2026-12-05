@@ -89,7 +89,6 @@ final class SheetVisitor extends SmlVisitor {
     private static final Set<String> DATE_VALIDATIONS = Set.of("date", "time");
     private static final java.util.regex.Pattern SERIAL = java.util.regex.Pattern.compile("[0-9]+(?:\\.[0-9]+)?");
 
-    private final WorkbookIndex book;
     private final int partIndex;
     private String validationType;
     private final KeptTokens kept;
@@ -100,8 +99,7 @@ final class SheetVisitor extends SmlVisitor {
 
     SheetVisitor(RuleSet rules, ValueRewriter values, KeptTokens kept, Policy policy,
                  UnaryOperator<String> relationships, WorkbookIndex book, FormulaRewriter formulas) {
-        super(rules, values, kept, policy, relationships, formulas);
-        this.book = book;
+        super(rules, values, kept, policy, relationships, formulas, book);
         this.partIndex = policy.partIndex();
         this.kept = kept;
         this.engine = values.engine();

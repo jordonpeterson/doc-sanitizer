@@ -67,7 +67,7 @@ import java.util.regex.Pattern;
  *                                          to ten decimals (Keep.columnWidth)
  * KEEP_BOOL, KEEP_COLOR,                   none
  * KEEP_LANG, KEEP_FONT
- * KEEP_REF rel|cell|cells|index
+ * KEEP_REF rel|cell|cells|index|spid    spid (added in M4-4): a VML shape id in Office's form (Keep.vmlShapeId)
  * KEEP_NS uri|prefixes|qnames
  * PATH, FORMULA, FIELD, NUMFMT,            any words: kept in Rule.args for the item that builds the kind; until
  * HEADER_FOOTER, BASE64, XPATH,            then a value of the kind ends the run with exit 70. Arguments in use:
@@ -401,7 +401,8 @@ public final class RuleLoader {
                         case "cell" -> Rule.Ref.CELL;
                         case "cells" -> Rule.Ref.CELLS;
                         case "index" -> Rule.Ref.INDEX;
-                        default -> throw new RuleFileException(file, no, "KEEP_REF rel|cell|cells|index");
+                        case "spid" -> Rule.Ref.SPID;
+                        default -> throw new RuleFileException(file, no, "KEEP_REF rel|cell|cells|index|spid");
                     };
                 }
                 case KEEP_NS -> {

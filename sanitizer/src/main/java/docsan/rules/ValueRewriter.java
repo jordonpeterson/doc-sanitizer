@@ -55,7 +55,22 @@ public final class ValueRewriter {
      *                      none
      */
     public record Scope(UnaryOperator<String> prefixes, UnaryOperator<String> relationships,
-                        java.util.function.Predicate<javax.xml.namespace.QName> names) {
+                        java.util.function.Predicate<javax.xml.namespace.QName> names,
+                        java.util.function.Predicate<String> shapeIds) {
+        /**
+         * Added in M4-4 (review M4-4-c): {@code shapeIds} narrows which VML shape ids of Office's form the part may
+         * keep ({@code KEEP_REF spid}: those whose 1024-block the part's {@code o:idmap} lists,
+         * {@link VmlShapeIds}); null: the part has no {@code o:idmap}, so {@link Keep#vmlShapeId} alone decides.
+         */
+        public Scope(UnaryOperator<String> prefixes, UnaryOperator<String> relationships,
+                     java.util.function.Predicate<javax.xml.namespace.QName> names) {
+            this(prefixes, relationships, names, null);
+        }
+
+        /** Whether the VML shape id {@code id} is kept in this part ({@code KEEP_REF spid}). */
+        public boolean keepsShapeId(String id) {
+            return Keep.vmlShapeId(id) && (shapeIds == null || shapeIds.test(id));
+        }
     }
 
     /** The rewriter of a kind built after M3-3. */
@@ -218,6 +233,7 @@ public final class ValueRewriter {
             case CELL -> Keep.cell(value);
             case CELLS -> Keep.cells(value);
             case INDEX -> Keep.index(value);
+            case SPID -> scope == null ? Keep.vmlShapeId(value) : scope.keepsShapeId(value);
             default -> false;
         };
         return kept(ok, value, Kind.KEEP_REF);

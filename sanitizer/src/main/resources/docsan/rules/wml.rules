@@ -780,7 +780,7 @@ element w:continuationSeparator
 # w:control: w:CT_Control
 element w:control
 attr w:control w:name TEXT   # s:ST_String
-attr w:control w:shapeid TEXT   # s:ST_String
+attr w:control w:shapeid KEEP_REF spid   # s:ST_String: the id of the control's VML shape; Office's generated form kept as the VML part keeps it, any other scrambled as text (M4-4)
 attr w:control r:id KEEP_REF rel   # r:ST_RelationshipId
 
 # w:convMailMergeEsc: w:CT_OnOff
@@ -2024,7 +2024,7 @@ element w:objectEmbed
 attr w:objectEmbed w:drawAspect KEEP_ENUM wml.w.ST_ObjectDrawAspect   # w:ST_ObjectDrawAspect
 attr w:objectEmbed r:id KEEP_REF rel   # r:ST_RelationshipId
 attr w:objectEmbed w:progId KEEP_ENUM wml.progid   # s:ST_String: an OLE ProgID (listed above)
-attr w:objectEmbed w:shapeId TEXT   # s:ST_String
+attr w:objectEmbed w:shapeId KEEP_REF spid   # s:ST_String: the id of the object's VML shape; Office's generated form kept as the VML part keeps it, any other scrambled as text (M4-4)
 attr w:objectEmbed w:fieldCodes FIELD   # s:ST_String: field switches of an embedded object (FIELD, above)
 
 # w:objectLink: w:CT_ObjectLink
@@ -2032,7 +2032,7 @@ element w:objectLink
 attr w:objectLink w:drawAspect KEEP_ENUM wml.w.ST_ObjectDrawAspect   # w:ST_ObjectDrawAspect
 attr w:objectLink r:id KEEP_REF rel   # r:ST_RelationshipId
 attr w:objectLink w:progId KEEP_ENUM wml.progid   # s:ST_String: an OLE ProgID (listed above)
-attr w:objectLink w:shapeId TEXT   # s:ST_String
+attr w:objectLink w:shapeId KEEP_REF spid   # s:ST_String: the id of the object's VML shape; Office's generated form kept as the VML part keeps it, any other scrambled as text (M4-4)
 attr w:objectLink w:fieldCodes FIELD   # s:ST_String: field switches of a linked object (FIELD, above)
 attr w:objectLink w:updateMode KEEP_ENUM wml.w.ST_ObjectUpdateMode   # w:ST_ObjectUpdateMode
 attr w:objectLink w:lockedField KEEP_BOOL   # s:ST_OnOff

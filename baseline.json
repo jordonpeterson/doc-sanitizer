@@ -194,31 +194,6 @@
   },
   {
    "check": "*",
-   "fixture": "xlsx/X17-pivot-cache.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X19-external-links.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X20-connections.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/X24-printer-settings.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "xlsx/all.xlsx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "zip/Z01-member-names.zip",
    "location": "*"
   },
