@@ -71,6 +71,14 @@ final class Sandbox implements AutoCloseable {
 
     /** The same with {@code stages} standing in for steps 5 to 7; null for the built ones. */
     Result run(RunController.Stages stages, String... argv) throws IOException {
+        return run(stages, null, argv);
+    }
+
+    /**
+     * The same with {@code halt} standing in for {@link Runtime#halt} when the watchdog ends an overrun run; null for
+     * the real one.
+     */
+    Result run(RunController.Stages stages, java.util.function.IntConsumer halt, String... argv) throws IOException {
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         PrintStream oldOut = System.out;
@@ -78,7 +86,14 @@ final class Sandbox implements AutoCloseable {
         int code;
         try {
             System.setOut(new PrintStream(stdout, true, StandardCharsets.UTF_8));
-            code = (stages == null ? new RunController(cwd, tmp) : new RunController(cwd, tmp, stages)).run(argv);
+            RunController c;
+            if (halt != null) {
+                c = new RunController(cwd, tmp, stages == null ? new Pipeline(docsan.container.HandlerRegistry.standard())
+                        : stages, halt);
+            } else {
+                c = stages == null ? new RunController(cwd, tmp) : new RunController(cwd, tmp, stages);
+            }
+            code = c.run(argv);
         } finally {
             System.setOut(oldOut);
             Log.redirect(oldLog);

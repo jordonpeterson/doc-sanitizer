@@ -95,6 +95,20 @@ public enum LogCode {
     // 6xx: policy violations, exit 6.
     /** Content of a type no handler claims (C2, default-deny, PLAN.md 2.7). */
     POLICY_UNCLAIMED(601),
+    /**
+     * An archive member name that is absolute, has a {@code ..} segment, a backslash, a drive letter, a NUL or no
+     * characters (CONTRACT 1.3, PLAN.md 2.5). Number: central-directory index.
+     */
+    ZIP_UNSAFE_NAME(602),
+    /** Two member names equal after NFC and case folding (duplicate or case collision). Number: the later index. */
+    ZIP_DUPLICATE_NAME(603),
+    /** A member whose external attributes make it a symbolic link or another non-regular file. Number: index. */
+    ZIP_LINK(604),
+    /**
+     * An archive member no handler can take, under {@code --unknown-members fail} (CONTRACT 1.3, D14). Number:
+     * the member's central-directory index in its archive.
+     */
+    UNKNOWN_MEMBER(605),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**
@@ -119,6 +133,17 @@ public enum LogCode {
     LIMIT_MEMORY(806),
     /** Pass 1's set of distinct input tokens outgrew its bound (review M1-5-a2): exit 8 within seconds, not a thrash. */
     LIMIT_TOKENS(807),
+    /** A container deeper than {@code --max-nesting} (D2: the input is depth 0). Number: the depth reached. */
+    LIMIT_NESTING(808),
+    /** {@code --timeout} passed (D13 item 2). */
+    LIMIT_TIMEOUT(809),
+    /** Two members' data overlap, or a member's data runs into the next header (PLAN.md 2.5). Number: index. */
+    LIMIT_OVERLAP(810),
+    /**
+     * A member larger than the layer walker reads in one piece ({@code LayerWalker.MAX_MEMBER_BYTES}). Number:
+     * index.
+     */
+    LIMIT_MEMBER_SIZE(811),
 
     // 70xx: internal, exit 70.
     /** Number: the run step (PLAN.md 2.3) that is not built yet. */
@@ -144,12 +169,7 @@ public enum LogCode {
      */
     TEXT_UNENCODABLE(7010),
     /** An encoded text does not decode back to the same items in its own encoding. Number: the first item index. */
-    TEXT_REDECODE_MISMATCH(7011),
-    /**
-     * The layer walker met a zip structure (a local header or an end record) inside a layer. Walking members is
-     * M2-1's; until then such content is refused rather than passed over. Number: the part index.
-     */
-    WALK_CONTAINER_NOT_BUILT(7012);
+    TEXT_REDECODE_MISMATCH(7011);
 
     private final int number;
 

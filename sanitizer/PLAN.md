@@ -97,12 +97,14 @@ public final class SanitizeException extends Exception {          // the only wa
 public interface Blob { long length(); InputStream open() throws IOException; byte[] bytes() throws IOException; }
         // bytes in memory up to 32 MiB, otherwise a file under $TMPDIR owned by RunContext
 
-public interface Budget {                                         // one per run, shared by every level
-    void member() throws SanitizeException;                       // --max-members
-    void inflated(long delta, long compressedSoFar) throws SanitizeException;   // --max-total-bytes, --max-ratio
-    void enter() throws SanitizeException; void leave();          // --max-nesting
+public interface Budget {                                         // one per run, shared by every level (frozen at M2-1)
+    void member() throws SanitizeException;                       // --max-members, per directory entry
+    void inflated(long delta, long producedSoFar, long compressedSoFar) throws SanitizeException;
+                                                                  // a member's data: --max-total-bytes, its --max-ratio
+    void decoded(long delta) throws SanitizeException;            // other bytes (a single file, a walker stream): total only
+    void enter() throws SanitizeException; void leave();          // --max-nesting; the input itself is never entered
     void tick() throws SanitizeException;                         // --timeout
-}
+}       // M2-1 changed inflated (the member's own totals, so the ratio needs no hidden state) and added decoded
 
 // container
 public interface Handler {
@@ -176,6 +178,8 @@ Rules that come with these interfaces:
 
 A watchdog thread enforces `--timeout`: it sets a flag that `Budget.tick()` turns into exit 8; handlers call `tick()` per member and per 64 KiB of text.
 
+**As built (M2-1).** `RunBudget` is the only implementation and counts every limit; it is created at the start of the run, so `--timeout` counts from there. `tick()` compares a monotonic clock with the deadline itself (no flag). The `Watchdog` thread is the backstop for code that does not tick: a grace period after the deadline (a tenth of the timeout, 1 to 10 s) it writes the exit-8 report from what the report holds, deletes the run's temporary directory and halts the process with 8. The controller claims the end of the run before it writes the report or places the output, and the watchdog kills only an unclaimed run, so a run is never both killed and delivered. Pass 3 counts with `forOutput()`: fresh counters, the same deadline. Step 5 for an archive input: the archive is walked before the handler is looked up, so its refusals are pass 1's; a single file's own bytes are `decoded()` (an archive's count as its members inflate). Unknown members (2.7) are classified during that walk by `MemberClassifier`.
+
 ### 2.4 Type detection
 
 By content, in this order. The same function serves zip members.
@@ -210,6 +214,8 @@ Both are written here on top of `java.util.zip.Inflater`, `Deflater` and `CRC32`
 Limits are enforced inside the inflate loop (`Budget.inflated`), not from the sizes the directory claims. The ratio test applies once a member has inflated past 1 MiB (D13).
 
 Entries on disk that the directory does not list are never read, so they are dropped (`zip/Z05`, expected exit 0, 5 or 6 per `gate/fixtures/zips.py`). Bytes before the first entry and after the end record are never read either (Z12, `zip/Z13`).
+
+**As built (M2-1).** `ZipDirectory` (end record, directory streaming) and `ZipData` (local header check, metered inflation, size and CRC) are shared with detection's `ZipPeek`, which keeps its own memory bound and byte count. `ZipReader.open` refuses everything in the table that the directory shows (names after decoding: UTF-8 under flag bit 11, where invalid UTF-8 is exit 5, else code page 437; a `..` segment, not a `..` substring; duplicates compared after NFC and lower-casing with a trailing `/` ignored; any Unix file type other than regular file or folder is exit 6, not only links; a folder entry with data is exit 5) and keeps a fixed record and a 128-bit name hash per entry, never the names. Overlap is checked twice: by directory sizes at open (two entries at one offset, or header plus name plus data reaching the next header), and with the real local header when a member is read. Encryption, the method and the local header are checked when the member is read (exit 4, 3, 5), so they are per-member findings that `--on-member-failure omit` can act on in M2-2; today an encrypted member fails the run in the reader, before `MemberClassifier` sees it. `strays` scans every byte outside listed headers and data for local headers and reads them leniently (at most 4096, bodies at most 64 MiB, charged as decoded bytes) for pass 1 only. Review M2-1-a: the local header's CRC and sizes must equal the directory's (zip64 through the local zip64 field), or with flag bit 3 be zero or equal and be followed by a data descriptor that agrees (with or without signature, 4- or 8-byte sizes, ending before the next header); otherwise exit 5. A Unicode Path field (0x7075, version 1) is a name too: it gets the path checks and the duplicate check, and one too short or not UTF-8 is exit 5.
 
 **Writer.** See 3j.
 
@@ -251,6 +257,8 @@ Three levels, each refusing what it does not know:
 | Value under a keep rule | value does not have the shape the rule allows (an enum value outside the vocabulary, a "number" with letters) | treated as `TEXT` |
 
 The last row is what keeps the structural allowlist from becoming a hole: a keep rule keeps a value only if the value is what the specification says belongs there.
+
+**As built (M2-1).** `MemberClassifier` runs in pass 1 on every member of every plain archive, at any depth, before the member is walked: `TypeDetector` at member level; `unsupported` is an unknown member (exit 6, log `E0605` with its index, under `--unknown-members fail`); `encrypted` or `corrupt` detections are exit 4 or 5 under `--on-member-failure fail`. Under `omit` the member is let through for now (the run still ends with exit 70 until M2-2 records and leaves out omissions). Parts of an OPC package are not classified here (2.6).
 
 **What the caller is told about skipped files (D14).**
 
@@ -313,6 +321,8 @@ Handlers therefore have one mode. They do not collect.
 **Rejected.** Scrambling first and repairing collisions afterwards (needs a second rewrite and breaks the one-mapping property). A Bloom filter instead of a set (false positives only cost a re-draw, but the set is small enough).
 
 **Readings, as built (M1-4).** "At least what the gate sees" needs more than one reading per layer, because the gate's L-01 reads a layer in its fixture's declared encoding if that is legacy, otherwise as UTF-8 or, failing that, Latin-1 (`gate/layers.py` `decode_text`), and blanks base64-looking runs before tokenizing (which cuts the words beside them short). `LayerWalker` gives the sink: the detected reading; strict UTF-8 when the detection says otherwise; the part's own legacy charset (its "codec") for every layer decoded from it except through base64; Latin-1, and windows-1252 when a byte is in 0x80-0x9F, for a non-UTF-8 layer without byte-order mark when the part has no codec; each piece also with references decoded in that reading and with blob runs blanked; printable runs (tokens of 6+) for binary-looking layers. Base64 and zlib layers are read only when strict UTF-8 and not binary, as the gate does. Measured with a throwaway harness (outside the repository) against `gate/leak.py`'s token sets: the committed fixtures and 18 fresh-seed sets (41 txt and html fixtures each) and 6,000 fuzzed texts (entities, escapes, base64, UTF-16 with lone surrogates, zlib, gzip, damaged UTF-8, windows-1252, Shift_JIS): no gate token missing wherever the walker's detection agrees with the encoding the gate is given. Residue: when the detection reads a part in another encoding than the gate's declared one (damaged UTF-8 read as Shift_JIS or windows-1252, windows-1252 read as Shift_JIS, a pure-ASCII file declared legacy), the gate's reading is not reproduced. Not reading Latin-1 for a part with a codec is deliberate: on Shift_JIS text the Latin-1 and windows-1252 readings found accidental words in kept bytes and failed about 1 run in 100 on a correct scramble. A correct scramble (decode, engine, encode) passed the self-check on all txt fixtures of 19 seeds × 5 keys.
+
+**Archives, as built (M2-1).** `LayerWalker.walk` sends an archive input, and any layer that starts with a local header or end record (a member, a decoded base64 run), to `ZipReader`: each member is a part of its own (nested members keep their outer member's index), read whole (at most 256 MiB, exit 8 beyond); member names are given as UTF-8 and as code page 437 (`LayerKind.NAME`); the archive comment, member comments and central and local extra fields are read as layers (`LayerKind.META`: text readings, printable runs when binary); stray local entries are read as the gate's local scan reads them; local headers inside a layer that is not an archive are read leniently too. The archive's own bytes are not tokenized (the gate skips them). Review M2-1-a: comments and extra fields are also read as one joined layer in the gate's order (archive comment, each entry's comment and extra, every local header's extra in file order; up to 16 MiB, beyond which only the per-field readings stand), and each field gets every text reading even when it looks binary; the Unicode Path name is read as a name. Leniently read local entries (strays, headers inside other data) share one walk's bounds per archive and count per walk: more than 4096 of them, or more than 64 MiB of their bodies, or a body cut by a bound, is exit 8 (a 164 KB archive of 4000 overlapping headers now ends in 0.3 s). Each archive below the input is `Budget.enter()`. A `LayerWalker.Members` listener sees each member before it is read; the pipeline's is `MemberClassifier` (2.7). Measured with a throwaway harness against `gate/leak.py` token sets: every committed `zip/*` fixture, `docx/D01`, `D14`, all three `all.*` Office files, and 171 fresh-seed fixtures of every T1 format (3 seeds): no gate token missing.
 
 **Proved by.** L-01 on every T1 fixture; across members `zip/Z01`; nested `docx/D14`, `pptx/P13`, `zip/Z08`; encoded `html/H10`; volume `txt/T11-long-line`.
 

@@ -304,61 +304,6 @@
   },
   {
    "check": "*",
-   "fixture": "t3/zip-bomb-ratio.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-case-collision.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-duplicate-names.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-encrypted-member.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-symlink.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-too-deep.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-unknown-member.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-unsafe-absolute.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-unsafe-backslash.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-unsafe-dotdot.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "t3/zip-unsafe-drive-letter.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "xlsx/X01-shared-strings.xlsx",
    "location": "*"
   },

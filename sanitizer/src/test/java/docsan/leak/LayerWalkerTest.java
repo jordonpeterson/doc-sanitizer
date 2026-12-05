@@ -299,12 +299,13 @@ public class LayerWalkerTest {
     }
 
     @Test
-    public void zipContentIsRefusedUntilMembersAreWalked() throws Exception {
-        byte[] zip = {'P', 'K', 3, 4, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-        String b = Base64.getEncoder().encodeToString(zip);
-        SanitizeException e = Check.fails(SanitizeException.class, () -> walk(utf8("attached " + b + "\n")), "zip in base64");
-        Check.eq(ExitCode.INTERNAL_ERROR, e.code(), "exit 70");
-        Check.eq(LogCode.WALK_CONTAINER_NOT_BUILT, e.reason(), "reason");
+    public void zipInBase64IsWalkedAsAnArchive() throws Exception {
+        docsan.testkit.ZipMaker z = new docsan.testkit.ZipMaker();
+        z.add("vellumrook.txt", "the grindlewort sat\n");
+        String b = Base64.getEncoder().encodeToString(z.bytes());
+        Recorder r = walk(utf8("attached " + b + "\n"));
+        Check.isTrue(r.tokens().contains("grindlewort"), "member content");
+        Check.isTrue(r.tokens().contains("vellumrook"), "member name");
     }
 
     @Test
@@ -330,7 +331,11 @@ public class LayerWalkerTest {
             }
 
             @Override
-            public void inflated(long delta, long compressedSoFar) {
+            public void inflated(long delta, long producedSoFar, long compressedSoFar) {
+            }
+
+            @Override
+            public void decoded(long delta) {
             }
 
             @Override
