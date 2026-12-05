@@ -92,3 +92,14 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Assumed: a member over 256 MiB is exit 8 (read whole into memory; contract has no such limit, see `gate-issues/017`); the ratio limit applies to zip members only, not to streams the walker inflates; at most 4096 stray local entries and 64 MiB of their bodies per archive (exit 8 beyond); an end record whose per-disk count differs from the total is exit 5.
 - For M2-2: encrypted members under `--on-member-failure omit` still end with exit 4 (the reader refuses before the classifier); pass 3 on an archive detects each member's encoding instead of using pass 1's; a zip with bytes in front, found inside another file, is read only via its local headers.
 - Owner note: an empty member with an extension other than `.txt` (e.g. an empty `__init__.py` or `.csv`) is exit 5 as corrupt, per PLAN 2.4; ordinary archives contain empty files.
+
+### M2-2 Zip writer and archive handler — `3991cbf`
+
+- Fixtures turned green: `zip/Z02`, `Z03`, `Z04`, `Z05`, `Z08`, `Z13` (`t3/zip-too-deep` already green). Baseline expected 90, actual 89.
+- Check: PASS 17/17; `make verify` passes; 358 unit tests. Document review: no leak in names, folders, contents, comments, extras, timestamps or nested archives; outputs pass `unzip -t` and Python `zipfile`; text members keep encoding and size; deterministic across time zones and locales.
+- Interface additions (PLAN 2.2/2.7): `HandlerContext.path()/archives()/report()/member()`, `ScrambleEngine.memberNameRedraw(stem, free)`, `LayerWalker.Members.member` returns a treatment, `ReportBuilder.part`.
+- Review findings fixed (1 round): omitted/unreadable members were not walked, so their words could reappear (now read leniently, and flat if a finding cuts the walk short); members had no extension-mismatch check and unknown extensions were scrambled against CONTRACT 1.3 (now every extension kept; strict mismatch = member failure — reverses M1-2's reading); name re-draws could run out on a valid archive (now injective per folder).
+- `gate-issues/019`: under `--strictness standard` a mismatched member extension is kept by the contract and flagged by L-01.
+- **Acceptance item for M3-4 and M6-4:** image and XML members have no extension list yet; give them lists justified by the format specs and the same strict/standard rule, or a content-bearing extension on such a member would survive under the default options.
+- Assumed: every member omitted still gives exit 10 and an empty archive (gate-issues/012 point d is only a proposal); an empty input zip gives an empty zip with no parts; a member's own read failure (3/4/5) or handler failure (3–6) can be omitted, limits/leaks/internal errors stay fatal; an archive that would need zip64 is exit 8.
+- Not done: a single very long digit run scrambles at about 52 s per MiB (engine; within the 16 MiB text ceiling it can exceed the 60 s budget and end with exit 8 via `--timeout`).
