@@ -57,6 +57,19 @@ public final class ReportBuilder {
         return this;
     }
 
+    /**
+     * Adds the user's list counts to the {@code config} block ({@code user_allowlist_entries},
+     * {@code deny_list_entries}): distinct entries, never the entries. Call after {@link #config}.
+     */
+    public ReportBuilder userLists(long allowlistEntries, long denyListEntries) {
+        if (config == null || allowlistEntries < 0 || denyListEntries < 0) {
+            throw new IllegalStateException("config first, counts not negative");
+        }
+        config.put("user_allowlist_entries", allowlistEntries);
+        config.put("deny_list_entries", denyListEntries);
+        return this;
+    }
+
     /** @param detectedType a contract type name ({@code docx}, ..., {@code zip}) */
     public ReportBuilder input(String sha256Hex, long bytes, String detectedType, boolean extensionMismatch) {
         requireSha(sha256Hex);

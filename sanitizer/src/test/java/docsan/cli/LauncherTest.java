@@ -67,13 +67,13 @@ public class LauncherTest {
     public void runsLikeTheGateRunsIt() throws Exception {
         try (Sandbox s = new Sandbox()) {
             Proc p = launch(launcher(), s, s.args());
-            Check.eq(70, p.exit(), "exit");
+            Check.eq(0, p.exit(), "exit");
             Check.eq("", p.stdout(), "stdout");
-            Check.eq("docsan: E7001 5\n", p.stderr(), "stderr: stopped at step 5, the first not built");
+            Check.eq("", p.stderr(), "stderr: nothing logged");
             byte[] report = Files.readAllBytes(s.report);
             Check.eq(List.of(), SchemaCheck.report().validate(report), "schema");
-            Check.eq("INTERNAL_ERROR", ((Map<?, ?>) MiniJson.parse(report)).get("status"), "status");
-            Check.eq(List.of(), TestPaths.listing(s.out), "output dir empty");
+            Check.eq("OK", ((Map<?, ?>) MiniJson.parse(report)).get("status"), "status");
+            Check.eq(List.of("out.txt"), TestPaths.listing(s.out), "one output");
             Check.eq(List.of(), s.strays(), "no writes to cwd, home, tmp or beside the input");
             Check.isTrue(s.inputUnchanged(), "input unchanged");
         }
@@ -96,7 +96,8 @@ public class LauncherTest {
             Path link = Files.createSymbolicLink(s.root.resolve("link-to-sanitize"), launcher());
             Proc p = launch(link, s, "--input", "../in/sample.txt", "--output-dir", "../out",
                     "--report", "../report.json");
-            Check.eq(70, p.exit(), "exit");
+            Check.eq(0, p.exit(), "exit");
+            Check.eq(List.of("out.txt"), TestPaths.listing(s.out), "one output");
             Check.eq(List.of(), SchemaCheck.report().validate(Files.readAllBytes(s.report)), "schema");
             Files.delete(link);
         }

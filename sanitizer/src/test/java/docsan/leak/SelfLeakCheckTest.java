@@ -1,0 +1,191 @@
+package docsan.leak;
+
+import docsan.core.Blob;
+import docsan.core.Budget;
+import docsan.core.ExitCode;
+import docsan.core.SanitizeException;
+import docsan.log.LogCode;
+import docsan.report.ReportBuilder;
+import docsan.scramble.RunKey;
+import docsan.scramble.ScrambleEngine;
+import docsan.scramble.UserLists;
+import docsan.testkit.Check;
+import docsan.testkit.MiniJson;
+import docsan.testkit.SchemaCheck;
+import docsan.testkit.Test;
+import docsan.text.ByteText;
+import docsan.text.TextCodec;
+
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/** M1-4: the self-check (PLAN.md 2.8) and its report block. All content is invented. */
+public class SelfLeakCheckTest {
+    private static final String SAMPLE = "Quillborne wrote to Vantreck about 4471902 marrowpins.\n"
+            + "Ostrelline &amp; Brannoway signed: café naïve.\n";
+
+    private static RunKey key(int i) {
+        return RunKey.fromSeed(("key " + i).getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static OriginalTokens collect(byte[] d) throws Exception {
+        return OriginalTokens.collect(Blob.of(d), new LayerWalker(false), Budget.unlimited());
+    }
+
+    private static SelfLeakCheck.Result check(byte[] in, byte[] out, RunKey key, UserLists lists, Set<String> kept,
+            long exhausted) throws Exception {
+        OriginalTokens orig = collect(in);
+        return new SelfLeakCheck(orig, kept::contains, lists, key).check(Blob.of(out), new LayerWalker(false),
+                Budget.unlimited(), exhausted);
+    }
+
+    /** What the text handler of M1-5 will do: decode, scramble, encode. */
+    private static byte[] scramble(byte[] in, RunKey key) throws Exception {
+        OriginalTokens orig = collect(in);
+        ByteText t = TextCodec.decode(in, false);
+        ScrambleEngine e = new ScrambleEngine(key, orig.avoidSet());
+        e.restrictTo(orig.legacyCharsets());
+        byte[] out = TextCodec.encode(t, e.text(t.text()));
+        Check.eq(0L, e.exhausted(), "nothing exhausted");
+        return out;
+    }
+
+    @Test
+    public void aCopyFailsWithExitSeven() throws Exception {
+        byte[] in = SAMPLE.getBytes(StandardCharsets.UTF_8);
+        SelfLeakCheck.Result r = check(in, in, key(1), UserLists.NONE, Set.of(), 0);
+        Check.isFalse(r.passed(), "a copy leaks");
+        Check.isTrue(r.found() >= 8, "every word survives: " + r.found());
+        Check.eq(collect(in).size(), (int) r.originalTokens(), "original tokens");
+        ReportBuilder rep = new ReportBuilder();
+        rep.input("0".repeat(64), in.length, "txt", false);
+        SanitizeException e = Check.fails(SanitizeException.class, () -> r.applyTo(rep), "exit 7");
+        Check.eq(ExitCode.SELF_LEAK_CHECK_FAILED, e.code(), "code");
+        Check.eq(LogCode.SELF_LEAK_SURVIVORS, e.reason(), "reason");
+        byte[] json = rep.render(ExitCode.SELF_LEAK_CHECK_FAILED, 5);
+        Check.eq(List.of(), SchemaCheck.report().validate(json), "schema-valid exit-7 report");
+        Map<?, ?> m = (Map<?, ?>) MiniJson.parse(json);
+        Map<?, ?> slc = (Map<?, ?>) m.get("self_leak_check");
+        Check.eq(r.survivors(), ((Number) slc.get("survivors")).longValue(), "survivors");
+        List<?> locs = (List<?>) slc.get("locations");
+        Check.eq((int) r.found(), locs.size(), "one location per surviving token");
+        for (Object o : locs) {
+            String id = (String) ((Map<?, ?>) o).get("token_id");
+            Check.isTrue(id.matches("[0-9a-f]{16}"), "token id shape");
+        }
+        String text = new String(json, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
+        for (String w : List.of("quillborne", "vantreck", "4471902", "marrowpins", "ostrelline", "brannoway")) {
+            Check.isFalse(text.contains(w), "report carries " + w);
+        }
+    }
+
+    @Test
+    public void aCorrectScramblePasses() throws Exception {
+        List<byte[]> samples = List.of(
+                SAMPLE.getBytes(StandardCharsets.UTF_8),
+                SAMPLE.getBytes(StandardCharsets.UTF_16LE),
+                ("﻿" + SAMPLE).getBytes(StandardCharsets.UTF_16BE),
+                ("Größe und Straße, été à Quillborne, 4471902 Vantreck.\n").getBytes(Charset.forName("windows-1252")),
+                ("東京の会議は明日です。Vantreck テスト\n").getBytes(Charset.forName("Shift_JIS")),
+                ("café vantreck " + "été ").getBytes(StandardCharsets.UTF_8));
+        for (int k = 0; k < 6; k++) {
+            for (byte[] in : samples) {
+                byte[] out = scramble(in, key(k));
+                SelfLeakCheck.Result r = check(in, out, key(k), UserLists.NONE, Set.of(), 0);
+                Check.isTrue(r.passed(), "a scramble passes (key " + k + "): " + r);
+                ReportBuilder rep = new ReportBuilder();
+                r.applyTo(rep);
+            }
+        }
+    }
+
+    @Test
+    public void keptTokensMaySurvive() throws Exception {
+        byte[] in = "Quillborne quillborne vantreck\n".getBytes(StandardCharsets.UTF_8);
+        byte[] out = "Quillborne xzqpwlrk\n".getBytes(StandardCharsets.UTF_8);
+        Check.isFalse(check(in, out, key(1), UserLists.NONE, Set.of(), 0).passed(), "not kept: survives");
+        Set<String> kept = OriginalTokens.tokensOf(List.of("QUILLBORNE"));
+        Check.isTrue(check(in, out, key(1), UserLists.NONE, kept, 0).passed(), "kept on purpose");
+    }
+
+    @Test
+    public void denyListEntriesAreFoundAsSubstrings() throws Exception {
+        byte[] in = "Quillborne with Vantreck\n".getBytes(StandardCharsets.UTF_8);
+        byte[] out = "Xqwerbrne and Zx Vk\n".getBytes(StandardCharsets.UTF_8);
+        UserLists lists = UserLists.parse(null, "zx v\n".getBytes(StandardCharsets.UTF_8));
+        SelfLeakCheck.Result r = check(in, out, key(1), lists, Set.of(), 0);
+        Check.eq(1L, r.found(), "the entry, across a space and case");
+        Check.isTrue(check(in, out, key(1), UserLists.NONE, Set.of(), 0).passed(), "nothing else survives");
+        Check.isFalse(check(in, out, key(1), lists, Set.of("zx"), 0).passed(), "kept tokens do not excuse a deny entry");
+    }
+
+    @Test
+    public void exhaustedDrawsFailEvenWhenNothingIsFound() throws Exception {
+        byte[] in = "Quillborne\n".getBytes(StandardCharsets.UTF_8);
+        byte[] out = "Xqwerbrnep\n".getBytes(StandardCharsets.UTF_8);
+        SelfLeakCheck.Result r = check(in, out, key(1), UserLists.NONE, Set.of(), 2);
+        Check.eq(0L, r.found(), "nothing located");
+        Check.eq(2L, r.survivors(), "the engine's count");
+        Check.isFalse(r.passed(), "fails");
+        Check.fails(SanitizeException.class, () -> r.applyTo(new ReportBuilder()), "exit 7");
+    }
+
+    /**
+     * Damaged UTF-8 is read as Latin-1 too, as the gate reads it: there "cafè" and "café" are both "cafÃ" plus a
+     * symbol, one token "cafã", which the self-check must see although the UTF-8 words differ.
+     */
+    @Test
+    public void mojibakeTokensOfTheLatin1ReadingAreChecked() throws Exception {
+        byte[] in = LayerWalkerTest.cat("caf\u00e8 na\u00efve d\u00e9j\u00e0 ".getBytes(StandardCharsets.UTF_8), new byte[] {(byte) 0xFF, '\n'});
+        byte[] out = LayerWalkerTest.cat("caf\u00e9 qw\u00efrt b\u00e9x\u00e0 ".getBytes(StandardCharsets.UTF_8), new byte[] {(byte) 0xFF, '\n'});
+        SelfLeakCheck.Result r = check(in, out, key(1), UserLists.NONE, Set.of(), 0);
+        Check.eq(1L, r.found(), "only the Latin-1 token survives");
+    }
+
+    @Test
+    public void locationsAreCappedAndPointAtTheLine() throws Exception {
+        StringBuilder s = new StringBuilder("first line here\n");
+        for (int i = 0; i < 100; i++) {
+            s.append("quill").append((char) ('a' + i % 26)).append((char) ('a' + i / 26)).append("borne\n");
+        }
+        byte[] in = s.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] out = in.clone();
+        System.arraycopy("zzzzz qwrt yyyy\n".getBytes(StandardCharsets.US_ASCII), 0, out, 0, 16);
+        SelfLeakCheck.Result r = check(in, out, key(1), UserLists.NONE, Set.of(), 0);
+        Check.eq(SelfLeakCheck.MAX_LOCATIONS, r.locations().size(), "capped");
+        Check.isTrue(r.found() >= 100, "all counted");
+        Check.eq(16L, r.locations().get(0).offset(), "the first survivor is on the second line, at byte 16");
+    }
+
+    @Test
+    public void tokenIdsAreKeyedAndCarryNoOriginalToken() throws Exception {
+        OriginalTokens orig = collect(SAMPLE.getBytes(StandardCharsets.UTF_8));
+        SelfLeakCheck a = new SelfLeakCheck(orig, t -> false, UserLists.NONE, key(1));
+        SelfLeakCheck b = new SelfLeakCheck(orig, t -> false, UserLists.NONE, key(2));
+        Check.eq(a.tokenId("quillborne"), a.tokenId("quillborne"), "same key, same id");
+        Check.isFalse(a.tokenId("quillborne").equals(b.tokenId("quillborne")), "another key, another id");
+        Check.isFalse(a.tokenId("quillborne").equals(a.tokenId("vantreck")), "another token, another id");
+        for (int i = 0; i < 2000; i++) {
+            Check.isFalse(orig.hitBy(a.tokenId("w" + i)), "id holds no original token");
+        }
+    }
+
+    /**
+     * Review M1-4-a, 2: the output is read in the input's encoding. Scrambled windows-1252 text can pass for
+     * Shift_JIS; a word copied through would then be read as kanji and missed.
+     */
+    @Test
+    public void theOutputIsReadInTheInputsEncoding() throws Exception {
+        Charset cp = Charset.forName("windows-1252");
+        byte[] in = "G\u00e9rard Ren\u00e9\n".getBytes(cp);
+        byte[] out = "G\u00e9rard Xoq\u00df\n".getBytes(cp);
+        Check.eq(Charset.forName("Shift_JIS"), docsan.text.EncodingDetector.detect(out, false).charset(),
+                "the output alone looks like Shift_JIS");
+        SelfLeakCheck.Result r = check(in, out, key(1), UserLists.NONE, Set.of(), 0);
+        Check.isFalse(r.passed(), "the copied word is found");
+    }
+}

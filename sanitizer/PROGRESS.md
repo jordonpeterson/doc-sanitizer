@@ -32,3 +32,53 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 - Deferred: the success report is written just before the output is linked, so a SIGKILL in that window leaves an OK report and no output; in a zip, an XML member with a single attribute or comment over 4 MiB is detected as `txt` (scrambled as text, nothing kept).
 - Assumed: refusal reports use `detected_type` `unsupported`/`encrypted`/`corrupt`, `unknown` when a limit stops detection; a missing extension is never a mismatch; any leading `<!doctype` makes the input HTML (CONTRACT 1.2 read literally); detection reads at most 16 MiB of a package part (exit 8 beyond); the output is placed by hard link, so a filesystem without hard links (FAT, some network mounts) can never receive output (exit 70) — goes with D8; output file gets the process's default permissions.
 - Waiting on owner: `gate-issues/013` (invalid-XML fixture is a broken zip).
+
+### M1-1 Unicode classes and tokenizer — `031421e`
+
+- Fixtures turned green: none (item has none). Baseline expected 127, actual 125.
+- Check: `gradlew test` 131 run, 0 failed (24 vectors); `make verify` passes.
+- Review (1 round): no big issue. Exhaustive comparison with the gate's `uni.py` on Python 3.12: every code point plus 500k random and targeted strings, 0 token or unit differences. Only difference: Tangut ideographs' mask (`TANGUT` vs gate `UNKNOWN`, gate-issues/009), harmless as long as M1-2 keeps Tangut in its own pool.
+- Note for M1-3/M1-4: Java joins two adjacent lone surrogates into one code point; the gate's `surrogatepass` path keeps two. Needs a test if a decoder can produce such a pair.
+- Assumed: lower-casing is per code point with a hand-written final-sigma rule (Unicode 15.0 case-ignorable list), because Java's context-sensitive `toLowerCase` disagrees with Python's `lower()`.
+- Waiting on owner: nothing.
+
+### M1-2 Scramble engine — `d78c0d7`
+
+- Fixtures turned green: none (item has none). Baseline expected 127, actual 125.
+- Check: `gradlew test` 176 run, 0 failed; `make verify` passes. 1 MB of mixed scripts scrambles in about 1 s.
+- Review findings fixed (3 rounds): legacy-charset restriction left letters the charset can't encode unchanged (leak); pair scripts (Thai, kana) could not avoid input pairs; "last draw stands" could accept collisions or self-equality for 4+ letter units (now exit 70); `ident()` not injective in small spaces; sharing allowed for long units; a slow `Set.copyOf` lookup made saturated pair pools take minutes.
+- Frozen-interface note: the comment on `restrictTo` (PLAN 2.2) changed to the per-character rule; signature unchanged. PLAN 3b, 3c, 3f and the M1-3 row updated.
+- Deferred: one "dead" pair letter (followed in the input by every member of its pool) makes the whole unit count as exhausted → a false exit 7; needs input no natural text produces.
+- Assumed: unknown extensions in `memberName()` are scrambled (PLAN "known extension kept", CONTRACT says "extension kept"); `--numbers keep` affects `number()` only, digits in running text are always scrambled; unshiftable dates fall back to a shape-keeping scramble; five letters with no same-shape encodable alternative in a legacy charset (U+02C6 in windows-1252; U+02D0, U+207F, U+2113 in EUC-KR; U+30FE in Big5) get an unencodable replacement, which M1-3's encoder must refuse — EUC-KR text with ℓ will be refused.
+- For M1-3: legacy encoders must use `CodingErrorAction.REPORT` and refuse with a defined exit code. `UserLists.load` is not wired in yet (M1-5); list counts are not in the report yet.
+- Waiting on owner: nothing.
+
+### M1-3 Encodings — `88a9877` (was stuck after three rounds; fourth round approved by the owner)
+
+- Builds `EncodingDetector`, `TextCodec`, `ByteText`: exact byte round trip in 16 encodings, item splits matching Python's `surrogateescape`/`surrogatepass`, strict legacy encoding (`CodingErrorAction.REPORT`), one shared "charset can hold" predicate with `Pools`. Tests 212/0; `make verify` passes; baseline 125 (no fixture can turn green before M1-5).
+- Fixed over four rounds: Shift_JIS sometimes read as damaged UTF-8 (Japanese kept as raw bytes); windows-1251/1253 words carried through as opaque bytes inside UTF-8 text or utf-8-declared HTML; `shift_jis` label refusing about half of hiragana pages; short Cyrillic words (`Від`, `Мёд`) passing via accidental valid UTF-8; round 3's rule refusing ~30% of ordinary windows-1252 prose (now counts letters, not bytes). Round 4 review: 182k random legacy words in 13 contexts, none copied beyond the stated residues; ordinary prose 0% refused in UTF-8, UTF-16, windows-1252, Shift_JIS.
+- `gate-issues/014`: the gate's L-01 misses legacy words hidden in UTF-8 text.
+- Residues (in PLAN 3f): words whose legacy bytes are valid UTF-8 by accident (e.g. Ukrainian `тієї`, ~0.1% of random words); windows-1251 `Ѓ` and windows-1256 `پ` under Shift_JIS.
+- Carried into M1-5 (refusals, not leaks): windows-1252 Spanish `«¿…?»`/`«¡…!»` refused because `« » ¿ ¡` are letters in ISO-8859-2/5 and a lone ASCII letter beside them counts; Shift_JIS half-width katakana beside `：「」（）、。` refused. Accepted cost: UTF-8 with one stray windows-1252 smart quote refuses lines with UTF-8 curly quotes or umlauts.
+- Assumed: an unencodable character or a re-decode mismatch is exit 70; declared HTML labels follow WHATWG (`iso-8859-1` → windows-1252); step 8 keeps every high byte opaque; mixed-encoding text (UTF-8 with windows-1252 words) is refused with exit 3 (owner did not answer the question; kept the safe default).
+
+### M1-4 Layer walker and self-check — `85bab6e` (four rounds; the fourth under the owner's M1-3 precedent)
+
+- Fixtures turned green: none (item has none). Baseline expected 127, actual 125.
+- Check: `gradlew test` 257/0; `make verify` passes. Against the gate: no token missing on the fixtures, several fresh seeds, ~800 fuzzed files and a 7.5 MB minified CJK JSON; simulated M1-5 runs: 1,805 passes, no false exit 7.
+- Review findings fixed: zlib bomb ran pass 1 out of memory (exit 70 → 8); output re-detected in another encoding so the self-check missed what L-01 catches (now read in the input's encoding); tokens across the 1 MiB line cut were lost (now cut at character boundaries with 8192-character overlap); duplicate inflations cost unbounded CPU (every decoded byte now charged); a 16 MiB floor refused HTML with screenshots (now max(48 MiB, 16× file size)).
+- `gate-issues/015`: report counts (`original_tokens`, `input.bytes`, `output.bytes`) can equal a 6+ digit number in the input and trip L-08.
+- Residue: a single word or digit run over 4096 characters across a cut; a file whose encoding detection disagrees with the gate's declared encoding is read differently from the gate.
+- Manager decision: a 16 KB file that inflates to 16 MiB is now read (bounded memory and time) rather than refused, so screenshot-heavy HTML is accepted.
+- For M1-5: wire `OriginalTokens.collect` → `engine.restrictTo(orig.legacyCharsets())` → transform → `SelfLeakCheck.check(...).applyTo(report)` with `engine.exhausted()`. A zip found inside a layer is exit 70 until M2-1. `--max-total-bytes`/`--max-ratio` are not wired into the walker yet (M2-1's Budget).
+
+### M1-5 Text handler, end to end — `9b7f1ab`
+
+- Fixtures turned green: all 19 `txt/*`. Baseline expected 108, actual 106 (two closed early in M0-2).
+- Check: `gate run --format txt --baseline /dev/null` PASS 19/19, also on fresh seeds; `make verify` passes; 293 unit tests. Document review of six txt fixtures: no leak, encoding/BOM/line endings/invalid bytes kept, CSV/TSV/JSON still parse, deterministic.
+- Review findings fixed (3 rounds): text hidden in Tag characters, circled/squared letters or Braille passed verbatim (self-check now reads them; `gate-issues/016`); a 30–40 MB text ran out of memory with exit 70 (now a 16 MiB ceiling, exit 8, OOM → exit 8; `gate-issues/017`); deny-list entries spanning allowlisted words ended in exit 7; `ˆ` in windows-1252 was exit 70 (now kept, per CONTRACT 1.7); a 16 MiB kanji text thrashed for 3 minutes (pair tokens now 64-bit, token set capped, exit 8); England/Scotland/Wales flag emoji refused; carried from M1-3: Spanish `«¿…?»` and half-width katakana beside Japanese brackets refused.
+- Engine change: a one-letter unit never maps to itself when another letter is available (signatures unchanged).
+- Remaining refusals (not leaks): Japanese with `ーーー` (`gate-issues/018`: letters with no alternative); three or more enclosed letters in a row (`ⒶⒷⒸ`, `①②③④⑤⑥⑦`); `«É»`, `ÄÖÜ` beside guillemets; UTF-8 with one stray windows-1252 quote; 8 MB of random base64 (exit 7, output space exhausted).
+- Not done: multi-megabyte CJK text with no spaces can exceed the 60 s budget; `--timeout` and the real budget arrive with M2-1.
+- Assumed: plain-text ceiling 16 MiB (`TxtHandler.MAX_BYTES`, exit 8 `E0805`); pass-1 token set capped at ~320 MiB estimated heap (exit 8 `E0807`); only the three standard subdivision flag tag sequences are exempt from the Tag reading; unsupported types no handler will ever take are exit 6 (`E0601`).
+- Owner notes from the document review: log timestamps in running text are scrambled as text (`5819-08-03A28:58:87U`), not shifted as valid dates; hex and percent runs stop being valid hex/percent. Both match the gate's reference output.

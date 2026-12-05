@@ -56,6 +56,11 @@ public enum LogCode {
     TYPE_EXTENSION_MISMATCH(311),
     /** The input's extension cannot be written as the report's relative path (gate-issues/006 item 3). */
     TYPE_EXTENSION_UNEXPRESSIBLE(312),
+    /**
+     * A UTF-8 text whose undecodable bytes form words of another encoding (PLAN.md 3f, risk R4): keeping them would
+     * copy the words, changing them would break F10. Number: the item index.
+     */
+    TYPE_TEXT_HIDDEN_LEGACY_WORDS(313),
 
     // 4xx: encrypted or protected, exit 4.
     /** OLE compound file holding an encrypted OOXML package. */
@@ -87,11 +92,33 @@ public enum LogCode {
     /** A package part the root relationships need is missing or is not where they say. */
     OPC_PART_MISSING(511),
 
+    // 6xx: policy violations, exit 6.
+    /** Content of a type no handler claims (C2, default-deny, PLAN.md 2.7). */
+    POLICY_UNCLAIMED(601),
+
+    // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
+    /**
+     * Original tokens or deny-list entries survive in the output, or the scramble engine could not avoid one.
+     * Numbers: surviving tokens found, outputs the engine counted as exhausted.
+     */
+    SELF_LEAK_SURVIVORS(701),
+
     // 8xx: resource limits, exit 8.
     LIMIT_MEMBERS(801),
     LIMIT_TOTAL_BYTES(802),
     /** Number: central-directory index. */
     LIMIT_RATIO(803),
+    /**
+     * The layer walker's own bound (PLAN.md 3a): decoded layers of one part exceed what it will hold or count.
+     * Numbers: the part index, the layers walked.
+     */
+    LIMIT_LAYERS(804),
+    /** A plain text above {@code TxtHandler.MAX_BYTES}, the size it is handled in one piece (review M1-5-a). */
+    LIMIT_TEXT_SIZE(805),
+    /** The run ran out of memory (the launcher's heap); never a defect report (review M1-5-a). */
+    LIMIT_MEMORY(806),
+    /** Pass 1's set of distinct input tokens outgrew its bound (review M1-5-a2): exit 8 within seconds, not a thrash. */
+    LIMIT_TOKENS(807),
 
     // 70xx: internal, exit 70.
     /** Number: the run step (PLAN.md 2.3) that is not built yet. */
@@ -105,7 +132,24 @@ public enum LogCode {
     /** Step 9: {@code out<ext>} appeared in the output directory during the run; it was left alone. */
     MOVE_TARGET_EXISTS(7007),
     /** The run's temporary directory could not be created. */
-    TEMP_DIR_FAILED(7008);
+    TEMP_DIR_FAILED(7008),
+    /**
+     * The scramble engine found no output for a unit that must be injective (four or more letters, CONTRACT 1.7),
+     * or for an identifier: its whole output space is taken. Number: the unit's length in code points.
+     */
+    SCRAMBLE_SPACE_EXHAUSTED(7009),
+    /**
+     * A changed character cannot be encoded in the text's encoding (a legacy charset, PLAN.md 3f): the run is
+     * refused rather than writing a substitute. Number: the item index in the text.
+     */
+    TEXT_UNENCODABLE(7010),
+    /** An encoded text does not decode back to the same items in its own encoding. Number: the first item index. */
+    TEXT_REDECODE_MISMATCH(7011),
+    /**
+     * The layer walker met a zip structure (a local header or an end record) inside a layer. Walking members is
+     * M2-1's; until then such content is refused rather than passed over. Number: the part index.
+     */
+    WALK_CONTAINER_NOT_BUILT(7012);
 
     private final int number;
 

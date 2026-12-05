@@ -82,6 +82,15 @@ public final class RunContext implements AutoCloseable {
         return s.blob();
     }
 
+    /** Writes {@code b} to a new file of this run and returns its path: a top-level result, ready to be placed. */
+    public Path newFileWith(Blob b) throws IOException {
+        Path f = newFile();
+        try (InputStream in = b.open(); OutputStream out = openForWrite(f)) {
+            in.transferTo(out);
+        }
+        return f;
+    }
+
     /** A blob over a file this context created. The file must not change afterwards. */
     public Blob fileBlob(Path file) throws IOException {
         if (!file.startsWith(dir)) {
