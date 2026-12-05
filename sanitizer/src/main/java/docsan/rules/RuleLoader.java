@@ -65,8 +65,11 @@ import java.util.regex.Pattern;
  * KEEP_REF rel|cell|cells|index
  * KEEP_NS uri|prefixes|qnames
  * PATH, FORMULA, FIELD, NUMFMT,            any words: kept in Rule.args for the item that builds the kind; until
- * HEADER_FOOTER, BASE64, XPATH,            then a value of the kind ends the run with exit 70
- * PREFIX_MAP, STYLE_ID, VML_STYLE
+ * HEADER_FOOTER, BASE64, XPATH,            then a value of the kind ends the run with exit 70. Arguments in use:
+ * PREFIX_MAP, STYLE_ID, VML_STYLE          FORMULA dml-guide name|formula|coordinate|angle (DrawingML shape guides,
+ *                                          built by docsan.ooxml.common.ShapeGuides, M3-5); VML_STYLE
+ *                                          style|numbers|path|formula (built by docsan.ooxml.common.VmlStyle, M3-5).
+ *                                          A rewriter is plugged per kind and first argument (ValueRewriter.plug)
  * </pre>
  *
  * A duplicate declaration or rule (across all files of a set), an unknown kind or argument, an undeclared prefix or

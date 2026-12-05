@@ -1,7 +1,8 @@
 package docsan.opc;
 
-import docsan.ooxml.common.ImagePart;
 import docsan.ooxml.common.DocumentProperties;
+import docsan.ooxml.common.DrawingParts;
+import docsan.ooxml.common.ImagePart;
 
 import java.util.List;
 
@@ -20,11 +21,12 @@ public final class PartRegistry {
 
     /**
      * The handlers built so far: removals and embedded packages (M3-2); images, thumbnails and document properties
-     * (M3-4). Every other part is unclaimed (exit 6).
+     * (M3-4); themes, VML drawings and worksheet drawings (M3-5). Every other part is unclaimed (exit 6).
      */
     public static PartRegistry standard() {
         return new PartRegistry(List.of(new RemovalHandler(), new NestedPackageHandler(), new ImagePart(),
-                new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom()));
+                new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom(),
+                new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing()));
     }
 
     /**

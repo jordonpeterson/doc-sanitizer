@@ -24,7 +24,11 @@ public enum Kind {
     URL(true, false),
     /** A file path. Not built yet. */
     PATH(false, false),
-    /** A spreadsheet formula. Not built yet (M4). */
+    /**
+     * A formula. Spreadsheet formulas (rules without arguments) are not built yet (M4-2). With the first argument
+     * {@code dml-guide}, a DrawingML shape-guide name, formula or adjust value ({@code dml.rules}): built in M3-5 by
+     * {@code docsan.ooxml.common.ShapeGuides} and plugged for that argument only, so {@link #built()} stays false.
+     */
     FORMULA(false, false),
     /** A field instruction. Not built yet (M3-8). */
     FIELD(false, false),
@@ -40,7 +44,13 @@ public enum Kind {
     PREFIX_MAP(false, false),
     /** A style identifier (D9). Not built yet (M3-6). */
     STYLE_ID(false, false),
-    /** A VML {@code style} attribute (CSS-like declarations). Not built yet (M3-5). */
+    /**
+     * A VML value with a syntax of its own (ECMA-376 Part 4), named by the rule's argument: {@code style} (the
+     * CSS-like {@code style} attribute), {@code numbers} (number lists such as {@code coordsize}), {@code path} (path
+     * commands), {@code formula} ({@code v:f/@eqn}). Built in M3-5 outside this package and plugged in
+     * ({@code docsan.ooxml.common.VmlStyle}, through {@code DrawingRules}), so {@link #built()} stays false: a rule
+     * set used without that plug still ends with exit 70.
+     */
     VML_STYLE(false, false),
     /** A value from the rule's vocabulary (an enumeration of the schema). */
     KEEP_ENUM(true, true),

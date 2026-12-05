@@ -73,7 +73,8 @@ public final class ValueRewriter {
     private final ScrambleEngine engine;
     private final KeptTokens kept;
     private final UrlRewriter urls;
-    private final Map<Kind, KindRewriter> plugged = new EnumMap<>(Kind.class);
+    /** kind to the rule's first argument ("" for a rule without arguments) to its rewriter */
+    private final Map<Kind, Map<String, KindRewriter>> plugged = new EnumMap<>(Kind.class);
     /** scope to original name to output */
     private final Map<String, Map<String, String>> names = new HashMap<>();
     /** scope to normalized output to the normalized original that took it */
@@ -90,12 +91,22 @@ public final class ValueRewriter {
         return plan.shared(ValueRewriter.class, () -> new ValueRewriter(ctx.engine(), ctx.kept()));
     }
 
-    /** Lets the item that builds {@code kind} supply its rewriter. Only for kinds not built here. */
+    /**
+     * Lets the item that builds {@code kind} supply its rewriter for the rules of that kind that have no arguments.
+     * Only for kinds not built here. A rule with arguments reaches only a rewriter plugged for its first argument
+     * ({@link #plug(Kind, String, KindRewriter)}), so two items that build one kind for different values (spreadsheet
+     * formulas, M4-2; DrawingML shape guides, {@code FORMULA dml-guide}, M3-5) never receive each other's values.
+     */
     public ValueRewriter plug(Kind kind, KindRewriter rewriter) {
+        return plug(kind, "", rewriter);
+    }
+
+    /** Lets the item that builds {@code kind} for rules whose first argument is {@code argument} supply its rewriter. */
+    public ValueRewriter plug(Kind kind, String argument, KindRewriter rewriter) {
         if (kind.built()) {
             throw new IllegalArgumentException("kind is built in");
         }
-        plugged.put(kind, rewriter);
+        plugged.computeIfAbsent(kind, k -> new HashMap<>()).put(argument, rewriter);
         return this;
     }
 
@@ -111,7 +122,9 @@ public final class ValueRewriter {
         }
         Kind k = rule.kind();
         if (!k.built()) {
-            KindRewriter p = plugged.get(k);
+            Map<String, KindRewriter> byArgument = plugged.get(k);
+            KindRewriter p = byArgument == null ? null
+                    : byArgument.get(rule.args().isEmpty() ? "" : rule.args().get(0));
             if (p == null) {
                 throw notBuilt(k);
             }

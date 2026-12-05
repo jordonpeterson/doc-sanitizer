@@ -234,6 +234,15 @@ public class ValueRewriterTest {
         v.plug(Kind.FIELD, (r, value, s) -> "plugged");
         Check.eq("plugged", v.rewrite(rule("FIELD"), "PAGE", NONE), "a later item plugs its kind in");
         Check.fails(IllegalArgumentException.class, () -> v.plug(Kind.TEXT, (r, value, s) -> value), "built in");
+        // a plug without an argument never receives a rule that has one (review M3-5-a finding 3)
+        v.plug(Kind.FORMULA, (r, value, s) -> "spreadsheet");
+        Check.eq("spreadsheet", v.rewrite(rule("FORMULA"), "SUM(A1)", NONE), "rules without arguments");
+        SanitizeException x = Check.fails(SanitizeException.class,
+                () -> v.rewrite(rule("FORMULA dml-guide formula"), "val 5", NONE), "not plugged for its argument");
+        Check.eq(ExitCode.INTERNAL_ERROR, x.code(), "exit 70");
+        v.plug(Kind.FORMULA, "dml-guide", (r, value, s) -> "guide");
+        Check.eq("guide", v.rewrite(rule("FORMULA dml-guide formula"), "val 5", NONE), "plugged by argument");
+        Check.eq("spreadsheet", v.rewrite(rule("FORMULA"), "SUM(A1)", NONE), "the other plug is untouched");
         Check.eq("", v.rewrite(rule("STYLE_ID"), "", NONE), "an empty value needs no rewriter");
     }
 

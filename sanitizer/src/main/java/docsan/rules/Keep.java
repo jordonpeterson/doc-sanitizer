@@ -16,8 +16,12 @@ import java.util.regex.Pattern;
  * The validators of the {@code KEEP_*} kinds (PLAN.md 2.7, 3i): a value is kept only if it has the shape the format
  * specification gives that place. Every validator is a whole-value match; anything else is content. Each shape cites
  * its source; nothing here is taken from the gate's allowlist.
+ *
+ * <p>Public since M3-5 for the rewriters of kinds built outside this package (the VML value grammars of
+ * {@code docsan.ooxml.common.VmlStyle} check their items with these shapes). Checking a value records nothing; only
+ * {@link ValueRewriter} and those rewriters record what they keep.
  */
-final class Keep {
+public final class Keep {
     private Keep() {
     }
 
@@ -29,7 +33,7 @@ final class Keep {
      */
     private static final Set<String> BOOLEANS = Set.of("true", "false", "1", "0", "on", "off", "t", "f");
 
-    static boolean bool(String v) {
+    public static boolean bool(String v) {
         return BOOLEANS.contains(v);
     }
 
@@ -42,7 +46,7 @@ final class Keep {
      * An XML Schema integer ({@code ST_DecimalNumber}, {@code xsd:int}, ...) in canonical form within the rule's range,
      * which the rule file must give (review M3-3-a finding 5); with a bound missing nothing is kept.
      */
-    static boolean integer(String v, Long min, Long max) {
+    public static boolean integer(String v, Long min, Long max) {
         if (min == null || max == null || !INTEGER.matcher(v).matches()) {
             return false;
         }
@@ -74,7 +78,7 @@ final class Keep {
             "([+-]?)(\\d*)(?:\\.(\\d*))?(mm|cm|in|pt|pc|pi|px|em|ex|%|fd|f|emu)?");
     private static final long COORDINATE = 27273042316900L;
 
-    static boolean measure(String v) {
+    public static boolean measure(String v) {
         Matcher m = MEASURE.matcher(v);
         if (!m.matches()) {
             return false;
@@ -138,7 +142,7 @@ final class Keep {
                     + "|([A-Za-z]{3,19}))"
                     + "(?:\\s*\\[\\d{1,4}\\])?");
 
-    static boolean color(String v) {
+    public static boolean color(String v) {
         Matcher m = COLOR.matcher(v);
         if (!m.matches()) {
             return false;
@@ -163,7 +167,7 @@ final class Keep {
      * ISO 3166 or UN M.49 region; or {@code x-none}, the private-use "no language" tag Word writes (RFC 5646
      * private use; only that one). Any other subtag (variants, extensions, private use) can carry arbitrary text and is not kept.
      */
-    static boolean lang(String v) {
+    public static boolean lang(String v) {
         if (LCID.matcher(v).matches() || v.equals("x-none")) {
             return true;
         }
@@ -232,7 +236,7 @@ final class Keep {
     private static final Pattern THEME_FONT = Pattern.compile("\\+m[jn]-(lt|ea|cs)");
     private static final Pattern FONT_WORD = Pattern.compile("[\\p{L}\\p{M}]+\\.?|\\d{1,2}");
 
-    static boolean font(String v) {
+    public static boolean font(String v) {
         if (THEME_FONT.matcher(v).matches()) {
             return true;
         }
