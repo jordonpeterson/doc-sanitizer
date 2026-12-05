@@ -3,6 +3,7 @@ package docsan.container;
 import docsan.core.BlobSink;
 import docsan.core.Budget;
 import docsan.core.ExitCode;
+import docsan.core.MemberPath;
 import docsan.core.Options;
 import docsan.core.RunContext;
 import docsan.core.SanitizeException;
@@ -10,11 +11,13 @@ import docsan.detect.DetectedType;
 import docsan.leak.KeptTokens;
 import docsan.log.LogCode;
 import docsan.report.PartRecord;
+import docsan.report.ReportBuilder;
 import docsan.scramble.ScrambleEngine;
 import docsan.txt.TxtHandler;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Which handler takes which detected type (PLAN.md 2.7). Default-deny: a type with no handler is never passed
@@ -36,6 +39,7 @@ public final class HandlerRegistry {
     public static HandlerRegistry standard() {
         Map<DetectedType, Handler> m = new EnumMap<>(DetectedType.class);
         m.put(DetectedType.TXT, new TxtHandler());
+        m.put(DetectedType.ZIP, new ArchiveHandler());
         return new HandlerRegistry(m);
     }
 
@@ -51,14 +55,26 @@ public final class HandlerRegistry {
         throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.POLICY_UNCLAIMED);
     }
 
-    /** The context of the top-level part: no siblings. */
+    /** The context of a single-file input: its one part, no siblings, no archives. */
     public HandlerContext root(ScrambleEngine engine, Budget budget, Options options, PartRecord record,
                                KeptTokens kept, RunContext files) {
-        return new Context(this, engine, budget, options, record, RenameMap.EMPTY, kept, files);
+        return new Context(this, engine, budget, options, record, RenameMap.EMPTY, kept, files, MemberPath.ROOT,
+                new ArchivePlan(), record::child);
+    }
+
+    /**
+     * The context of an archive input (M2-2): no record of its own; each member's entry is a top-level part of
+     * {@code report}. {@code plan} is the one pass 1 filled.
+     */
+    public HandlerContext rootArchive(ScrambleEngine engine, Budget budget, Options options, ReportBuilder report,
+                                      KeptTokens kept, RunContext files, ArchivePlan plan) {
+        return new Context(this, engine, budget, options, null, RenameMap.EMPTY, kept, files, MemberPath.ROOT, plan,
+                report::part);
     }
 
     private record Context(HandlerRegistry registry, ScrambleEngine engine, Budget budget, Options options,
-                           PartRecord record, RenameMap siblings, KeptTokens kept, RunContext files)
+                           PartRecord record, RenameMap siblings, KeptTokens kept, RunContext files,
+                           MemberPath path, ArchivePlan archives, Consumer<PartRecord> parts)
             implements HandlerContext {
         @Override
         public Handler handlerFor(DetectedType type) throws SanitizeException {
@@ -67,7 +83,18 @@ public final class HandlerRegistry {
 
         @Override
         public HandlerContext child(PartRecord r, RenameMap s) {
-            return new Context(registry, engine, budget, options, r, s, kept, files);
+            return new Context(registry, engine, budget, options, r, s, kept, files, path, archives, r::child);
+        }
+
+        @Override
+        public HandlerContext member(int index, PartRecord r, RenameMap s) {
+            return new Context(registry, engine, budget, options, r, s, kept, files, path.child(index), archives,
+                    r::child);
+        }
+
+        @Override
+        public void report(PartRecord member) {
+            parts.accept(member);
         }
 
         @Override

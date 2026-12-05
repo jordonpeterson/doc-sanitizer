@@ -78,6 +78,7 @@ public final class ScrambleEngine {
     private static final byte DOMAIN_CONSTANT = 0x02;
     private static final byte DOMAIN_PAIR = 0x04;
     private static final byte DOMAIN_WALK = 0x06;
+    private static final byte DOMAIN_MEMBER = 0x08;
 
     private final Mac mac;
     private final AvoidSet avoid;
@@ -566,6 +567,22 @@ public final class ScrambleEngine {
             return text(component.substring(0, dot)) + component.substring(dot);
         }
         return text(component);
+    }
+
+    /**
+     * Another value for a member-name stem whose name collided with another member's (added in M2-2 for
+     * {@code MemberNames}; nothing else changes): a value of the stem's {@link Idents.Shape#ALNUM} shape that
+     * {@code free} accepts (it is given the value after NFC and lower-casing). Random keyed draws first, then the
+     * shape's whole space in keyed order, so a free value is found whenever one exists; {@link ScrambleFailure}
+     * (exit 70) only when none does. Prefers values that are not the stem itself and hold no input token; a value
+     * that must break the token rule counts as exhausted (exit 7 in the self-check). Not memoized: the answer depends
+     * on which names are free.
+     */
+    public String memberNameRedraw(String stem, java.util.function.Predicate<String> free) {
+        drawn = true;
+        String self = Uni.norm(stem);
+        Plan plan = identPlan(Idents.Shape.ALNUM, stem);
+        return solve(plan, new byte[] {DOMAIN_MEMBER}, utf8(stem), true, free, n -> !n.equals(self));
     }
 
     /**

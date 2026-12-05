@@ -4,6 +4,7 @@ import docsan.container.HandlerRegistry;
 import docsan.core.Blob;
 import docsan.core.ExitCode;
 import docsan.core.Options;
+import docsan.core.RunBudget;
 import docsan.core.RunContext;
 import docsan.core.SanitizeException;
 import docsan.detect.DetectedType;
@@ -27,6 +28,8 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntConsumer;
 import java.util.regex.Pattern;
 
 /**
@@ -34,6 +37,10 @@ import java.util.regex.Pattern;
  * input into a blob), 4 (detection and the extension check), 5 to 7 ({@link Stages}: {@link Pipeline} collects,
  * transforms and self-checks), 8 (report, on every path), 9 (the atomic move) and 10 (the run's temporary directory
  * deleted on every path). A supported type whose handler is not built yet ends with exit 70 at step 6.
+ *
+ * <p>{@code --timeout} counts from the start of the run: every stage ticks the run's {@link RunBudget}, and a
+ * {@link Watchdog} ends a run that overruns without ticking. The controller claims the end of the run before it
+ * writes the report or places the output, so a run is either killed or delivered, never both.
  */
 public final class RunController {
     /** {@code detected_type} until detection has answered (a limit can stop it first). A word of the schema. */
@@ -43,7 +50,7 @@ public final class RunController {
 
     /** Everything steps 5 to 7 get. */
     record Run(Options options, RunContext context, RunKey key, Blob input, DetectedType type, ReportBuilder report,
-               UserLists lists) {
+               UserLists lists, RunBudget budget) {
     }
 
     /**
@@ -68,15 +75,22 @@ public final class RunController {
     private final Path cwd;
     private final Path tmpDir;
     private final Stages stages;
+    /** What the watchdog calls to end an overrun process: {@link Runtime#halt} in the tool. */
+    private final IntConsumer halt;
 
     public RunController(Path cwd, Path tmpDir) {
         this(cwd, tmpDir, new Pipeline(HandlerRegistry.standard()));
     }
 
     RunController(Path cwd, Path tmpDir, Stages stages) {
+        this(cwd, tmpDir, stages, status -> Runtime.getRuntime().halt(status));
+    }
+
+    RunController(Path cwd, Path tmpDir, Stages stages, IntConsumer halt) {
         this.cwd = cwd;
         this.tmpDir = tmpDir;
         this.stages = stages;
+        this.halt = halt;
     }
 
     /** Runs to the end and returns the process exit status. Writes nothing to stdout. */
@@ -96,14 +110,23 @@ public final class RunController {
         ReportBuilder report = new ReportBuilder();
         ExitCode code;
         RunContext ctx = null;
+        RunBudget budget = RunBudget.start(options.limits(), start);
+        AtomicReference<RunContext> live = new AtomicReference<>();
+        Options opts = options;
+        Watchdog dog = Watchdog.start(budget, Watchdog.grace(options.limits().timeoutMillis()),
+                () -> overrun(opts, report, live.get(), start), halt);
         try {
             report.config(options);
             try {
                 ctx = RunContext.create(options.tmpDir());
+                live.set(ctx);
             } catch (IOException e) {
                 throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.TEMP_DIR_FAILED);
             }
-            Produced produced = execute(options, ctx, report);
+            Produced produced = execute(options, ctx, report, budget);
+            if (!dog.claim()) {
+                return dog.awaitHalt();
+            }
             return deliver(options, report, produced, start);
         } catch (SanitizeException e) {
             Log.event(e.reason(), e.numbers());
@@ -120,16 +143,46 @@ public final class RunController {
             Log.crash(e);
             code = ExitCode.INTERNAL_ERROR;
         } finally {
-            // Step 10. Nothing in the output directory came from here unless step 9 completed.
-            if (ctx != null) {
-                ctx.close();
+            // Step 10. Nothing in the output directory came from here unless step 9 completed. A run the watchdog
+            // killed is not cleaned here: the watchdog does it, and owns the report.
+            if (dog.claim()) {
+                dog.close();
+                if (ctx != null) {
+                    ctx.close();
+                }
             }
+        }
+        if (!dog.claim()) {
+            return dog.awaitHalt();
         }
         return finish(options, report, code, start);
     }
 
+    /**
+     * The watchdog's end of a run that overran its timeout without ticking: the exit-8 report (from whatever the
+     * report holds; the minimal one if that cannot be built), then the temporary directory. The process halts next.
+     */
+    private static void overrun(Options options, ReportBuilder report, RunContext ctx, long start) {
+        Thread.interrupted();
+        Log.event(LogCode.LIMIT_TIMEOUT);
+        byte[] bytes;
+        try {
+            bytes = report.render(ExitCode.RESOURCE_LIMIT, (System.nanoTime() - start) / 1_000_000L);
+        } catch (RuntimeException e) {
+            bytes = ReportBuilder.minimal(ExitCode.RESOURCE_LIMIT);
+        }
+        try {
+            ReportBuilder.write(options.report(), bytes);
+        } catch (IOException | RuntimeException e) {
+            Log.event(LogCode.REPORT_WRITE_FAILED);
+        }
+        if (ctx != null) {
+            ctx.close();
+        }
+    }
+
     /** Steps 2 to 7. */
-    private Produced execute(Options options, RunContext ctx, ReportBuilder report)
+    private Produced execute(Options options, RunContext ctx, ReportBuilder report, RunBudget budget)
             throws SanitizeException, IOException {
         // Step 1, continued: the user's lists (D7). A file that is not a valid list is misuse.
         UserLists lists;
@@ -176,7 +229,8 @@ public final class RunController {
         }
 
         // Steps 5 to 7.
-        Produced p = stages.run(new Run(options, ctx, key, input, type, report, lists));
+        budget.tick();
+        Produced p = stages.run(new Run(options, ctx, key, input, type, report, lists, budget));
         if (p == null || !p.file().startsWith(ctx.directory()) || !Files.isRegularFile(p.file(), LinkOption.NOFOLLOW_LINKS)) {
             throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.IO_ERROR);
         }

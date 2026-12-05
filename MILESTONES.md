@@ -12,7 +12,7 @@ Run only a milestone's fixtures with the command shown; add `--no-render --no-de
       Green: every `txt/*`.
       `python3 -m gate run --format txt`
 
-- [ ] **M2. Zip container.** Streaming limits, path safety, nesting, member-name scrambling with a consistent mapping, constant timestamps, no comments or extra fields, nothing copied from outside the archive structure.
+- [x] **M2. Zip container.** Streaming limits, path safety, nesting, member-name scrambling with a consistent mapping, constant timestamps, no comments or extra fields, nothing copied from outside the archive structure.
       Green: `t3/zip-*`, `zip/Z02` to `zip/Z05`, `zip/Z08`, `zip/Z13`.
       `python3 -m gate run --fixture t3/zip --fixture zip/Z02 --fixture zip/Z03 --fixture zip/Z04 --fixture zip/Z05 --fixture zip/Z08 --fixture zip/Z13`
 
