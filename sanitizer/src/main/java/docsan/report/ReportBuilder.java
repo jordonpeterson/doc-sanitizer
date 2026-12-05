@@ -105,6 +105,15 @@ public final class ReportBuilder {
         return p;
     }
 
+    /** Adds a top-level part a handler made (an archive input's member, M2-2). */
+    public ReportBuilder part(PartRecord p) {
+        if (p == null) {
+            throw new IllegalArgumentException("null part");
+        }
+        parts.add(p);
+        return this;
+    }
+
     public ReportBuilder rename(String key, long count) {
         if (key == null || !RENAME_KEY.matcher(key).matches() || count < 0) {
             throw new IllegalArgumentException("bad rename entry");
@@ -172,7 +181,9 @@ public final class ReportBuilder {
         }
         Map<String, Object> r = head(code);
         if (code.producesOutput()) {
-            if (config == null || input == null || output == null || parts.isEmpty() || selfLeak == null) {
+            // An archive with no members has no parts (M2-2); every other input has at least one.
+            boolean noParts = parts.isEmpty() && !"zip".equals(input == null ? null : input.get("detected_type"));
+            if (config == null || input == null || output == null || noParts || selfLeak == null) {
                 throw new IllegalStateException("success report is incomplete");
             }
         } else if (code.isRefusal() && input == null) {

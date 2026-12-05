@@ -14,9 +14,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * M2-1 end to end: an archive is read, checked and classified in pass 1, so its refusals come with a report, no
- * output and nothing left behind. A valid archive still ends with exit 70 (its handler is M2-2's). Also the run's
- * budget: limits from the command line, and {@code --timeout} with its watchdog. All words are invented.
+ * M2-1 and M2-2 end to end: an archive is read, checked and classified in pass 1, so its refusals come with a
+ * report, no output and nothing left behind; a valid archive of handled types comes out sanitized (M2-2,
+ * {@link ArchiveRunTest} for the output itself); members of types whose handler is not built still end with exit 70.
+ * Also the run's budget: limits from the command line, and {@code --timeout} with its watchdog. All words are
+ * invented.
  */
 public class ZipRunTest {
     private static final String WORDS = "the quillborne and vantreck marrowpins\n";
@@ -81,7 +83,7 @@ public class ZipRunTest {
         z.add("notes.txt", text());
         z.add("blob.bin", new byte[] {0, 1, 2, 'q', 'u', 'i', 'l', 'l', (byte) 0xFF, (byte) 0xFE, 0, 0});
         run("a.zip", z.bytes(), 6, "E0605 1");
-        run("a.zip", z.bytes(), 70, "E7001", "--unknown-members", "omit");
+        ArchiveRunTest.ok("a.zip", z.bytes(), 10, "--unknown-members", "omit");
         // An unknown member inside a nested archive is refused too.
         ZipMaker outer = new ZipMaker();
         outer.add("inner.zip", z.bytes());
@@ -103,9 +105,9 @@ public class ZipRunTest {
     public void limitsComeFromTheCommandLine() throws Exception {
         ZipMaker bomb = new ZipMaker();
         bomb.add("notes.txt", text());
-        bomb.add("zeros.txt", "0".repeat(4 * 1024 * 1024).getBytes(StandardCharsets.US_ASCII));
+        bomb.add("zeros.txt", "0 ".repeat(2 * 1024 * 1024).getBytes(StandardCharsets.US_ASCII));
         run("a.zip", bomb.bytes(), 8, "E0803 1");
-        run("a.zip", bomb.bytes(), 70, "E7001", "--max-ratio", "10000");
+        ArchiveRunTest.ok("a.zip", bomb.bytes(), 0, "--max-ratio", "10000");
         run("a.zip", zip("a.txt", "b.txt", "c.txt"), 8, "E0801", "--max-members", "2");
         run("a.zip", zip("a.txt", "b.txt"), 8, "E0802", "--max-total-bytes", "50B");
         ZipMaker nest = new ZipMaker();

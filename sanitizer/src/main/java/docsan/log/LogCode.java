@@ -144,6 +144,18 @@ public enum LogCode {
      * index.
      */
     LIMIT_MEMBER_SIZE(811),
+    /**
+     * An output archive would need zip64, which the writer does not produce (PLAN.md 3j): a member or an offset of
+     * 4 GiB or more, more than 65535 members, a name over 65535 bytes. Number: members written so far.
+     */
+    LIMIT_OUTPUT_ARCHIVE(812),
+
+    // 10xx: omissions, exit 10 (not an error; the run delivers its output).
+    /**
+     * An archive member left out of the output (D14, CONTRACT 1.3). Numbers: its index in its archive, and the
+     * exit code that left it out (6 for an unknown member).
+     */
+    MEMBER_OMITTED(1001),
 
     // 70xx: internal, exit 70.
     /** Number: the run step (PLAN.md 2.3) that is not built yet. */

@@ -4,6 +4,7 @@ import docsan.core.Blob;
 import docsan.core.Budget;
 import docsan.core.ExitCode;
 import docsan.core.Limits;
+import docsan.core.MemberPath;
 import docsan.core.RunBudget;
 import docsan.core.SanitizeException;
 import docsan.log.LogCode;
@@ -15,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * M2-1 (PLAN.md section 6, leak): the layer walker reads archives as a leak checker does: members, names, comments
@@ -158,7 +161,7 @@ public class ArchiveWalkTest {
         List<String> seen = new ArrayList<>();
         LayerWalker w = new LayerWalker(false).withMembers(m -> {
             seen.add(m.index() + " " + m.name() + " " + m.packagePart() + " " + m.content().length());
-            return false;
+            return LayerWalker.Treatment.TEXT;
         });
         w.walk(Blob.of(z.bytes()), new LayerWalkerTest.Recorder(), budget(Limits.DEFAULTS));
         Check.eq(List.of("0 [Content_Types].xml true 8", "1 word/page.htm true 14"), seen, "members in order");
@@ -257,6 +260,92 @@ public class ArchiveWalkTest {
             }
             long ms = (System.nanoTime() - t0) / 1_000_000;
             Check.isTrue(ms < 8000, "ended in " + ms + " ms");
+        }
+    }
+
+    @Test
+    public void pass1RecordsHowEachMemberWasReadAndPass3ReadsItSo() throws Exception {
+        ZipMaker inner = new ZipMaker();
+        inner.add("deep.txt", utf8("quillborne vantreck\n"));
+        ZipMaker z = new ZipMaker();
+        z.add("cafe.txt", "caf\u00e9 cr\u00e8me br\u00fbl\u00e9e na\u00efve\n".getBytes(java.nio.charset.Charset.forName("windows-1252")));
+        z.add("folder/", new byte[0]).stored();
+        z.add("inner.zip", inner.bytes());
+        z.add("page.htm", utf8("<html><p>marrowpins</p></html>"));
+        z.add("note.txt", Base64.getEncoder().encode(zipOf("hidden.txt", utf8("tessaly brindle\n"))));
+        Map<String, MemberReading> seen = new TreeMap<>();
+        new LayerWalker(false).recordingTo((p, r) -> seen.put(p.toString(), r))
+                .walk(Blob.of(z.bytes()), new LayerWalkerTest.Recorder(), budget(Limits.DEFAULTS));
+        Check.eq(List.of("[0]", "[2, 0]", "[3]", "[4]"), List.copyOf(seen.keySet()),
+                "every member on a chain of archives, none inside decoded content, no folders");
+        Check.eq("windows-1252", seen.get("[0]").encoding().charset().name(), "legacy member");
+        Check.isTrue(seen.get("[3]").html() && !seen.get("[0]").html(), "html by name");
+
+        // Pass 3 asks by output path and reads as told: a windows-1252 reading pinned onto a member.
+        List<String> asked = new ArrayList<>();
+        LayerWalkerTest.Recorder r = new LayerWalkerTest.Recorder();
+        new LayerWalker(false).pinningMembers(p -> {
+            asked.add(p.toString());
+            return p.equals(MemberPath.of(0)) ? seen.get("[0]") : null;
+        }).walk(Blob.of(z.bytes()), r, budget(Limits.DEFAULTS));
+        Check.eq(List.of("[0]", "[2]", "[2, 0]", "[3]", "[4]"), asked, "asked for each member by path");
+        Check.isTrue(r.legacy.contains(java.nio.charset.Charset.forName("windows-1252")), "read in the pinned charset");
+    }
+
+    @Test
+    public void omittedAndUnreadableMembersDoNotStopTheWalk() throws Exception {
+        byte[] broken = zipOf("deep.txt", utf8("quillborne\n"));
+        ZipMaker z = new ZipMaker();
+        z.add("inner.zip", java.util.Arrays.copyOf(broken, broken.length - 6));
+        z.add("locked.txt", utf8("vantreck marrowpins\n")).stored().flags(0x0801);
+        z.add("open.txt", utf8("tessaly brindle\n"));
+        List<String> unreadable = new ArrayList<>();
+        LayerWalker w = new LayerWalker(false).withMembers(new LayerWalker.Members() {
+            @Override
+            public LayerWalker.Treatment member(LayerWalker.Member m) {
+                return m.index() == 0 ? LayerWalker.Treatment.OMITTED : LayerWalker.Treatment.TEXT;
+            }
+
+            @Override
+            public void unreadable(int index, MemberPath path, SanitizeException e) {
+                unreadable.add(index + " " + path + " " + e.code().code());
+            }
+        });
+        LayerWalkerTest.Recorder r = new LayerWalkerTest.Recorder();
+        w.walk(Blob.of(z.bytes()), r, budget(Limits.DEFAULTS));
+        Check.eq(List.of("1 [1] 4"), unreadable, "encrypted member reported, not thrown");
+        Check.isTrue(r.tokens().contains("tessaly"), "later member still read");
+        // Without the listener's consent the finding ends the walk, as before.
+        Check.fails(SanitizeException.class, () -> new LayerWalker(false)
+                .walk(Blob.of(z.bytes()), new LayerWalkerTest.Recorder(), budget(Limits.DEFAULTS)), "default");
+    }
+
+    @Test
+    public void membersLeftOutStillGiveTheirWords() throws Exception {
+        // Review M2-2-a finding 1: a member the reader refuses, or whose walk a finding cuts short, is left out of
+        // the output, but its words must still reach the avoid set, read as a leak checker reads a damaged entry.
+        byte[] broken = zipOf("deep.txt", utf8("quillborne garnetwise\n"));
+        ZipMaker z = new ZipMaker();
+        z.add("badcrc.txt", utf8("vantreck marrowpins\n")).crc(12345);
+        z.add("badcrc-stored.txt", utf8("tessaly brindlemoor\n")).stored().crc(12345);
+        z.add("locked.txt", utf8("hollowmere ashcombe\n")).stored().flags(0x0801);
+        z.add("inner.zip", java.util.Arrays.copyOf(broken, broken.length - 6));
+        z.add("open.txt", utf8("plainword\n"));
+        LayerWalker w = new LayerWalker(false).withMembers(new LayerWalker.Members() {
+            @Override
+            public LayerWalker.Treatment member(LayerWalker.Member m) {
+                return m.index() == 3 ? LayerWalker.Treatment.OMITTED : LayerWalker.Treatment.TEXT;
+            }
+
+            @Override
+            public void unreadable(int index, MemberPath path, SanitizeException e) {
+            }
+        });
+        LayerWalkerTest.Recorder r = new LayerWalkerTest.Recorder();
+        w.walk(Blob.of(z.bytes()), r, budget(Limits.DEFAULTS));
+        for (String word : List.of("vantreck", "marrowpins", "tessaly", "brindlemoor", "hollowmere", "ashcombe",
+                "quillborne", "garnetwise", "plainword")) {
+            Check.isTrue(r.tokens().contains(word), "in the avoid set: " + word);
         }
     }
 }

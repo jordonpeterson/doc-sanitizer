@@ -21,9 +21,23 @@ public class HandlerRegistryTest {
     }
 
     @Test
+    public void archivesHaveTheirHandler() throws Exception {
+        Handler h = HandlerRegistry.standard().handlerFor(DetectedType.ZIP);
+        Check.isTrue(h instanceof ArchiveHandler, "archive handler");
+        Check.eq("archive", h.id(), "id");
+        for (String w : new String[] {h.id(), ArchiveHandler.FOLDER}) {
+            Check.eq(java.util.Set.of(), ReportVocabulary.unknownWords(w), "a report word: " + w);
+        }
+        for (ArchivePlan.Omission o : ArchivePlan.Omission.values()) {
+            Check.eq(java.util.Set.of(), ReportVocabulary.unknownWords(o.reason()), "reason words: " + o);
+            Check.isTrue(o.reason().matches("[a-z0-9_:=.-]+"), "reason pattern: " + o);
+        }
+    }
+
+    @Test
     public void typesNotBuiltYetAreInternalErrorsAtStepSix() {
         for (DetectedType t : DetectedType.values()) {
-            if (t == DetectedType.TXT || t.refused()) {
+            if (t == DetectedType.TXT || t == DetectedType.ZIP || t.refused()) {
                 continue;
             }
             SanitizeException e = Check.fails(SanitizeException.class, () -> HandlerRegistry.standard().handlerFor(t),

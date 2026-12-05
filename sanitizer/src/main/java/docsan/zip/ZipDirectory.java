@@ -25,7 +25,7 @@ public final class ZipDirectory {
     public static final int SIG_END64_LOCATOR = 0x07064b50;
     static final int END_SIZE = 22;
     static final int CENTRAL_SIZE = 46;
-    static final int LOCAL_SIZE = 30;
+    public static final int LOCAL_SIZE = 30;
     private static final int MAX_COMMENT = 0xFFFF;
     /** Extra-field ids: zip64 sizes, WinZip AES encryption. */
     static final int EXTRA_ZIP64 = 0x0001;

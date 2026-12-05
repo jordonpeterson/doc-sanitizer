@@ -444,37 +444,7 @@
   },
   {
    "check": "*",
-   "fixture": "zip/Z02-comments.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "zip/Z03-extra-fields.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "zip/Z04-timestamps.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "zip/Z05-orphan-local-entry.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "zip/Z08-nested-two-levels.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "zip/Z11-web-page-export.zip",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "zip/Z13-trailing-data.zip",
    "location": "*"
   }
  ]

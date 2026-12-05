@@ -1,5 +1,6 @@
 package docsan.cli;
 
+import docsan.container.ArchivePlan;
 import docsan.container.Handler;
 import docsan.container.HandlerContext;
 import docsan.container.HandlerRegistry;
@@ -14,6 +15,7 @@ import docsan.leak.LayerWalker;
 import docsan.leak.OriginalTokens;
 import docsan.leak.SelfLeakCheck;
 import docsan.report.PartRecord;
+import docsan.report.WarningCode;
 import docsan.scramble.ScrambleEngine;
 import docsan.scramble.ScrambleFailure;
 import docsan.scramble.UserLists;
@@ -51,8 +53,11 @@ final class Pipeline implements RunController.Stages {
             TxtHandler.checkSize(run.input().length());
         }
         UserLists lists = run.lists();
+        // What pass 1 decides about archive members (left out or not) and how it reads each, for passes 2 and 3.
+        ArchivePlan plan = new ArchivePlan();
         LayerWalker walker = new LayerWalker(run.type() == DetectedType.HTML)
-                .withMembers(new MemberClassifier(run.options()));
+                .withMembers(new MemberClassifier(run.options(), plan))
+                .recordingTo(plan);
 
         // Step 5, pass 1: every token of every layer of the input, and the legacy charsets it is read in. Every
         // archive member is read, checked and classified here.
@@ -64,10 +69,17 @@ final class Pipeline implements RunController.Stages {
                 run.options().numbers(), run.options().dates());
         engine.restrictTo(original.legacyCharsets());
 
-        // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6).
-        PartRecord record = run.report().part(0, run.options().outputName(), handler.id(), PartRecord.Action.SCRAMBLED);
+        // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6); an archive's members
+        // are the parts, one per central-directory entry, added by its handler.
         KeptTokens kept = new KeptTokens();
-        HandlerContext ctx = registry.root(engine, budget, run.options(), record, kept, run.context());
+        HandlerContext ctx;
+        if (archive) {
+            ctx = registry.rootArchive(engine, budget, run.options(), run.report(), kept, run.context(), plan);
+        } else {
+            PartRecord record = run.report().part(0, run.options().outputName(), handler.id(),
+                    PartRecord.Action.SCRAMBLED);
+            ctx = registry.root(engine, budget, run.options(), record, kept, run.context());
+        }
         Blob result;
         try {
             result = handler.transform(run.input(), ctx);
@@ -75,6 +87,12 @@ final class Pipeline implements RunController.Stages {
             throw f.reason();
         }
         Path file = run.context().newFileWith(result);
+        if (archive) {
+            run.report().rename("members", plan.renamedMembers());
+            for (int part : plan.mismatches()) {
+                run.report().warning(WarningCode.EXTENSION_MISMATCH, part);
+            }
+        }
 
         // Allowlist entries the engine used are kept on purpose: reported, and allowed through the check.
         for (Map.Entry<String, Long> e : engine.allowlistSurvivors().entrySet()) {
@@ -82,10 +100,12 @@ final class Pipeline implements RunController.Stages {
             run.report().allowlistedSurvivor(e.getKey(), e.getValue());
         }
 
-        // Step 7, pass 3: the finished file, read in the encoding pass 1 found. Survivors end the run with exit 7.
+        // Step 7, pass 3: the finished file, read in the encoding pass 1 found (each archive member in the one pass 1
+        // found for the member it came from). Survivors end the run with exit 7.
+        LayerWalker check = archive ? new LayerWalker(false).pinningMembers(plan) : walker;
         new SelfLeakCheck(original, kept, lists, run.key())
-                .check(run.context().fileBlob(file), walker, budget.forOutput(), engine.exhausted())
+                .check(run.context().fileBlob(file), check, budget.forOutput(), engine.exhausted())
                 .applyTo(run.report());
-        return new RunController.Produced(file, ExitCode.OK);
+        return new RunController.Produced(file, plan.omissions() > 0 ? ExitCode.OK_WITH_OMISSIONS : ExitCode.OK);
     }
 }
