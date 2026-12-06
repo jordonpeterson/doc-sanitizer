@@ -39,21 +39,32 @@ public final class Idents {
          * and the result is within -2147483648..2147483647. A value that is not an optional sign and 1 to 10 ASCII
          * digits is not of this shape.
          */
-        INT32
+        INT32,
+        /**
+         * Added in M5-2 (review M5-2-a finding 1): an {@code xsd:unsignedInt} drawn at random by the application
+         * (PowerPoint's slide creation ids, {@code pc:ST_CreationId}, which {@code p14:creationId/@val} holds). 1 to 10
+         * ASCII digits, no sign (the rule's caller drops a leading {@code +}, which names the same number); digit
+         * count kept, a leading zero stays, and the result is within 0..4294967295. Anything else is not of this
+         * shape.
+         */
+        UINT32
     }
 
     private static final Pattern HEX31_FORM = Pattern.compile("[0-9A-Fa-f]{8}");
     private static final Pattern INT32_FORM = Pattern.compile("[+-]?[0-9]{1,10}");
+    private static final Pattern UINT32_FORM = Pattern.compile("[0-9]{1,10}");
     private static final int[] OCTAL_CPS = "01234567".chars().toArray();
     private static final int[] DIGIT_CPS = "0123456789".chars().toArray();
     private static final int[] NONZERO_CPS = "123456789".chars().toArray();
     private static final int[] ONE_TWO_CPS = "12".chars().toArray();
+    private static final int[] ONE_TO_FOUR_CPS = "1234".chars().toArray();
 
     /** Whether {@code v} has the form of {@code shape} (the bounded shapes only; the others accept any value). */
     public static boolean form(Shape shape, String v) {
         return switch (shape) {
             case HEX31 -> HEX31_FORM.matcher(v).matches();
             case INT32 -> INT32_FORM.matcher(v).matches();
+            case UINT32 -> UINT32_FORM.matcher(v).matches() && Long.parseLong(v) <= 0xFFFFFFFFL;
             default -> true;
         };
     }
@@ -69,6 +80,7 @@ public final class Idents {
                 long n = Long.parseLong(v.startsWith("+") ? v.substring(1) : v);
                 yield n >= Integer.MIN_VALUE && n <= Integer.MAX_VALUE;
             }
+            case UINT32 -> Long.parseLong(v) <= 0xFFFFFFFFL;
             default -> true;
         };
     }
@@ -116,6 +128,12 @@ public final class Idents {
                     if (cp >= '0' && cp <= '9') {
                         boolean leading = prev < '0' || prev > '9';
                         c = !leading ? DIGIT_CPS : cp == '0' ? null : digits == 10 ? ONE_TWO_CPS : NONZERO_CPS;
+                    }
+                }
+                case UINT32 -> {
+                    if (cp >= '0' && cp <= '9') {
+                        boolean leading = prev < '0' || prev > '9';
+                        c = !leading ? DIGIT_CPS : cp == '0' ? null : digits == 10 ? ONE_TO_FOUR_CPS : NONZERO_CPS;
                     }
                 }
                 case ALNUM -> {

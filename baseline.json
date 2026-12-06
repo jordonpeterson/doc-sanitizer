@@ -124,26 +124,6 @@
   },
   {
    "check": "*",
-   "fixture": "pptx/P04-comments.pptx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "pptx/P08-sections-custom-shows.pptx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "pptx/P09-tags.pptx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "pptx/all.pptx",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "zip/Z01-member-names.zip",
    "location": "*"
   },

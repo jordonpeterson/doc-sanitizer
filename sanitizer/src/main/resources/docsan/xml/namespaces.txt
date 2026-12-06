@@ -107,6 +107,10 @@ http://schemas.microsoft.com/office/spreadsheetml/2016/pivotdefaultlayout
 http://schemas.microsoft.com/office/excel/2006/main
 http://schemas.microsoft.com/office/powerpoint/2015/09/main
 http://schemas.microsoft.com/office/powerpoint/2018/8/main
+# [MS-PPTX] 2.12 and [MS-ODRAWXML] 2.29: the PowerPoint and DrawingML moniker namespaces of modern comment anchors
+# (work item M5-2).
+http://schemas.microsoft.com/office/powerpoint/2013/main/command
+http://schemas.microsoft.com/office/drawing/2013/main/command
 http://schemas.microsoft.com/office/drawing/2012/main
 http://schemas.microsoft.com/office/drawing/2014/main
 http://schemas.microsoft.com/office/drawing/2016/11/main

@@ -54,14 +54,20 @@ import java.util.regex.Pattern;
  *
  * <p>Kinds and their arguments:
  * <pre>
- * TEXT, URL, NUMBER_DATA                   none
+ * TEXT, NUMBER_DATA                        none
+ * URL [ppaction]                           ppaction (added in M5-2): a PresentationML hyperlink action, a
+ *                                          ppaction:// URI whose verb and parameter names are kept when [MS-OI29500]
+ *                                          lists them and whose parameter values are scrambled (docsan.url.PpAction)
  * NAME [SCOPE]                             names of one scope are unique per document; default scope 'name'
  * DATE [iso|serial1900|serial1904]         default iso
- * IDENT hex|guid|decimal|alnum|hex31|int32 [VOCAB]
- *                                          the identifier's shape (hex31, int32: added in M3-6, bounded); VOCAB
+ * IDENT hex|guid|decimal|alnum|hex31|int32|uint32 [VOCAB|list]
+ *                                          the identifier's shape (hex31, int32: added in M3-6, bounded; uint32:
+ *                                          added in M5-2, an unsigned 32-bit random id, a leading '+' dropped); VOCAB
  *                                          (added in review M4-5-a): values kept as they are, compared without
  *                                          case (the extension URIs Office wires extensions by); any other value
- *                                          is regenerated in the shape
+ *                                          is regenerated in the shape; list (added in M5-2; a word, never a
+ *                                          vocabulary's name): a whitespace-separated list of such identifiers,
+ *                                          each regenerated alike, the whitespace kept
  * KEEP_ENUM VOCAB [list|fragment]         'list': a whitespace-separated list of values; 'fragment' (added in
  *                                          M4-1): '#' followed by a value (a vocabulary cannot hold '#')
  * KEEP_INT MIN..MAX [hex4|VOCAB]          both bounds required: the range of the schema's type (review M3-3-a);
@@ -342,8 +348,14 @@ public final class RuleLoader {
             Rule.Ref ref = null;
             Rule.Ns ns = null;
             switch (kind) {
-                case TEXT, URL, NUMBER_DATA, KEEP_BOOL, KEEP_COLOR, KEEP_LANG, KEEP_FONT ->
+                case TEXT, NUMBER_DATA, KEEP_BOOL, KEEP_COLOR, KEEP_LANG, KEEP_FONT ->
                         arity(file, no, args, 0, 0);
+                case URL -> {
+                    arity(file, no, args, 0, 1);   // added in M5-2: URL ppaction
+                    if (args.size() == 1 && !args.get(0).equals("ppaction")) {
+                        throw new RuleFileException(file, no, "URL [ppaction]");
+                    }
+                }
                 case KEEP_MEASURE -> {
                     arity(file, no, args, 0, 1);
                     if (args.size() == 1 && !args.get(0).equals("chars") && !args.get(0).equals("inches")) {
@@ -366,7 +378,9 @@ public final class RuleLoader {
                 }
                 case IDENT -> {
                     arity(file, no, args, 1, 2);
-                    if (args.size() == 2) {
+                    if (args.size() == 2 && args.get(1).equals("list")) {
+                        list = true;   // added in M5-2: a whitespace-separated list of identifiers
+                    } else if (args.size() == 2) {
                         vocab = vocabs.get(args.get(1));
                         if (vocab == null) {
                             throw new RuleFileException(file, no, "vocabulary not defined before its use");
@@ -375,10 +389,10 @@ public final class RuleLoader {
                     try {
                         shape = Idents.Shape.valueOf(args.get(0).toUpperCase(Locale.ROOT));
                     } catch (IllegalArgumentException e) {
-                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32");
+                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32|uint32");
                     }
                     if (!args.get(0).equals(args.get(0).toLowerCase(Locale.ROOT))) {
-                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32");
+                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32|uint32");
                     }
                 }
                 case KEEP_ENUM -> {

@@ -25,9 +25,21 @@ import java.util.stream.Stream;
  * The PresentationML parts of a PowerPoint package (PLAN.md 4 "pptx", work item M5-1): the presentation in its six
  * forms (presentation, template and slide show, each also macro-enabled), slides, slide layouts, slide masters, notes
  * slides, the notes master, the handout master, presentation properties, view properties, table styles (a DrawingML
- * part) and slide synchronization data. Claimed by content type (ECMA-376 Part 1, clause 13, the PresentationML part
- * types; [MS-PPTX] for the macro-enabled main types), whatever relationship points at them. The theme parts every
- * master carries are {@link docsan.ooxml.common.DrawingParts.Theme}'s.
+ * part) and slide synchronization data; and (work item M5-2) comment authors, comments and tags, and the modern
+ * comments and authors parts of PowerPoint 365 ([MS-PPTX] 2.1). Claimed by content type (ECMA-376 Part 1, clause 13,
+ * the PresentationML part types; [MS-PPTX] for the macro-enabled main types and the modern comment parts), whatever
+ * relationship points at them. The theme parts every master carries are
+ * {@link docsan.ooxml.common.DrawingParts.Theme}'s; media, embedded packages, OLE objects, properties and the
+ * thumbnail are the shared handlers'.
+ *
+ * <p>Comments (M5-2): a legacy author's name is {@code NAME author}, as a modern author's name and user id, so one
+ * person maps to one name everywhere; initials and comment text are text; comment dates are shifted. Modern comment
+ * and author ids are GUIDs regenerated alike in every part, so a comment still names its author and its replies'
+ * authors; the anchors (slide, shape and text-range monikers) keep the ids of the structure they name. Tags are
+ * customer data: their names and values are text (neither ECMA-376 nor [MS-PPTX] gives either a fixed vocabulary).
+ * Sections ({@code p14:sectionLst} under its [MS-PPTX] extension URI) have text names and regenerated GUIDs; custom
+ * shows have names unique in the document. Hyperlink actions keep the {@code ppaction://} verbs [MS-OI29500] lists and
+ * scramble their parameters ({@link docsan.url.PpAction}).
  *
  * <p>Every part is rewritten by its rules ({@code docsan/rules/pml.rules} on top of the shared DrawingML and VML
  * tables), node by node through {@link RuleVisitor}: each {@code a:t} of a shape, placeholder, table cell, grouped
@@ -68,7 +80,14 @@ public final class PmlParts implements PartHandler {
             PML + "presProps+xml",
             PML + "viewProps+xml",
             PML + "tableStyles+xml",
-            PML + "slideUpdateInfo+xml")
+            PML + "slideUpdateInfo+xml",
+            // added in M5-2: legacy comment authors and comments, tags (ECMA-376 Part 1, 13.3.1, 13.3.2, 13.3.11)
+            PML + "commentAuthors+xml",
+            PML + "comments+xml",
+            PML + "tags+xml",
+            // added in M5-2: modern comments and their authors ([MS-PPTX] 2.1)
+            "application/vnd.ms-powerpoint.authors+xml",
+            "application/vnd.ms-powerpoint.comments+xml")
             .map(t -> t.toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
 
     /** The rule set of PresentationML parts: base, DrawingML, VML, graphic objects, then {@code pml.rules}. */

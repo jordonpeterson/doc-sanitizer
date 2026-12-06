@@ -34,9 +34,10 @@ format 1
 #                                                     guide names and numbers in range kept, other names scrambled the
 #                                                     same way everywhere in the document
 #   xsd:string, xsd:token and other strings           TEXT, unless the specification's text gives the value a
-#                                                     meaning: shape names (NAME dml-shape), hyperlink actions,
-#                                                     field types, script codes, graphic-data URIs (KEEP_ENUM over
-#                                                     the values listed with the vocabulary), extension URIs (IDENT
+#                                                     meaning: shape names (NAME dml-shape), hyperlink actions (URL
+#                                                     ppaction, M5-2), field types, script codes, graphic-data URIs
+#                                                     (KEEP_ENUM over the values listed with the vocabulary),
+#                                                     extension URIs (IDENT
 #                                                     guid), URLs (URL), spreadsheet formulas (FORMULA, exit 70 until
 #                                                     M4-2). Each such rule says why in its comment.
 # A value that fails its kind's check is scrambled as text, never kept (PLAN.md 2.7).
@@ -60,10 +61,11 @@ ns thm15 http://schemas.microsoft.com/office/thememl/2012/main
 
 # ---- vocabularies ----------------------------------------------------------------------------------------------------
 
-# ECMA-376 Part 1, 21.1.2.3.5 hlinkClick (and hlinkHover, hlinkMouseOver): action is an xsd:string; the verbs the
-# PresentationML hyperlink model defines without parameters. A verb with parameters (a slide, a file, a macro or a
-# program) is scrambled as text.
-vocab dml.hlink-action ppaction://noaction ppaction://hlinksldjump ppaction://hlinkfile ppaction://hlinkpres ppaction://customshow ppaction://media ppaction://ole ppaction://program ppaction://macro ppaction://hlinkshowjump?jump=firstslide ppaction://hlinkshowjump?jump=lastslide ppaction://hlinkshowjump?jump=nextslide ppaction://hlinkshowjump?jump=previousslide ppaction://hlinkshowjump?jump=endshow ppaction://hlinkshowjump?jump=lastslideviewed
+# ECMA-376 Part 1, 21.1.2.3.5 hlinkClick (and hlinkHover, hlinkMouseOver): action is an xsd:string. Since M5-2 it is
+# URL ppaction (docsan.url.PpAction): the ppaction:// verbs and parameter names [MS-OI29500] 2.1.1395 (a) reserves are
+# kept, with the constant parameter values that list writes out (jump=nextslide, return=true); every other parameter
+# value is scrambled, and a value with any other verb is scrambled whole. (M3-5 to M5-1 kept a fixed list of whole
+# values here, written from memory.)
 # a:ext/@uri (review M4-5-a, the manager's decision): the extension URIs [MS-ODRAWXML] defines for the DrawingML
 # extensions whose content this table handles. Office reads an extension only when its URI is the one the
 # specification fixes, so these constants are kept; any other URI is regenerated in shape. Written from memory of
@@ -910,7 +912,7 @@ element a:hlink
 element a:hlinkClick
 attr a:hlinkClick r:id KEEP_REF rel   # r:ST_RelationshipId
 attr a:hlinkClick invalidUrl URL   # xsd:string: a URL the producer found invalid
-attr a:hlinkClick action KEEP_ENUM dml.hlink-action   # xsd:string: the ppaction verbs listed above; anything else is scrambled
+attr a:hlinkClick action URL ppaction   # xsd:string: a ppaction:// action ([MS-OI29500] 2.1.1395 (a)); see the vocabulary section
 attr a:hlinkClick tgtFrame TEXT   # xsd:string
 attr a:hlinkClick tooltip TEXT   # xsd:string
 attr a:hlinkClick history KEEP_BOOL   # xsd:boolean
@@ -921,7 +923,7 @@ attr a:hlinkClick endSnd KEEP_BOOL   # xsd:boolean
 element a:hlinkHover
 attr a:hlinkHover r:id KEEP_REF rel   # r:ST_RelationshipId
 attr a:hlinkHover invalidUrl URL   # xsd:string: a URL the producer found invalid
-attr a:hlinkHover action KEEP_ENUM dml.hlink-action   # xsd:string: the ppaction verbs listed above; anything else is scrambled
+attr a:hlinkHover action URL ppaction   # xsd:string: a ppaction:// action ([MS-OI29500] 2.1.1395 (a)); see the vocabulary section
 attr a:hlinkHover tgtFrame TEXT   # xsd:string
 attr a:hlinkHover tooltip TEXT   # xsd:string
 attr a:hlinkHover history KEEP_BOOL   # xsd:boolean
@@ -932,7 +934,7 @@ attr a:hlinkHover endSnd KEEP_BOOL   # xsd:boolean
 element a:hlinkMouseOver
 attr a:hlinkMouseOver r:id KEEP_REF rel   # r:ST_RelationshipId
 attr a:hlinkMouseOver invalidUrl URL   # xsd:string: a URL the producer found invalid
-attr a:hlinkMouseOver action KEEP_ENUM dml.hlink-action   # xsd:string: the ppaction verbs listed above; anything else is scrambled
+attr a:hlinkMouseOver action URL ppaction   # xsd:string: a ppaction:// action ([MS-OI29500] 2.1.1395 (a)); see the vocabulary section
 attr a:hlinkMouseOver tgtFrame TEXT   # xsd:string
 attr a:hlinkMouseOver tooltip TEXT   # xsd:string
 attr a:hlinkMouseOver history KEEP_BOOL   # xsd:boolean

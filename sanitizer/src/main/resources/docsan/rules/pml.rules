@@ -2,7 +2,8 @@ format 1
 # PresentationML rules (PLAN.md 3i, 4 "pptx", work item M5-1): the PresentationML main namespace, for every part of a
 # PowerPoint package written in it: the presentation (and its template, slide-show and macro-enabled forms), slides,
 # slide layouts, slide masters, notes slides, the notes master, the handout master, presentation and view properties
-# and slide synchronization data (M5-1); comment authors, comments and tags use the same table when M5-2 claims them.
+# and slide synchronization data (M5-1); legacy comment authors, comments, tags, and modern comments and their
+# authors (M5-2).
 # Loaded on top of the shared DrawingML and VML tables (dml.rules, vml.rules, graphic.rules) by
 # docsan.ooxml.pml.PmlParts: shapes, text bodies (a:t, a:fld), tables (a:tbl), pictures and group transforms are
 # DrawingML and have their rules there.
@@ -14,8 +15,9 @@ format 1
 # each rule names the schema type that justifies it, and for a rule the specification's text decides, the element of
 # ECMA-376 Part 1 whose clause gives the value its meaning. xml:space and the markup-compatibility attributes come
 # from xml.rules and mc.rules. The extension namespaces PowerPoint 2010 and later write (p14, p15, p159, p188, ...)
-# are not covered yet (exit 6, H-1), but for p14:dur on p:transition (at the end). Nothing here is taken from the
-# gate's allowlist or written for a fixture.
+# are not covered yet (exit 6, H-1), but for the blocks at the end: p14:dur on p:transition (M5-1), sections (p14,
+# M5-2) and modern comments and their authors (p188 with the pc and ac monikers, M5-2). Nothing here is taken from
+# the gate's allowlist or written for a fixture.
 #
 # How a schema type becomes a kind:
 #   xsd:boolean                                       KEEP_BOOL
@@ -70,6 +72,13 @@ ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
 
 # the one word p:ST_TLTime and p:ST_TLTimeAnimateValueTime admit beside their numbers (p:ST_TLTimeIndefinite)
 vocab pml.tl-indefinite indefinite
+# p:ext uri (work item M5-2, under the manager's decision of review M4-5-a): the extension URIs [MS-PPTX] 2.2 fixes for
+# the PowerPoint extensions whose content this table handles. PowerPoint reads an extension only under the URI the
+# specification gives it, so these constants are kept; any other URI is regenerated in shape. From [MS-PPTX]
+# (2024-08-20) 2.2.5 Section Extensions and the slide extension table that lists p188:commentRel:
+#   {521415D9-36F7-43E2-AB2F-B90AF26B5E84}  p14:sectionLst (presentation)
+#   {6950BFC3-D8DA-4A85-94F7-54DA5524770B}  p188:commentRel (slide)
+vocab pml.ext-uri {521415D9-36F7-43E2-AB2F-B90AF26B5E84} {6950BFC3-D8DA-4A85-94F7-54DA5524770B}
 # the hash algorithms a write-protection password hash may name (ECMA-376 Part 1, 19.2.1.19 modifyVerifier:
 # algorithmName, the names its clause lists, as for SpreadsheetML's protection elements); any other value is scrambled
 vocab pml.hash-algorithm MD2 MD4 MD5 RIPEMD-128 RIPEMD-160 SHA-1 SHA-256 SHA-384 SHA-512 WHIRLPOOL
@@ -583,7 +592,7 @@ element p:excl
 
 # p:ext: p:CT_Extension
 element p:ext
-attr p:ext uri IDENT guid   # xsd:token: the GUID that names an extension; regenerated in shape (as a:ext in dml.rules; no PresentationML extension's content is covered yet, so no URI is listed)
+attr p:ext uri IDENT guid pml.ext-uri   # xsd:token: the GUID that names an extension; kept when it is one of pml.ext-uri (an extension whose content this table covers), else regenerated in shape (as a:ext in dml.rules)
 
 # p:extLst: p:CT_ExtensionList, p:CT_ExtensionListModify
 element p:extLst
@@ -1207,3 +1216,183 @@ attr p:zoom dir KEEP_ENUM pml.p.ST_TransitionInOutDirectionType   # p:ST_Transit
 # Nothing else of the p14, p15 or later PowerPoint extension namespaces is covered yet (exit 6, H-1).
 ns p14 http://schemas.microsoft.com/office/powerpoint/2010/main
 attr p:transition p14:dur KEEP_INT 0..4294967295   # [MS-PPTX] p14:dur: xsd:unsignedInt, milliseconds
+
+# ---- PowerPoint 2010 sections (work item M5-2) ------------------------------------------------------------------------
+# [MS-PPTX] (2024-08-20) 2.2.5 Section Extensions: the presentation's extension list holds, under the extension URI
+# {521415D9-36F7-43E2-AB2F-B90AF26B5E84} (kept, pml.ext-uri), a p14:sectionLst; its types are [MS-PPTX] 2.3.3.24-27
+# and the schema of Appendix A for http://schemas.microsoft.com/office/powerpoint/2010/main. Exactly these elements
+# are admitted, each only under the parent the schema gives it; every other p14 name is still refused (H-1).
+# Section names are typed by the author: TEXT. Section ids are GUIDs: regenerated in shape, the same GUID the same
+# output everywhere (C9), never kept. The slide ids a section lists are the ids of p:sldIdLst (p:ST_SlideId).
+# p14:sectionLst: p14:CT_SectionList, the global element [MS-PPTX] 2.3.1.25, held by p:ext
+element p:ext/p14:sectionLst
+# p14:section: p14:CT_Section
+element p14:sectionLst/p14:section
+attr p14:sectionLst/p14:section name TEXT   # xsd:string: a section's name (content)
+attr p14:sectionLst/p14:section id IDENT guid   # s:ST_Guid: regenerated in shape, never kept
+# p14:sldIdLst: p14:CT_SectionSlideIdList
+element p14:section/p14:sldIdLst
+# p14:sldId: p14:CT_SectionSlideIdListEntry
+element p14:sldIdLst/p14:sldId
+attr p14:sldIdLst/p14:sldId id KEEP_INT 256..2147483647   # p:ST_SlideId
+# p14:extLst: p:CT_ExtensionList (its p:ext children are p:ext above)
+element p14:section/p14:extLst
+
+# ---- Modern comments and their authors (work item M5-2) ---------------------------------------------------------------
+# [MS-PPTX] (2024-08-20) 2.1 (the Authors part, application/vnd.ms-powerpoint.authors+xml, root p188:authorLst, the
+# target of the presentation's http://schemas.microsoft.com/office/2018/10/relationships/authors relationship; the
+# Comments part, application/vnd.ms-powerpoint.comments+xml, root p188:cmLst, the target of a slide's
+# http://schemas.microsoft.com/office/2018/10/relationships/comments relationship), 2.2 (the slide extension
+# {6950BFC3-D8DA-4A85-94F7-54DA5524770B} holding p188:commentRel), and the schema of Appendix A for
+# http://schemas.microsoft.com/office/powerpoint/2018/8/main (CT_AuthorList, CT_Author, CT_CommentList, CT_Comment,
+# EG_CommentAnchor, EG_CommentProperties, AG_CommentProperties, CT_CommentReplyList, CT_CommentReply,
+# CT_CommentUnknownAnchor, CT_CommentRelationship). A comment is anchored by a moniker list: pc:sldMkLst
+# ([MS-PPTX] 2.12.3, http://schemas.microsoft.com/office/powerpoint/2013/main/command: SLIDEMONIKERLIST =
+# DOCUMENTMONIKERLIST SLIDEMONIKER, DOCUMENTMONIKER = pc:docMk (CT_DocumentMoniker, empty), SLIDEMONIKER = pc:sldMk
+# (CT_SlideMoniker)), ac:deMkLst or ac:txMkLst ([MS-ODRAWXML] 2.29 and its Appendix A schema for
+# http://schemas.microsoft.com/office/drawing/2013/main/command: CT_DrawingElementMonikerList and
+# CT_TextCharRangeMonikerList are xsd:any lists of the slide's monikers followed by the drawing element's;
+# CT_ShapeMoniker, CT_GroupShapeMoniker, CT_GraphicFrameMoniker, CT_ConnectorMoniker, CT_PictureMoniker, CT_InkMoniker
+# (AG_DrawingElementId), CT_TextCharRangeMoniker and its CT_TextCharRangeContext). The schema types those lists as
+# xsd:any; the element names inside them (pc:docMk, pc:sldMk; ac:spMk, ac:grpSpMk, ac:graphicFrameMk, ac:cxnSpMk,
+# ac:picMk, ac:inkMk, ac:txMk, ac:context) follow the productions and the names of the moniker list elements, from
+# memory where the grammar was not available here, so they fail closed: any other name in a list is refused (exit 6),
+# and so are the other moniker lists (table cells, rows, columns, text bodies) and every other p188, pc or ac name.
+#
+# Kinds: author and comment ids are GUIDs (ST_AuthorId, ST_CommentId: s:ST_Guid), regenerated in shape, the same
+# GUID the same output everywhere, so a comment's authorId still names its author; assignedTo is a list of them
+# (ST_AuthorIdList), each regenerated alike. An author's name and user id are NAME author (one person, one name, in
+# legacy and modern comments and as a user id equal to the name); initials and a comment's title TEXT; providerId
+# KEEP_ENUM over the one-word providers [MS-DOCX] 2.5.3.6 lists for the same person model (None, AD; anything else is
+# scrambled); dates DATE; status the enumeration ST_CommentStatus; complete s:ST_PositiveFixedPercentage KEEP_MEASURE.
+# A comment's text is the a:p of its p188:txBody, rewritten by the DrawingML rules like any text body. Monikers point
+# at slide ids (p:ST_SlideId) and drawing-element ids (a:ST_DrawingElementId), which stay as the structure they name
+# does. A slide's creation id (pc:ST_CreationId, xsd:unsignedInt, the value of the slide's p14:creationId/@val) is a
+# random 9-10 digit number PowerPoint draws per slide, a fingerprint of the original file (review M5-2-a finding 1):
+# IDENT uint32, regenerated in its digit count within 0..4294967295, the same original the same output in every part
+# (a leading '+' is dropped first), so a p14:creationId rule of the same kind (H-1) keeps anchors on their slides. A
+# drawing element's creationId (a:ST_Guid) is regenerated as a16:creationId/@id is, so the moniker still names its
+# shape. A text range's position and length (xsd:int) are kept: text keeps its length. The context hash
+# (xsd:unsignedInt) is computed from the original text, so it is regenerated too (a hash of a short text can be
+# reversed by trying candidates), as IDENT uint32.
+ns p188 http://schemas.microsoft.com/office/powerpoint/2018/8/main
+ns pc http://schemas.microsoft.com/office/powerpoint/2013/main/command
+ns ac http://schemas.microsoft.com/office/drawing/2013/main/command
+# ST_CommentStatus ([MS-PPTX] Appendix A, 2018/8/main): the comment's state
+vocab pml.p188.ST_CommentStatus active resolved closed
+# CT_Author providerId: the identity providers of the person model [MS-DOCX] 2.5.3.6 lists by a single word
+vocab pml.p188.provider None AD
+
+# p188:commentRel: p188:CT_CommentRelationship, the global element held by a slide's p:ext
+element p:ext/p188:commentRel
+attr p:ext/p188:commentRel r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p188:authorLst: p188:CT_AuthorList, the root of the Authors part
+element p188:authorLst
+# p188:author: p188:CT_Author
+element p188:authorLst/p188:author
+attr p188:authorLst/p188:author id IDENT guid   # p188:ST_AuthorId (s:ST_Guid)
+attr p188:authorLst/p188:author name NAME author   # xsd:string: the author's name (C9)
+attr p188:authorLst/p188:author initials TEXT   # xsd:string: the author's initials
+attr p188:authorLst/p188:author userId NAME author   # xsd:string: the author's user id; equal to the name for provider None
+attr p188:authorLst/p188:author providerId KEEP_ENUM pml.p188.provider   # xsd:string: the identity provider
+# p188:extLst: p:CT_ExtensionList
+element p188:author/p188:extLst
+
+# p188:cmLst: p188:CT_CommentList, the root of the Comments part
+element p188:cmLst
+# p188:cm: p188:CT_Comment (AG_CommentProperties and its own attributes)
+element p188:cmLst/p188:cm
+attr p188:cmLst/p188:cm id IDENT guid   # p188:ST_CommentId (s:ST_Guid)
+attr p188:cmLst/p188:cm authorId IDENT guid   # p188:ST_AuthorId (s:ST_Guid)
+attr p188:cmLst/p188:cm status KEEP_ENUM pml.p188.ST_CommentStatus   # p188:ST_CommentStatus
+attr p188:cmLst/p188:cm created DATE   # xsd:dateTime
+attr p188:cmLst/p188:cm startDate DATE   # xsd:dateTime
+attr p188:cmLst/p188:cm dueDate DATE   # xsd:dateTime
+attr p188:cmLst/p188:cm assignedTo IDENT guid list   # p188:ST_AuthorIdList: a list of s:ST_Guid
+attr p188:cmLst/p188:cm complete KEEP_MEASURE   # s:ST_PositiveFixedPercentage
+attr p188:cmLst/p188:cm title TEXT   # xsd:string: a task's title (content)
+# p188:unknownAnchor: p188:CT_CommentUnknownAnchor (empty)
+element p188:cm/p188:unknownAnchor
+# p188:pos: a:CT_Point2D
+element p188:cm/p188:pos
+attr p188:cm/p188:pos x KEEP_MEASURE   # a:ST_Coordinate
+attr p188:cm/p188:pos y KEEP_MEASURE   # a:ST_Coordinate
+# p188:replyLst: p188:CT_CommentReplyList
+element p188:cm/p188:replyLst
+# p188:reply: p188:CT_CommentReply (AG_CommentProperties)
+element p188:replyLst/p188:reply
+attr p188:replyLst/p188:reply id IDENT guid   # p188:ST_CommentId (s:ST_Guid)
+attr p188:replyLst/p188:reply authorId IDENT guid   # p188:ST_AuthorId (s:ST_Guid)
+attr p188:replyLst/p188:reply status KEEP_ENUM pml.p188.ST_CommentStatus   # p188:ST_CommentStatus
+attr p188:replyLst/p188:reply created DATE   # xsd:dateTime
+# p188:txBody: a:CT_TextBody (EG_CommentProperties); its a:bodyPr, a:lstStyle and a:p are DrawingML's
+element p188:cm/p188:txBody
+element p188:reply/p188:txBody
+# p188:extLst: p:CT_ExtensionList (EG_CommentProperties)
+element p188:cm/p188:extLst
+element p188:reply/p188:extLst
+
+# pc:sldMkLst: pc:CT_SlideMonikerList, a comment's slide anchor
+element p188:cm/pc:sldMkLst
+# ac:deMkLst: ac:CT_DrawingElementMonikerList, a comment's drawing-element anchor
+element p188:cm/ac:deMkLst
+# ac:txMkLst: ac:CT_TextCharRangeMonikerList, a comment's text-range anchor
+element p188:cm/ac:txMkLst
+# pc:docMk: pc:CT_DocumentMoniker (empty), the first moniker of each list
+element pc:sldMkLst/pc:docMk
+element ac:deMkLst/pc:docMk
+element ac:txMkLst/pc:docMk
+# pc:sldMk: pc:CT_SlideMoniker
+element pc:sldMkLst/pc:sldMk
+attr pc:sldMkLst/pc:sldMk cId IDENT uint32   # pc:ST_CreationId (xsd:unsignedInt): the slide's random creation id; regenerated, never kept
+attr pc:sldMkLst/pc:sldMk sldId KEEP_INT 256..2147483647   # p:ST_SlideId
+# pc:sldMk: pc:CT_SlideMoniker
+element ac:deMkLst/pc:sldMk
+attr ac:deMkLst/pc:sldMk cId IDENT uint32   # pc:ST_CreationId (xsd:unsignedInt): the slide's random creation id; regenerated, never kept
+attr ac:deMkLst/pc:sldMk sldId KEEP_INT 256..2147483647   # p:ST_SlideId
+# pc:sldMk: pc:CT_SlideMoniker
+element ac:txMkLst/pc:sldMk
+attr ac:txMkLst/pc:sldMk cId IDENT uint32   # pc:ST_CreationId (xsd:unsignedInt): the slide's random creation id; regenerated, never kept
+attr ac:txMkLst/pc:sldMk sldId KEEP_INT 256..2147483647   # p:ST_SlideId
+# the drawing-element monikers (AG_DrawingElementId): ac:CT_ShapeMoniker, ac:CT_GroupShapeMoniker,
+# ac:CT_GraphicFrameMoniker, ac:CT_ConnectorMoniker, ac:CT_PictureMoniker, ac:CT_InkMoniker
+element ac:deMkLst/ac:spMk
+attr ac:deMkLst/ac:spMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:deMkLst/ac:spMk creationId IDENT guid   # a:ST_Guid
+# ac:grpSpMk: ac:CT_GroupShapeMoniker
+element ac:deMkLst/ac:grpSpMk
+attr ac:deMkLst/ac:grpSpMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:deMkLst/ac:grpSpMk creationId IDENT guid   # a:ST_Guid
+# ac:graphicFrameMk: ac:CT_GraphicFrameMoniker
+element ac:deMkLst/ac:graphicFrameMk
+attr ac:deMkLst/ac:graphicFrameMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:deMkLst/ac:graphicFrameMk creationId IDENT guid   # a:ST_Guid
+# ac:cxnSpMk: ac:CT_ConnectorMoniker
+element ac:deMkLst/ac:cxnSpMk
+attr ac:deMkLst/ac:cxnSpMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:deMkLst/ac:cxnSpMk creationId IDENT guid   # a:ST_Guid
+# ac:picMk: ac:CT_PictureMoniker
+element ac:deMkLst/ac:picMk
+attr ac:deMkLst/ac:picMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:deMkLst/ac:picMk creationId IDENT guid   # a:ST_Guid
+# ac:inkMk: ac:CT_InkMoniker
+element ac:deMkLst/ac:inkMk
+attr ac:deMkLst/ac:inkMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:deMkLst/ac:inkMk creationId IDENT guid   # a:ST_Guid
+# a text range: the shape (in its groups) whose text it is, then ac:CT_TextCharRangeMoniker
+element ac:txMkLst/ac:grpSpMk
+attr ac:txMkLst/ac:grpSpMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:txMkLst/ac:grpSpMk creationId IDENT guid   # a:ST_Guid
+# ac:spMk: ac:CT_ShapeMoniker
+element ac:txMkLst/ac:spMk
+attr ac:txMkLst/ac:spMk id KEEP_REF index   # a:ST_DrawingElementId
+attr ac:txMkLst/ac:spMk creationId IDENT guid   # a:ST_Guid
+# ac:txMk: ac:CT_TextCharRangeMoniker
+element ac:txMkLst/ac:txMk
+attr ac:txMkLst/ac:txMk cp KEEP_INT -2147483648..2147483647   # xsd:int: the range's first character
+attr ac:txMkLst/ac:txMk len KEEP_INT -2147483648..2147483647   # xsd:int: the range's length
+# ac:context: ac:CT_TextCharRangeContext
+element ac:txMk/ac:context
+attr ac:txMk/ac:context len KEEP_INT 0..4294967295   # xsd:unsignedInt: the context's length
+attr ac:txMk/ac:context hash IDENT uint32   # xsd:unsignedInt: a hash of the original text; regenerated, never kept
