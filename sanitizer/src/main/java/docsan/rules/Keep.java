@@ -136,6 +136,18 @@ public final class Keep {
      * 1, col, measures widths in characters of the default font), with up to ten decimals, because Excel stores
      * widths in 1/256 of a character and writes up to eight ({@code 10.7109375}).
      */
+    private static final Pattern INCHES = Pattern.compile("\\d{1,2}(?:\\.\\d{1,17})?");
+
+    /**
+     * A page margin in inches (added in review M4-5-a; {@code x:pageMargins}, {@code c:pageMargins},
+     * {@code cx:pageMargins}, xsd:double in ECMA-376 Part 1, 18.3.1.62 and 21.2.2.133): a non-negative number below
+     * 100 with up to 17 decimals, so LibreOffice's precision ({@code 1.05277777777778}: a centimetre measure
+     * converted) is kept rather than scrambled into another margin.
+     */
+    public static boolean inches(String v) {
+        return INCHES.matcher(v).matches();
+    }
+
     public static boolean columnWidth(String v) {
         Matcher m = WIDTH.matcher(v);
         if (!m.matches()) {

@@ -64,15 +64,29 @@ ns thm15 http://schemas.microsoft.com/office/thememl/2012/main
 # PresentationML hyperlink model defines without parameters. A verb with parameters (a slide, a file, a macro or a
 # program) is scrambled as text.
 vocab dml.hlink-action ppaction://noaction ppaction://hlinksldjump ppaction://hlinkfile ppaction://hlinkpres ppaction://customshow ppaction://media ppaction://ole ppaction://program ppaction://macro ppaction://hlinkshowjump?jump=firstslide ppaction://hlinkshowjump?jump=lastslide ppaction://hlinkshowjump?jump=nextslide ppaction://hlinkshowjump?jump=previousslide ppaction://hlinkshowjump?jump=endshow ppaction://hlinkshowjump?jump=lastslideviewed
-# ECMA-376 Part 1, 21.1.2.2.4 fld: type is an xsd:string; the field types the clause lists.
-vocab dml.field-type slidenum datetime datetime1 datetime2 datetime3 datetime4 datetime5 datetime6 datetime7 datetime8 datetime9 datetime10 datetime11 datetime12 datetime13
+# a:ext/@uri (review M4-5-a, the manager's decision): the extension URIs [MS-ODRAWXML] defines for the DrawingML
+# extensions whose content this table handles. Office reads an extension only when its URI is the one the
+# specification fixes, so these constants are kept; any other URI is regenerated in shape. Written from memory of
+# [MS-ODRAWXML]'s extension tables, fail closed (an unlisted URI is regenerated, as before):
+#   {28A0092B-C50C-407E-A947-70E740481C1C}  a14:useLocalDpi (blip extension)
+#   {FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}  a16:creationId (non-visual drawing properties)
+#   {C183D7F6-B498-43B3-948B-1728B52AA6E4}  adec:decorative (non-visual drawing properties)
+#   {909E8E84-426E-40DD-AFC4-6F175D3DCCD1}  a14:hiddenFill (shape properties)
+#   {91240B29-F687-4F45-9708-019B960494DF}  a14:hiddenLine (shape properties)
+#   {05A4C25C-085E-4340-85A3-A5531E510DB2}  thm15:themeFamily (theme)
+vocab dml.ext-uri {28A0092B-C50C-407E-A947-70E740481C1C} {FF2B5EF4-FFF2-40B4-BE49-F238E27FC236} {C183D7F6-B498-43B3-948B-1728B52AA6E4} {909E8E84-426E-40DD-AFC4-6F175D3DCCD1} {91240B29-F687-4F45-9708-019B960494DF} {05A4C25C-085E-4340-85A3-A5531E510DB2}
+# ECMA-376 Part 1, 21.1.2.2.4 fld: type is an xsd:string; the field types the clause lists, and (review M4-5-a) the
+# field types of chart data labels and titles [MS-ODRAWXML] lists for a:fld in chart text (from memory, fail closed: an
+# unlisted type is scrambled): CELLRANGE CELLREF SERIESNAME CATEGORYNAME VALUE XVALUE YVALUE PERCENTAGE BUBBLESIZE.
+vocab dml.field-type CELLRANGE CELLREF SERIESNAME CATEGORYNAME VALUE XVALUE YVALUE PERCENTAGE BUBBLESIZE slidenum datetime datetime1 datetime2 datetime3 datetime4 datetime5 datetime6 datetime7 datetime8 datetime9 datetime10 datetime11 datetime12 datetime13
 # ECMA-376 Part 1, 20.1.4.1.16 font: script is an xsd:string holding an ISO 15924 script code. These are ISO 15924 codes;
 # a value that is not one (Office also writes Viet and Uigh, which are not) is scrambled as text.
 vocab dml.script Arab Armn Beng Bopo Brai Bugi Cans Cher Copt Cyrl Deva Ethi Geor Goth Grek Gujr Guru Hang Hani Hans Hant Hebr Hira Java Jpan Kana Khmr Knda Kore Laoo Latn Lisu Mlym Mong Mymr Nkoo Olck Orya Osma Phag Sinh Sora Syrc Tale Talu Taml Telu Tfng Thaa Thai Tibt Yiii Zmth Zsym
 # ECMA-376 Part 1, 20.1.2.2.17 graphicData: uri (xsd:token) names the kind of graphic object it holds: the namespace
 # of the object's root element (picture, chart, diagram, locked canvas, the Office extensions for Word shapes, groups,
-# canvases, ink, chartex and slicers), or the URIs that name a DrawingML table (21.1.3) and a PresentationML OLE object.
-vocab dml.graphic-uri http://schemas.openxmlformats.org/drawingml/2006/picture http://schemas.openxmlformats.org/drawingml/2006/chart http://schemas.openxmlformats.org/drawingml/2006/diagram http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas http://schemas.openxmlformats.org/drawingml/2006/table http://schemas.openxmlformats.org/presentationml/2006/ole http://schemas.microsoft.com/office/word/2010/wordprocessingShape http://schemas.microsoft.com/office/word/2010/wordprocessingGroup http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas http://schemas.microsoft.com/office/word/2010/wordprocessingInk http://schemas.microsoft.com/office/drawing/2014/chartex http://schemas.microsoft.com/office/drawing/2010/slicer
+# canvases, ink, chartex, slicers and (M4-5) timelines), or the URIs that name a DrawingML table (21.1.3) and a
+# PresentationML OLE object.
+vocab dml.graphic-uri http://schemas.openxmlformats.org/drawingml/2006/picture http://schemas.openxmlformats.org/drawingml/2006/chart http://schemas.openxmlformats.org/drawingml/2006/diagram http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas http://schemas.openxmlformats.org/drawingml/2006/table http://schemas.openxmlformats.org/presentationml/2006/ole http://schemas.microsoft.com/office/word/2010/wordprocessingShape http://schemas.microsoft.com/office/word/2010/wordprocessingGroup http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas http://schemas.microsoft.com/office/word/2010/wordprocessingInk http://schemas.microsoft.com/office/drawing/2014/chartex http://schemas.microsoft.com/office/drawing/2010/slicer http://schemas.microsoft.com/office/drawing/2012/timeslicer
 
 # a:ST_BevelPresetType
 vocab dml.a.ST_BevelPresetType relaxedInset circle slope cross angle softRound convex coolSlant divot riblet hardEdge artDeco
@@ -704,7 +718,7 @@ attr a:endParaRPr bmk TEXT   # xsd:string
 
 # a:ext: a:CT_OfficeArtExtension, a:CT_PositiveSize2D
 element a:ext
-attr a:ext uri IDENT guid   # xsd:token: the GUID that names an extension; regenerated in shape
+attr a:ext uri IDENT guid dml.ext-uri   # xsd:token: the GUID that names an extension; kept when dml.ext-uri lists it, otherwise regenerated in shape
 attr a:ext cx KEEP_MEASURE   # a:ST_PositiveCoordinate
 attr a:ext cy KEEP_MEASURE   # a:ST_PositiveCoordinate
 

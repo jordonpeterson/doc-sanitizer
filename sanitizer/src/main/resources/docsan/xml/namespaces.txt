@@ -129,6 +129,11 @@ http://schemas.microsoft.com/office/drawing/2016/5/11/chartex
 http://schemas.microsoft.com/office/drawing/2016/5/12/chartex
 http://schemas.microsoft.com/office/drawing/2016/5/13/chartex
 http://schemas.microsoft.com/office/drawing/2016/5/14/chartex
+# [MS-ODRAWXML] (work item M4-5; from memory, fail closed): the drawing namespaces of slicers (Excel 2010, and the
+# Excel 2013 table-slicer namespace a drawing's mc:Choice requires) and of timelines (Excel 2013).
+http://schemas.microsoft.com/office/drawing/2010/slicer
+http://schemas.microsoft.com/office/drawing/2012/slicer
+http://schemas.microsoft.com/office/drawing/2012/timeslicer
 http://schemas.microsoft.com/office/drawing/2008/diagram
 http://schemas.microsoft.com/office/drawing/2010/diagram
 http://schemas.microsoft.com/office/thememl/2012/main

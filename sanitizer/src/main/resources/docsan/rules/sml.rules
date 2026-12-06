@@ -257,6 +257,24 @@ vocab sml.x.ST_UpdateLinks userSet never always
 # x:ST_Visibility
 vocab sml.x.ST_Visibility visible hidden veryHidden
 
+# x:ext/@uri (review M4-5-a, the manager's decision): the extension URIs [MS-XLSX] 2.3 defines for the SpreadsheetML
+# extensions whose content slicer.rules handles (slicers, slicer caches, timelines and their styles). Office reads an
+# extension only when its URI is the one the specification fixes, so these constants are kept; any other URI is
+# regenerated in shape. Written from memory of [MS-XLSX]'s extension table, fail closed:
+#   {BBE1A952-AA13-448e-AADC-164F8A28A991}  workbook: x14:slicerCaches
+#   {46BE6895-7355-4a93-B00E-2C351335B9C9}  workbook: x15:slicerCaches (table slicers)
+#   {D0CA8CA8-9F24-4464-BF8E-62219DCF47F9}  workbook: x15:timelineCacheRefs
+#   {A8765BA9-456A-4dab-B4F3-ACF838C121DE}  worksheet: x14:slicerList
+#   {3A4CF648-6AED-40f4-86FF-DC5316D8AED3}  worksheet: x14:slicerList of table slicers
+#   {7E03D99C-DC04-49d9-9315-930204A7B6E9}  worksheet: x15:timelineRefs
+#   {EB79DEF2-80B8-43e5-95BD-54CBDDF9020C}  styles: x14:slicerStyles
+#   {46F421CA-312F-682f-3DD2-61675219B42D}  styles: x14:dxfs
+#   {9260A510-F301-46a8-8635-F512D64BE5F5}  styles: x15:timelineStyles
+#   {725AE2AE-9491-48be-B2B4-4EB974FC3084}  pivot cache definition: x14:pivotCacheDefinition
+#   {2F2917AC-EB37-4324-AD4E-5DD8C200BD13}  slicer cache: x15:tableSlicerCache
+#   {470722E0-AACD-4C17-9CDC-17EF765DBC7E}  slicer cache: x15:slicerCacheHideItemsWithNoData
+vocab sml.ext-uri {BBE1A952-AA13-448e-AADC-164F8A28A991} {46BE6895-7355-4a93-B00E-2C351335B9C9} {D0CA8CA8-9F24-4464-BF8E-62219DCF47F9} {A8765BA9-456A-4dab-B4F3-ACF838C121DE} {3A4CF648-6AED-40f4-86FF-DC5316D8AED3} {7E03D99C-DC04-49d9-9315-930204A7B6E9} {EB79DEF2-80B8-43e5-95BD-54CBDDF9020C} {46F421CA-312F-682f-3DD2-61675219B42D} {9260A510-F301-46a8-8635-F512D64BE5F5} {725AE2AE-9491-48be-B2B4-4EB974FC3084} {2F2917AC-EB37-4324-AD4E-5DD8C200BD13} {470722E0-AACD-4C17-9CDC-17EF765DBC7E}
+
 # ---- elements --------------------------------------------------------------------------------------------------------
 
 # x:DataBinding: x:CT_DataBinding
@@ -1032,7 +1050,7 @@ element x:evenHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with 
 
 # x:ext: x:CT_Extension
 element x:ext
-attr x:ext uri IDENT guid   # xsd:token: the GUID that names an extension; regenerated in shape (as a:ext in dml.rules)
+attr x:ext uri IDENT guid sml.ext-uri   # xsd:token: the GUID that names an extension; kept when sml.ext-uri lists it, otherwise regenerated in shape
 
 # x:extLst: x:CT_ExtensionList
 element x:extLst
@@ -1701,12 +1719,12 @@ attr x:pageItem name TEXT   # s:ST_Xstring
 
 # x:pageMargins: x:CT_PageMargins
 element x:pageMargins
-attr x:pageMargins left KEEP_MEASURE   # xsd:double
-attr x:pageMargins right KEEP_MEASURE   # xsd:double
-attr x:pageMargins top KEEP_MEASURE   # xsd:double
-attr x:pageMargins bottom KEEP_MEASURE   # xsd:double
-attr x:pageMargins header KEEP_MEASURE   # xsd:double
-attr x:pageMargins footer KEEP_MEASURE   # xsd:double
+attr x:pageMargins left KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins right KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins top KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins bottom KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins header KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins footer KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
 
 # x:pageSetUpPr: x:CT_PageSetUpPr
 element x:pageSetUpPr

@@ -47,7 +47,10 @@ public final class StyleNames {
     /**
      * The predefined table and pivot styles (ECMA-376 Part 1, 18.8.40 tableStyle and the predefined styles of Annex G,
      * presetTableStyles.xml): TableStyleLight1-21, TableStyleMedium1-28, TableStyleDark1-11, and PivotStyleLight,
-     * PivotStyleMedium, PivotStyleDark 1-28.
+     * PivotStyleMedium, PivotStyleDark 1-28; added in M4-5, the predefined slicer and timeline styles Excel 2010 and
+     * 2013 list ([MS-XLSX], from memory, fail closed: a name not listed is scrambled): SlicerStyleLight1-6,
+     * SlicerStyleOther1-2, SlicerStyleDark1-6, TimeSlicerStyleLight1-6, TimeSlicerStyleDark1-6. A workbook's own
+     * slicer and timeline styles are table styles of its styles part, so they are scrambled like any custom one.
      */
     static final Set<String> PREDEFINED_TABLE_STYLES = predefined();
 
@@ -102,6 +105,11 @@ public final class StyleNames {
         add(s, "PivotStyleLight", 28);
         add(s, "PivotStyleMedium", 28);
         add(s, "PivotStyleDark", 28);
+        add(s, "SlicerStyleLight", 6);
+        add(s, "SlicerStyleOther", 2);
+        add(s, "SlicerStyleDark", 6);
+        add(s, "TimeSlicerStyleLight", 6);
+        add(s, "TimeSlicerStyleDark", 6);
         return Set.copyOf(s);
     }
 

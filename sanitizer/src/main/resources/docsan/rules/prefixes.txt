@@ -129,6 +129,9 @@ http://schemas.microsoft.com/office/drawing/2016/5/11/chartex cx5
 http://schemas.microsoft.com/office/drawing/2016/5/12/chartex cx6
 http://schemas.microsoft.com/office/drawing/2016/5/13/chartex cx7
 http://schemas.microsoft.com/office/drawing/2016/5/14/chartex cx8
+http://schemas.microsoft.com/office/drawing/2010/slicer sle
+http://schemas.microsoft.com/office/drawing/2012/slicer sle15
+http://schemas.microsoft.com/office/drawing/2012/timeslicer tsle
 http://schemas.microsoft.com/office/drawing/2008/diagram dsp
 http://schemas.microsoft.com/office/drawing/2010/diagram dgm14
 http://schemas.microsoft.com/office/thememl/2012/main thm15

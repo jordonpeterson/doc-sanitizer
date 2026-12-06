@@ -99,7 +99,8 @@ public class SmlPartsTest {
     @Test
     public void everyRuleUsesAKindWithItsArguments() {
         RuleSet rules = SmlParts.rules();
-        Check.eq(List.of("xml", "mc", "dml", "vml", "sml", "smltc"), rules.files(), "load order (smltc: M4-3)");
+        Check.eq(List.of("xml", "mc", "dml", "vml", "graphic", "sml", "smltc", "slicer"), rules.files(),
+                "load order (smltc: M4-3; graphic, slicer: M4-5)");
         int styles = 0;
         for (Rule r : rules.rules()) {
             switch (r.kind()) {
@@ -580,8 +581,10 @@ public class SmlPartsTest {
             Check.isTrue(r.handlerFor(type, List.of(), PartName.ofMember("xl/printerSettings/p.bin", 0))
                     instanceof docsan.ooxml.common.PrinterSettings, "zeroed (M4-4): " + type);
         }
-        for (String type : List.of(SML + "chartsheet+xml", "application/vnd.ms-excel.slicerCache+xml")) {
-            Check.eq(null, r.handlerFor(type, List.of(), n), "not claimed yet (M4-5): " + type);
+        for (String type : List.of(SML + "chartsheet+xml", "application/vnd.ms-excel.slicer+xml",
+                "application/vnd.ms-excel.slicerCache+xml", "application/vnd.ms-excel.timeline+xml",
+                "application/vnd.ms-excel.timelineCache+xml")) {
+            Check.isTrue(r.handlerFor(type, List.of(), n) instanceof SmlParts, "claimed (M4-5): " + type);
         }
     }
 

@@ -60,13 +60,22 @@ import java.util.Set;
  *   <li>pivot cache definitions and records, external links (M4-4): by {@link CacheVisitor}, so every cached copy
  *       maps as the cell it copies; pivot tables, connections and query tables (M4-4) by their rules (pivot table
  *       names {@code NAME pivot-table}, query table names as their defined names, connection strings and commands as
- *       text, file paths by {@code PATH}, {@link FilePaths}).</li>
+ *       text, file paths by {@code PATH}, {@link FilePaths});</li>
+ *   <li>chartsheets (M4-5): by their rules, like a worksheet without cells (the chart is the drawing's, and its
+ *       parts are {@code docsan.ooxml.common.ChartParts}');</li>
+ *   <li>slicers, slicer caches, timelines and timeline caches (M4-5, {@code slicer.rules}; [MS-XLSX]): slicer and
+ *       timeline names {@code NAME slicer} and {@code NAME timeline}, the same as the drawing's slicer and timeline
+ *       frames name them; cache names as the workbook's defined names (Excel defines a name for every cache), through
+ *       {@link FormulaRewriter#definedName}; the pivot tables a cache filters as their {@code NAME pivot-table}; source
+ *       field names, captions and OLAP members as text, so they map as the pivot cache's field names and items do;
+ *       tabular items are indexes into the pivot cache's shared items, kept; timeline dates shifted; and the
+ *       extension elements by which the workbook, worksheets, styles and pivot caches refer to them.</li>
  * </ul>
  * Report handler id {@code file.text}, action {@code scrambled}.
  */
 public final class SmlParts implements PartHandler {
     /** The rule files of every SpreadsheetML part, after the base files and the shared drawing tables. */
-    public static final String[] RULES = {"sml", "smltc"};
+    public static final String[] RULES = {"sml", "smltc", "slicer"};
     /** The {@code NAME} scope of sheet names. */
     public static final String SHEET_SCOPE = "sheet";
 
@@ -98,6 +107,12 @@ public final class SmlParts implements PartHandler {
         s.add(SML + "pivottable+xml");
         s.add(SML + "connections+xml");
         s.add(SML + "querytable+xml");
+        // M4-5: chartsheets (ECMA-376 Part 1, 12.3.2), slicers, slicer caches, timelines and timeline caches ([MS-XLSX])
+        s.add(SML + "chartsheet+xml");
+        s.add("application/vnd.ms-excel.slicer+xml");
+        s.add("application/vnd.ms-excel.slicercache+xml");
+        s.add("application/vnd.ms-excel.timeline+xml");
+        s.add("application/vnd.ms-excel.timelinecache+xml");
         return Set.copyOf(s);
     }
 

@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  *   <li>{@code NUMBER_DATA}: an XML Schema decimal or double lexical form is scrambled as a number (sign, digit
  *       counts, separators, exponent kept; {@code --numbers}); anything else is scrambled as text.</li>
  *   <li>{@code DATE}: shifted by the run's offset in its form ({@code --dates}); what does not parse is scrambled.</li>
- *   <li>{@code IDENT}: a value of the rule's shape is regenerated in it (C9; {@code hex31} and {@code int32}, added
+ *   <li>{@code IDENT}: a value the rule lists (review M4-5-a: extension URIs) is kept; a value of the rule's shape
+ *       is regenerated in it (C9; {@code hex31} and {@code int32}, added
  *       in M3-6, keep the result within 1..0x7FFFFFFF and the signed 32-bit range); a value that is not of the shape
  *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.</li>
  *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
@@ -152,7 +153,8 @@ public final class ValueRewriter {
             case NUMBER_DATA -> keptIfSame(NUMBER.matcher(value).matches() ? engine.number(value)
                     : engine.text(value), value, k);
             case DATE -> keptIfSame(engine.dateTime(value, rule.form()), value, k);
-            case IDENT -> shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
+            case IDENT -> listed(rule, value) ? kept(true, value, Kind.IDENT)
+                    : shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
             case URL -> value.isBlank() ? value
                     : UrlRewriter.absolute(value) ? urls.external(value) : urls.relative(value);
             case KEEP_REF -> ref(rule, value, scope);
@@ -210,6 +212,22 @@ public final class ValueRewriter {
         return out;
     }
 
+    /**
+     * Whether {@code value} is one of the values an {@code IDENT} rule lists (review M4-5-a: extension URIs, the
+     * constants Office wires its extensions by), compared without case: those are kept, not regenerated.
+     */
+    private static boolean listed(Rule rule, String value) {
+        if (rule.vocabulary() == null) {
+            return false;
+        }
+        for (String v : rule.vocabulary()) {
+            if (v.equalsIgnoreCase(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean shaped(Idents.Shape shape, String v) {
         return switch (shape) {
             case HEX -> HEX.matcher(v).matches();
@@ -247,7 +265,8 @@ public final class ValueRewriter {
             case KEEP_BOOL -> Keep.bool(value);
             case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
                     : Keep.integer(value, rule.min(), rule.max());
-            case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value) : Keep.measure(value);
+            case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value)
+                    : rule.args().contains("inches") ? Keep.inches(value) : Keep.measure(value);
             case KEEP_COLOR -> Keep.color(value);
             case KEEP_LANG -> Keep.lang(value);
             case KEEP_FONT -> Keep.font(value);

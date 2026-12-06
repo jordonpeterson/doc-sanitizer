@@ -1,5 +1,6 @@
 package docsan.opc;
 
+import docsan.ooxml.common.ChartParts;
 import docsan.ooxml.common.DocumentProperties;
 import docsan.ooxml.common.DrawingParts;
 import docsan.ooxml.common.EmbeddedFonts;
@@ -29,12 +30,14 @@ public final class PartRegistry {
      * and settings (M3-6); comments, people, the comment extension parts and the font table, and the refusal of
      * embedded fonts (M3-7); the SpreadsheetML workbook, worksheets, shared strings, styles and calculation chain
      * (M4-1); comments, tables, threaded comments and persons (M4-3); printer settings, pivot caches and tables,
-     * external links, connections and query tables (M4-4). Every other part is unclaimed (exit 6).
+     * external links, connections and query tables (M4-4); chart parts (chart, user shapes, chart style and colour
+     * style, chartex), chartsheets, slicers, slicer caches, timelines and timeline caches (M4-5). Every other part is
+     * unclaimed (exit 6).
      */
     public static PartRegistry standard() {
         return new PartRegistry(List.of(new RemovalHandler(), new EmbeddedFonts(), new NestedPackageHandler(),
                 new ImagePart(), new PrinterSettings(), new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom(),
-                new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing(),
+                new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing(), new ChartParts(),
                 new WmlParts(), new SmlParts()));
     }
 

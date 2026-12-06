@@ -144,7 +144,8 @@ public class DrawingRulesTest {
                     previous = s;
                 }
             }
-            Check.isTrue(rules > 900, f + ": " + rules + " statements");
+            // graphic.rules (M4-5) is the short table of graphic objects by reference; the two generated tables are long
+            Check.isTrue(rules > (f.equals("graphic") ? 6 : 900), f + ": " + rules + " statements");
         }
     }
 
@@ -152,7 +153,7 @@ public class DrawingRulesTest {
     @Test
     public void everyRuleUsesAKindWithItsArguments() {
         RuleSet rules = DrawingRules.load();
-        Check.eq(List.of("xml", "mc", "dml", "vml"), rules.files(), "load order");
+        Check.eq(List.of("xml", "mc", "dml", "vml", "graphic"), rules.files(), "load order (graphic: M4-5)");
         int vml = 0;
         int guides = 0;
         for (Rule r : rules.rules()) {
@@ -240,7 +241,8 @@ public class DrawingRulesTest {
         Check.isTrue(anchorId.matches("[0-9A-F]{8}") && !anchorId.equals("3F2A19C4"), "Word's id regenerated");
         String creation = attr(o, "a16:creationId", "id");
         Check.isTrue(creation.matches("\\{[0-9A-F-]{36}}") && !creation.contains("0A1B2C3D"), "GUID regenerated");
-        Check.isFalse(o.contains("FF2B5EF4"), "extension GUID regenerated");
+        // review M4-5-a 4 (manager's decision): a listed extension URI, whose content the rules handle, is kept
+        Check.isTrue(o.contains("uri=\"{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}\""), "a16 extension URI kept");
         Check.isTrue(out.kept().count("KEEP_MEASURE") > 10 && out.kept().count("KEEP_REF") >= 2, "kept by kind");
     }
 
@@ -538,8 +540,8 @@ public class DrawingRulesTest {
                 instanceof DrawingParts.Vml, "vml");
         Check.isTrue(r.handlerFor("application/vnd.openxmlformats-officedocument.drawing+xml", List.of(), n)
                 instanceof DrawingParts.SpreadsheetDrawing, "worksheet drawing");
-        Check.eq(null, r.handlerFor("application/vnd.openxmlformats-officedocument.drawingml.chart+xml", List.of(),
-                n), "charts are not claimed yet");
+        Check.isTrue(r.handlerFor("application/vnd.openxmlformats-officedocument.drawingml.chart+xml", List.of(), n)
+                instanceof ChartParts, "charts (M4-5)");
     }
 
     /**

@@ -18,7 +18,6 @@ import docsan.xml.XmlToken;
 import javax.xml.namespace.QName;
 import java.util.List;
 import java.util.function.UnaryOperator;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -33,7 +32,6 @@ import java.util.regex.Pattern;
  * value as written.
  */
 class SmlVisitor extends RuleVisitor {
-    private static final Pattern ESCAPE = Pattern.compile("_x([0-9A-Fa-f]{4})_");
     /**
      * The kinds whose values are read with their escapes decoded: text, names, formulas (M4-2), number format codes
      * and header and footer text (M4-3; both {@code s:ST_Xstring}, and both rewriters keep the length).
@@ -75,6 +73,12 @@ class SmlVisitor extends RuleVisitor {
      * keeps beside each thread) keeps {@code tc=} and gets the GUID's regenerated form, so it still names the thread.
      */
     private String plain(Rule r, String value, ValueRewriter.Scope scope) throws SanitizeException {
+        if (r == TIMELINE_DATE && MIDNIGHT.matcher(value).matches()) {
+            // a timeline selects whole days: a date at midnight moves by whole days, as the date cells and the pivot
+            // cache's date items it selects do (CacheVisitor), so the selection still starts on its first day
+            String day = super.rewrite(r, value.substring(0, 10), scope);
+            return day.length() == 10 ? day + value.substring(10) : super.rewrite(r, value, scope);
+        }
         if (r == SHAPE_ID && keptShapes.contains(value) && !engine().denied(value)) {
             keptTokens.keep(value, Kind.KEEP_REF.name());
             return value;
@@ -117,9 +121,22 @@ class SmlVisitor extends RuleVisitor {
         return this;
     }
 
+    /** The x15 namespace of timelines ([MS-XLSX]). */
+    private static final String X15 = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
+    private static final java.util.Set<String> TIMELINE_DATES = java.util.Set.of("startDate", "endDate",
+            "scrollPosition");
+    /** A timeline's date (review M4-5-a finding 3): an ISO date; at midnight it moves by whole days. */
+    static final Rule TIMELINE_DATE = new Rule(Kind.DATE, null, false, null, null, null, DateShift.Form.ISO, null, null,
+            null, List.of("iso"));
+    private static final Pattern MIDNIGHT = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T00:00(?::00)?");
+
     @Override
     protected Rule attrRule(XmlToken.Start e, ElementPath path, XmlToken.Attr a) {
         Rule r = super.attrRule(e, path, a);
+        if (r != null && r.kind() == Kind.DATE && X15.equals(e.name().getNamespaceURI())
+                && a.name().getNamespaceURI().isEmpty() && TIMELINE_DATES.contains(a.name().getLocalPart())) {
+            return TIMELINE_DATE;
+        }
         if (r != null && a.name().equals(SHAPE_ID_ATTR) && WorkbookIndex.X.equals(e.name().getNamespaceURI())
                 && SHAPE_ID_OWNERS.contains(e.name().getLocalPart())) {
             return SHAPE_ID;
@@ -184,42 +201,9 @@ class SmlVisitor extends RuleVisitor {
 
     @Override
     protected String rewrite(Rule r, String value, ValueRewriter.Scope scope) throws SanitizeException {
-        if (!ESCAPED.contains(r.kind()) || value.indexOf("_x") < 0) {
+        if (!ESCAPED.contains(r.kind())) {
             return plain(r, value, scope);
         }
-        Matcher m = ESCAPE.matcher(value);
-        StringBuilder decoded = new StringBuilder(value.length());
-        // per decoded UTF-16 unit: 0 written as is, 1 escaped in upper-case hex, 2 in lower-case hex
-        StringBuilder form = new StringBuilder(value.length());
-        int last = 0;
-        boolean any = false;
-        while (m.find()) {
-            any = true;
-            decoded.append(value, last, m.start());
-            form.append("\0".repeat(m.start() - last));
-            decoded.append((char) Integer.parseInt(m.group(1), 16));
-            form.append(m.group(1).chars().anyMatch(c -> c >= 'a' && c <= 'f') ? '\2' : '\1');
-            last = m.end();
-        }
-        if (!any) {
-            return plain(r, value, scope);
-        }
-        decoded.append(value, last, value.length());
-        form.append("\0".repeat(value.length() - last));
-        String out = plain(r, decoded.toString(), scope);
-        if (out.length() != decoded.length()) {
-            throw new IllegalStateException("a scrambled string changed length");
-        }
-        StringBuilder b = new StringBuilder(value.length());
-        for (int i = 0; i < out.length(); i++) {
-            char f = form.charAt(i);
-            if (f == '\0') {
-                b.append(out.charAt(i));
-            } else {
-                String hex = String.format(java.util.Locale.ROOT, f == '\2' ? "%04x" : "%04X", (int) out.charAt(i));
-                b.append("_x").append(hex).append('_');
-            }
-        }
-        return b.toString();
+        return Xstrings.rewrite(value, decoded -> plain(r, decoded, scope));
     }
 }

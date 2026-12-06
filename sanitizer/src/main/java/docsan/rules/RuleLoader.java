@@ -57,14 +57,20 @@ import java.util.regex.Pattern;
  * TEXT, URL, NUMBER_DATA                   none
  * NAME [SCOPE]                             names of one scope are unique per document; default scope 'name'
  * DATE [iso|serial1900|serial1904]         default iso
- * IDENT hex|guid|decimal|alnum|hex31|int32 the identifier's shape (hex31, int32: added in M3-6, bounded)
+ * IDENT hex|guid|decimal|alnum|hex31|int32 [VOCAB]
+ *                                          the identifier's shape (hex31, int32: added in M3-6, bounded); VOCAB
+ *                                          (added in review M4-5-a): values kept as they are, compared without
+ *                                          case (the extension URIs Office wires extensions by); any other value
+ *                                          is regenerated in the shape
  * KEEP_ENUM VOCAB [list|fragment]         'list': a whitespace-separated list of values; 'fragment' (added in
  *                                          M4-1): '#' followed by a value (a vocabulary cannot hold '#')
  * KEEP_INT MIN..MAX [hex4]                 both bounds required: the range of the schema's type (review M3-3-a);
  *                                          hex4 (added in M3-8): the value is written as exactly four hexadecimal
  *                                          digits (w:ST_ShortHexNumber), its number within the range
- * KEEP_MEASURE [chars]                     chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
- *                                          to ten decimals (Keep.columnWidth)
+ * KEEP_MEASURE [chars|inches]              chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
+ *                                          to ten decimals (Keep.columnWidth); inches (added in review M4-5-a): a
+ *                                          page margin in inches, below 100 with up to 17 decimals
+ *                                          (Keep.inches; LibreOffice writes 14)
  * KEEP_BOOL, KEEP_COLOR,                   none
  * KEEP_LANG, KEEP_FONT
  * KEEP_REF rel|cell|cells|index|spid    spid (added in M4-4): a VML shape id in Office's form (Keep.vmlShapeId)
@@ -337,8 +343,8 @@ public final class RuleLoader {
                         arity(file, no, args, 0, 0);
                 case KEEP_MEASURE -> {
                     arity(file, no, args, 0, 1);
-                    if (args.size() == 1 && !args.get(0).equals("chars")) {
-                        throw new RuleFileException(file, no, "KEEP_MEASURE [chars]");
+                    if (args.size() == 1 && !args.get(0).equals("chars") && !args.get(0).equals("inches")) {
+                        throw new RuleFileException(file, no, "KEEP_MEASURE [chars|inches]");
                     }
                 }
                 case NAME -> {
@@ -356,7 +362,13 @@ public final class RuleLoader {
                     };
                 }
                 case IDENT -> {
-                    arity(file, no, args, 1, 1);
+                    arity(file, no, args, 1, 2);
+                    if (args.size() == 2) {
+                        vocab = vocabs.get(args.get(1));
+                        if (vocab == null) {
+                            throw new RuleFileException(file, no, "vocabulary not defined before its use");
+                        }
+                    }
                     try {
                         shape = Idents.Shape.valueOf(args.get(0).toUpperCase(Locale.ROOT));
                     } catch (IllegalArgumentException e) {
