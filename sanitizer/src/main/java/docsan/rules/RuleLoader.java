@@ -57,25 +57,38 @@ import java.util.regex.Pattern;
  * TEXT, URL, NUMBER_DATA                   none
  * NAME [SCOPE]                             names of one scope are unique per document; default scope 'name'
  * DATE [iso|serial1900|serial1904]         default iso
- * IDENT hex|guid|decimal|alnum|hex31|int32 the identifier's shape (hex31, int32: added in M3-6, bounded)
- * KEEP_ENUM VOCAB [list]                   'list': a whitespace-separated list of values
+ * IDENT hex|guid|decimal|alnum|hex31|int32 [VOCAB]
+ *                                          the identifier's shape (hex31, int32: added in M3-6, bounded); VOCAB
+ *                                          (added in review M4-5-a): values kept as they are, compared without
+ *                                          case (the extension URIs Office wires extensions by); any other value
+ *                                          is regenerated in the shape
+ * KEEP_ENUM VOCAB [list|fragment]         'list': a whitespace-separated list of values; 'fragment' (added in
+ *                                          M4-1): '#' followed by a value (a vocabulary cannot hold '#')
  * KEEP_INT MIN..MAX [hex4]                 both bounds required: the range of the schema's type (review M3-3-a);
  *                                          hex4 (added in M3-8): the value is written as exactly four hexadecimal
  *                                          digits (w:ST_ShortHexNumber), its number within the range
- * KEEP_BOOL, KEEP_MEASURE, KEEP_COLOR,     none
+ * KEEP_MEASURE [chars|inches]              chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
+ *                                          to ten decimals (Keep.columnWidth); inches (added in review M4-5-a): a
+ *                                          page margin in inches, below 100 with up to 17 decimals
+ *                                          (Keep.inches; LibreOffice writes 14)
+ * KEEP_BOOL, KEEP_COLOR,                   none
  * KEEP_LANG, KEEP_FONT
- * KEEP_REF rel|cell|cells|index
+ * KEEP_REF rel|cell|cells|index|spid    spid (added in M4-4): a VML shape id in Office's form (Keep.vmlShapeId)
  * KEEP_NS uri|prefixes|qnames
  * PATH, FORMULA, FIELD, NUMFMT,            any words: kept in Rule.args for the item that builds the kind; until
  * HEADER_FOOTER, BASE64, XPATH,            then a value of the kind ends the run with exit 70. Arguments in use:
  * PREFIX_MAP, STYLE_ID, VML_STYLE          FORMULA dml-guide name|formula|coordinate|angle (DrawingML shape guides,
  *                                          built by docsan.ooxml.common.ShapeGuides, M3-5); VML_STYLE
  *                                          style|numbers|path|formula (built by docsan.ooxml.common.VmlStyle, M3-5);
- *                                          STYLE_ID id|name (built by docsan.ooxml.wml.StyleIds, M3-6); NUMFMT
+ *                                          STYLE_ID id|name (built by docsan.ooxml.wml.StyleIds, M3-6) and
+ *                                          STYLE_ID cell-style|table-style (SpreadsheetML style names, built by
+ *                                          docsan.ooxml.sml.StyleNames, M4-1); NUMFMT
  *                                          wml-level (built by docsan.ooxml.wml.LevelText, M3-6); FIELD without an
  *                                          argument (field instructions) and FIELD picture (date and numeric
  *                                          pictures), XPATH and PREFIX_MAP without arguments (built in
- *                                          docsan.ooxml.wml, M3-8).
+ *                                          docsan.ooxml.wml, M3-8). Without arguments in sml.rules (M4-1, not
+ *                                          built yet): FORMULA (M4-2), NUMFMT and HEADER_FOOTER (M4-3), and PATH,
+ *                                          XPATH, PREFIX_MAP, BASE64 (plugged for Word parts only, or not built).
  *                                          A rewriter is plugged per kind and first argument (ValueRewriter.plug)
  * </pre>
  *
@@ -326,8 +339,14 @@ public final class RuleLoader {
             Rule.Ref ref = null;
             Rule.Ns ns = null;
             switch (kind) {
-                case TEXT, URL, NUMBER_DATA, KEEP_BOOL, KEEP_MEASURE, KEEP_COLOR, KEEP_LANG, KEEP_FONT ->
+                case TEXT, URL, NUMBER_DATA, KEEP_BOOL, KEEP_COLOR, KEEP_LANG, KEEP_FONT ->
                         arity(file, no, args, 0, 0);
+                case KEEP_MEASURE -> {
+                    arity(file, no, args, 0, 1);
+                    if (args.size() == 1 && !args.get(0).equals("chars") && !args.get(0).equals("inches")) {
+                        throw new RuleFileException(file, no, "KEEP_MEASURE [chars|inches]");
+                    }
+                }
                 case NAME -> {
                     arity(file, no, args, 0, 1);
                     scope = args.isEmpty() ? "name" : args.get(0);
@@ -343,7 +362,13 @@ public final class RuleLoader {
                     };
                 }
                 case IDENT -> {
-                    arity(file, no, args, 1, 1);
+                    arity(file, no, args, 1, 2);
+                    if (args.size() == 2) {
+                        vocab = vocabs.get(args.get(1));
+                        if (vocab == null) {
+                            throw new RuleFileException(file, no, "vocabulary not defined before its use");
+                        }
+                    }
                     try {
                         shape = Idents.Shape.valueOf(args.get(0).toUpperCase(Locale.ROOT));
                     } catch (IllegalArgumentException e) {
@@ -360,10 +385,10 @@ public final class RuleLoader {
                         throw new RuleFileException(file, no, "vocabulary not defined before its use");
                     }
                     if (args.size() == 2) {
-                        if (!args.get(1).equals("list")) {
-                            throw new RuleFileException(file, no, "KEEP_ENUM VOCAB [list]");
+                        if (!args.get(1).equals("list") && !args.get(1).equals("fragment")) {
+                            throw new RuleFileException(file, no, "KEEP_ENUM VOCAB [list|fragment]");
                         }
-                        list = true;
+                        list = args.get(1).equals("list");
                     }
                 }
                 case KEEP_INT -> {
@@ -388,7 +413,8 @@ public final class RuleLoader {
                         case "cell" -> Rule.Ref.CELL;
                         case "cells" -> Rule.Ref.CELLS;
                         case "index" -> Rule.Ref.INDEX;
-                        default -> throw new RuleFileException(file, no, "KEEP_REF rel|cell|cells|index");
+                        case "spid" -> Rule.Ref.SPID;
+                        default -> throw new RuleFileException(file, no, "KEEP_REF rel|cell|cells|index|spid");
                     };
                 }
                 case KEEP_NS -> {

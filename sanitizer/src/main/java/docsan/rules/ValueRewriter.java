@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  *   <li>{@code NUMBER_DATA}: an XML Schema decimal or double lexical form is scrambled as a number (sign, digit
  *       counts, separators, exponent kept; {@code --numbers}); anything else is scrambled as text.</li>
  *   <li>{@code DATE}: shifted by the run's offset in its form ({@code --dates}); what does not parse is scrambled.</li>
- *   <li>{@code IDENT}: a value of the rule's shape is regenerated in it (C9; {@code hex31} and {@code int32}, added
+ *   <li>{@code IDENT}: a value the rule lists (review M4-5-a: extension URIs) is kept; a value of the rule's shape
+ *       is regenerated in it (C9; {@code hex31} and {@code int32}, added
  *       in M3-6, keep the result within 1..0x7FFFFFFF and the signed 32-bit range); a value that is not of the shape
  *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.</li>
  *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
@@ -55,7 +56,22 @@ public final class ValueRewriter {
      *                      none
      */
     public record Scope(UnaryOperator<String> prefixes, UnaryOperator<String> relationships,
-                        java.util.function.Predicate<javax.xml.namespace.QName> names) {
+                        java.util.function.Predicate<javax.xml.namespace.QName> names,
+                        java.util.function.Predicate<String> shapeIds) {
+        /**
+         * Added in M4-4 (review M4-4-c): {@code shapeIds} narrows which VML shape ids of Office's form the part may
+         * keep ({@code KEEP_REF spid}: those whose 1024-block the part's {@code o:idmap} lists,
+         * {@link VmlShapeIds}); null: the part has no {@code o:idmap}, so {@link Keep#vmlShapeId} alone decides.
+         */
+        public Scope(UnaryOperator<String> prefixes, UnaryOperator<String> relationships,
+                     java.util.function.Predicate<javax.xml.namespace.QName> names) {
+            this(prefixes, relationships, names, null);
+        }
+
+        /** Whether the VML shape id {@code id} is kept in this part ({@code KEEP_REF spid}). */
+        public boolean keepsShapeId(String id) {
+            return Keep.vmlShapeId(id) && (shapeIds == null || shapeIds.test(id));
+        }
     }
 
     /** The rewriter of a kind built after M3-3. */
@@ -137,7 +153,8 @@ public final class ValueRewriter {
             case NUMBER_DATA -> keptIfSame(NUMBER.matcher(value).matches() ? engine.number(value)
                     : engine.text(value), value, k);
             case DATE -> keptIfSame(engine.dateTime(value, rule.form()), value, k);
-            case IDENT -> shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
+            case IDENT -> listed(rule, value) ? kept(true, value, Kind.IDENT)
+                    : shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
             case URL -> value.isBlank() ? value
                     : UrlRewriter.absolute(value) ? urls.external(value) : urls.relative(value);
             case KEEP_REF -> ref(rule, value, scope);
@@ -154,6 +171,17 @@ public final class ValueRewriter {
 
     /** A name of {@code scope}: its text scramble, re-drawn only if another name of the scope already came out so. */
     public String name(String scope, String value) {
+        return name(scope, value, n -> true);
+    }
+
+    /**
+     * A name of {@code scope} whose output must also satisfy {@code acceptable} (added in M4-2: a scrambled sheet or
+     * defined name must not take the shape of a cell reference, a boolean or a function name its original did not
+     * have), which is given candidates after NFC and lower-casing. The condition applies to the name's first draw only:
+     * a name already drawn keeps its output, so a scope's names are drawn with their condition before anything else
+     * uses them ({@code WorkbookIndex}, M4-2's formula rewriter).
+     */
+    public String name(String scope, String value, java.util.function.Predicate<String> acceptable) {
         if (value.isEmpty()) {
             return value;
         }
@@ -166,10 +194,10 @@ public final class ValueRewriter {
         String self = Uni.norm(value);
         String out = engine.text(value);
         String owner = owners.get(Uni.norm(out));
-        if (owner != null && !owner.equals(self)) {
+        if (owner != null && !owner.equals(self) || !acceptable.test(Uni.norm(out))) {
             out = engine.memberNameRedraw(value, n -> {
                 String o = owners.get(n);
-                return o == null || o.equals(self);
+                return (o == null || o.equals(self)) && acceptable.test(n);
             });
         }
         owners.putIfAbsent(Uni.norm(out), self);
@@ -182,6 +210,22 @@ public final class ValueRewriter {
             kept.keep(value, k.name());
         }
         return out;
+    }
+
+    /**
+     * Whether {@code value} is one of the values an {@code IDENT} rule lists (review M4-5-a: extension URIs, the
+     * constants Office wires its extensions by), compared without case: those are kept, not regenerated.
+     */
+    private static boolean listed(Rule rule, String value) {
+        if (rule.vocabulary() == null) {
+            return false;
+        }
+        for (String v : rule.vocabulary()) {
+            if (v.equalsIgnoreCase(value)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean shaped(Idents.Shape shape, String v) {
@@ -207,6 +251,7 @@ public final class ValueRewriter {
             case CELL -> Keep.cell(value);
             case CELLS -> Keep.cells(value);
             case INDEX -> Keep.index(value);
+            case SPID -> scope == null ? Keep.vmlShapeId(value) : scope.keepsShapeId(value);
             default -> false;
         };
         return kept(ok, value, Kind.KEEP_REF);
@@ -214,11 +259,14 @@ public final class ValueRewriter {
 
     private String keep(Rule rule, String value, Scope scope) {
         boolean ok = switch (rule.kind()) {
-            case KEEP_ENUM -> Keep.enumValue(value, rule.vocabulary(), rule.list());
+            case KEEP_ENUM -> rule.args().contains("fragment")
+                    ? value.startsWith("#") && Keep.enumValue(value.substring(1), rule.vocabulary(), false)
+                    : Keep.enumValue(value, rule.vocabulary(), rule.list());
             case KEEP_BOOL -> Keep.bool(value);
             case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
                     : Keep.integer(value, rule.min(), rule.max());
-            case KEEP_MEASURE -> Keep.measure(value);
+            case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value)
+                    : rule.args().contains("inches") ? Keep.inches(value) : Keep.measure(value);
             case KEEP_COLOR -> Keep.color(value);
             case KEEP_LANG -> Keep.lang(value);
             case KEEP_FONT -> Keep.font(value);

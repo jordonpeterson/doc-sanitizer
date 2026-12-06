@@ -20,7 +20,7 @@ Run only a milestone's fixtures with the command shown; add `--no-render --no-de
       Green: every `docx/D*`, then `docx/all.docx`, `t3/corrupt-truncated.docx`, `t3/corrupt-invalid-xml.docx`.
       `python3 -m gate run --format docx`
 
-- [ ] **M4. xlsx.** Shared strings, cells, formulas and sheet renames, defined names, tables, validation, caches, external links, connections, Power Query, hidden content.
+- [x] **M4. xlsx.** Shared strings, cells, formulas and sheet renames, defined names, tables, validation, caches, external links, connections, Power Query, hidden content.
       Green: every `xlsx/X*`, then `xlsx/all.xlsx`.
       `python3 -m gate run --format xlsx`
 

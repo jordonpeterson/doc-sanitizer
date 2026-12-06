@@ -1,0 +1,1520 @@
+format 1
+# Chart rules (PLAN.md 3e "Caches", 3i, 4 xlsx X18 and pptx P05; work item M4-5): the parts of a chart, wherever the
+# chart lives (a workbook, a document, a presentation): the chart part (c:, ECMA-376 Part 1, 21.2), its user shapes
+# (cdr:, 21.3), the Office extensions written inside them (c14:, c15:, c16:, c16r3:), the chart style and colour style
+# parts (cs:) and the chartex part of the Office 2016 chart types (cx:). Loaded with the shared DrawingML and VML tables
+# by docsan.ooxml.common.ChartParts, whose visitor (ChartVisitor) decides what a cached value is (below).
+#
+# Source. Elements, attributes and value types of c: and cdr: are those of the transitional schema files of ISO/IEC
+# 29500-4:2016 (ECMA-376 Part 4, 5th edition): dml-chart.xsd and dml-chartDrawing.xsd, with dml-main.xsd,
+# shared-commonSimpleTypes.xsd and shared-relationshipReference.xsd. Every element declared in those two namespaces,
+# and every attribute of its type, has a rule, generated from the schema files and reviewed by hand; the comment after
+# each rule names the schema type that justifies it. The global c:chart (c:CT_RelId, the reference a:graphicData
+# holds) is declared in graphic.rules, under a:graphicData. The extension sections (c14:, c15:, c16:, c16r3:, cs:,
+# cx:) are written from [MS-ODRAWXML] (2.3 to 2.7 and 2.24) from memory, not from schema files: they fail closed (an
+# element or attribute they do not name is exit 6, a value outside a kind's check is scrambled as text), and the
+# attributes of the DrawingML types they reuse (spPr, defRPr, bodyPr, clrMapOvr) are generated from dml-main.xsd.
+# c16r2: (the Office 2016 namespace Excel declares on every chart root and lists in mc:Ignorable) has no element
+# here. Nothing here is taken from the gate's allowlist or written for a fixture.
+#
+# How a schema type becomes a kind: as in dml.rules (enumerations KEEP_ENUM over exactly their values, bounded
+# integers KEEP_INT over their range, xsd:double, coordinates and the percentage-or-number unions of the chart types
+# (c:ST_GapAmount, c:ST_Overlap, c:ST_HoleSize, ...) KEEP_MEASURE, r:ST_RelationshipId KEEP_REF rel,
+# a:ST_DrawingElementId KEEP_REF index, s:ST_Lang KEEP_LANG), except the numbers on the scale of the chart's data that
+# the author types (review M4-5-a): axis bounds, units and crossing points, display units, trendline intercepts and
+# forecasts, error amounts, split positions, picture stack units, chartex value bounds, bins and bin sizes are
+# NUMBER_DATA (on a date axis, and for bins over a date dimension, serial dates shifted as the cache's dates; ChartVisitor).
+# Page margins are KEEP_MEASURE inches. Layout values (gap widths, overlaps, hole sizes, manual layout fractions)
+# stay KEEP_MEASURE. Axis ids, series indexes and orders, point indexes and
+# counts are xsd:unsignedInt: kept, as the application assigns them. Strings are TEXT unless the specification gives
+# them a meaning:
+#   c:f, c15:f, c15:sqref, cx:f, cx:nf (the cells a series, a category, a title or a label reads)
+#                                                     FORMULA: in a workbook the workbook's formula rewriter (M4-2),
+#                                                     so a sheet or defined name maps as in the workbook's own
+#                                                     formulas; in a document or a presentation, whose data lives in
+#                                                     an embedded workbook (a package of its own), a formula rewriter
+#                                                     that knows no sheet, so names are scrambled as names of their
+#                                                     scope, the same way in every chart of the package
+#   c:formatCode, c:numFmt/@formatCode, c:pt/@formatCode, cx:lvl/@formatCode, cx:numFmt/@formatCode
+#                                                     NUMFMT (Part 1, 18.8.31: placeholders kept, literals scrambled)
+#   c:oddHeader ... c:firstFooter, cx:oddHeader ...   HEADER_FOOTER (the & codes of Part 1, 18.3.1.39)
+#   c:ext/@uri, cx:ext/@uri                           IDENT guid (as a:ext/@uri in dml.rules)
+#   c16:uniqueId/@val, cx:series/@uniqueId, c15:txfldGUID
+#                                                     IDENT guid (regenerated in shape; the same GUID maps alike, so
+#                                                     a label field and its table entry still match)
+#   cdr:cNvPr/@name                                   NAME dml-shape (as xdr:cNvPr)
+#   cdr: macro, textlink                              FORMULA (as xdr: in dml.rules)
+# A cached value (c:pt/c:v, cx:pt) is TEXT here; ChartVisitor decides by its cache: under c:numCache, c:numLit or
+# cx:numDim it is a number (NUMBER_DATA: sign, digit counts, separators and exponent kept), or a serial date when the
+# point's or the cache's format code shows a date or time (shifted as the workbook's date cells are, in the workbook's
+# date system, else the chart's c:date1904); under c:strCache, c:strLit, c:multiLvlStrCache, cx:strDim and the c15:
+# caches it is text. So a cached copy maps as the cell it copies (F7). c:pivotSource/c:name ([file]sheet!pivot table)
+# is rewritten by ChartVisitor: the file as text, the sheet as the workbook's sheet names, the pivot table as its
+# NAME pivot-table. A value that fails its kind's check is scrambled as text, never kept (PLAN.md 2.7).
+
+ns a http://schemas.openxmlformats.org/drawingml/2006/main
+ns c http://schemas.openxmlformats.org/drawingml/2006/chart
+ns cdr http://schemas.openxmlformats.org/drawingml/2006/chartDrawing
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+ns c14 http://schemas.microsoft.com/office/drawing/2007/8/2/chart
+ns c15 http://schemas.microsoft.com/office/drawing/2012/chart
+ns c16 http://schemas.microsoft.com/office/drawing/2014/chart
+ns c16r3 http://schemas.microsoft.com/office/drawing/2017/03/chart
+ns cs http://schemas.microsoft.com/office/drawing/2012/chartStyle
+ns cx http://schemas.microsoft.com/office/drawing/2014/chartex
+
+# ---- vocabularies ----------------------------------------------------------------------------------------------------
+
+# c:ext/@uri (review M4-5-a, the manager's decision): the extension URIs [MS-ODRAWXML] defines for the chart
+# extensions whose content this table handles. Office reads an extension only when its URI is the one the
+# specification fixes, so these constants are kept; any other URI is regenerated in shape. From memory of
+# [MS-ODRAWXML]'s extension tables, fail closed:
+#   {CE6537A1-D6FC-4f65-9D91-7224C49458BB}  c15: data label extensions (leader lines, label layout, field table, label range)
+#   {02D57815-91ED-43cb-92C2-25804820EDAC}  c15: series and chart group extensions (filtered series, label ranges,
+#                                           filtered titles, category filter exceptions, full references)
+#   {C3380CC4-5D6E-409C-BE32-E72D297353CC}  c16:uniqueId
+#   {56B9EC1D-385E-4148-901F-78D8002777C0}  c16r3:dataDisplayOptions16
+#   {781A3756-C4B2-4CAC-9D66-4F8BD8637D16}  c14:pivotOptions
+#   {E28EC0CA-F0BB-4C9C-879D-F8772B89E7AC}  c16:pivotOptions16
+vocab chart.ext-uri {CE6537A1-D6FC-4f65-9D91-7224C49458BB} {02D57815-91ED-43cb-92C2-25804820EDAC} {C3380CC4-5D6E-409C-BE32-E72D297353CC} {56B9EC1D-385E-4148-901F-78D8002777C0} {781A3756-C4B2-4CAC-9D66-4F8BD8637D16} {E28EC0CA-F0BB-4C9C-879D-F8772B89E7AC}
+# c:ST_AxPos
+vocab chart.c.ST_AxPos b l r t
+# c:ST_BarDir
+vocab chart.c.ST_BarDir bar col
+# c:ST_TimeUnit
+vocab chart.c.ST_TimeUnit days months years
+# c:ST_BuiltInUnit
+vocab chart.c.ST_BuiltInUnit hundreds thousands tenThousands hundredThousands millions tenMillions hundredMillions billions trillions
+# a:ST_ColorSchemeIndex
+vocab chart.a.ST_ColorSchemeIndex dk1 lt1 dk2 lt2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink
+# c:ST_CrossBetween
+vocab chart.c.ST_CrossBetween between midCat
+# c:ST_Crosses
+vocab chart.c.ST_Crosses autoZero max min
+# c:ST_DLblPos
+vocab chart.c.ST_DLblPos bestFit b ctr inBase inEnd l outEnd r t
+# c:ST_DispBlanksAs
+vocab chart.c.ST_DispBlanksAs span gap zero
+# c:ST_ErrBarType
+vocab chart.c.ST_ErrBarType both minus plus
+# c:ST_ErrDir
+vocab chart.c.ST_ErrDir x y
+# c:ST_ErrValType
+vocab chart.c.ST_ErrValType cust fixedVal percentage stdDev stdErr
+# c:ST_BarGrouping
+vocab chart.c.ST_BarGrouping percentStacked clustered standard stacked
+# c:ST_Grouping
+vocab chart.c.ST_Grouping percentStacked standard stacked
+# c:ST_LayoutMode
+vocab chart.c.ST_LayoutMode edge factor
+# c:ST_LayoutTarget
+vocab chart.c.ST_LayoutTarget inner outer
+# c:ST_LblAlgn
+vocab chart.c.ST_LblAlgn ctr l r
+# c:ST_LegendPos
+vocab chart.c.ST_LegendPos b tr l r t
+# c:ST_TickMark
+vocab chart.c.ST_TickMark cross in none out
+# c:ST_OfPieType
+vocab chart.c.ST_OfPieType pie bar
+# c:ST_Orientation
+vocab chart.c.ST_Orientation maxMin minMax
+# c:ST_PageSetupOrientation
+vocab chart.c.ST_PageSetupOrientation default portrait landscape
+# c:ST_PictureFormat
+vocab chart.c.ST_PictureFormat stretch stack stackScale
+# c:ST_RadarStyle
+vocab chart.c.ST_RadarStyle standard marker filled
+# c:ST_ScatterStyle
+vocab chart.c.ST_ScatterStyle none line lineMarker marker smooth smoothMarker
+# c:ST_Shape
+vocab chart.c.ST_Shape cone coneToMax box cylinder pyramid pyramidToMax
+# c:ST_SizeRepresents
+vocab chart.c.ST_SizeRepresents area w
+# a:ST_BlackWhiteMode
+vocab chart.a.ST_BlackWhiteMode clr auto gray ltGray invGray grayWhite blackGray blackWhite black white hidden
+# c:ST_SplitType
+vocab chart.c.ST_SplitType auto cust percent pos val
+# c:ST_MarkerStyle
+vocab chart.c.ST_MarkerStyle circle dash diamond dot none picture plus square star triangle x auto
+# c:ST_TickLblPos
+vocab chart.c.ST_TickLblPos high low nextTo none
+# c:ST_TrendlineType
+vocab chart.c.ST_TrendlineType exp linear log movingAvg poly power
+# a:ST_TextUnderlineType
+vocab chart.a.ST_TextUnderlineType none words sng dbl heavy dotted dottedHeavy dash dashHeavy dashLong dashLongHeavy dotDash dotDashHeavy dotDotDash dotDotDashHeavy wavy wavyHeavy wavyDbl
+# a:ST_TextStrikeType
+vocab chart.a.ST_TextStrikeType noStrike sngStrike dblStrike
+# a:ST_TextCapsType
+vocab chart.a.ST_TextCapsType none small all
+# a:ST_TextVertOverflowType
+vocab chart.a.ST_TextVertOverflowType overflow ellipsis clip
+# a:ST_TextHorzOverflowType
+vocab chart.a.ST_TextHorzOverflowType overflow clip
+# a:ST_TextVerticalType
+vocab chart.a.ST_TextVerticalType horz vert vert270 wordArtVert eaVert mongolianVert wordArtVertRtl
+# a:ST_TextWrappingType
+vocab chart.a.ST_TextWrappingType none square
+# a:ST_TextAnchoringType
+vocab chart.a.ST_TextAnchoringType t ctr b just dist
+
+# ---- c: and cdr: (generated from dml-chart.xsd and dml-chartDrawing.xsd) ----------------------------------------
+
+# c:applyToEnd: c:CT_Boolean
+element c:applyToEnd
+attr c:applyToEnd val KEEP_BOOL   # xsd:boolean
+
+# c:applyToFront: c:CT_Boolean
+element c:applyToFront
+attr c:applyToFront val KEEP_BOOL   # xsd:boolean
+
+# c:applyToSides: c:CT_Boolean
+element c:applyToSides
+attr c:applyToSides val KEEP_BOOL   # xsd:boolean
+
+# c:area3DChart: c:CT_Area3DChart
+element c:area3DChart
+
+# c:areaChart: c:CT_AreaChart
+element c:areaChart
+
+# c:auto: c:CT_Boolean
+element c:auto
+attr c:auto val KEEP_BOOL   # xsd:boolean
+
+# c:autoTitleDeleted: c:CT_Boolean
+element c:autoTitleDeleted
+attr c:autoTitleDeleted val KEEP_BOOL   # xsd:boolean
+
+# c:autoUpdate: c:CT_Boolean
+element c:autoUpdate
+attr c:autoUpdate val KEEP_BOOL   # xsd:boolean
+
+# c:axId: c:CT_UnsignedInt
+element c:axId
+attr c:axId val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:axPos: c:CT_AxPos
+element c:axPos
+attr c:axPos val KEEP_ENUM chart.c.ST_AxPos   # c:ST_AxPos
+
+# c:backWall: c:CT_Surface
+element c:backWall
+
+# c:backward: c:CT_Double
+element c:backward
+attr c:backward val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:bandFmt: c:CT_BandFmt
+element c:bandFmt
+
+# c:bandFmts: c:CT_BandFmts
+element c:bandFmts
+
+# c:bar3DChart: c:CT_Bar3DChart
+element c:bar3DChart
+
+# c:barChart: c:CT_BarChart
+element c:barChart
+
+# c:barDir: c:CT_BarDir
+element c:barDir
+attr c:barDir val KEEP_ENUM chart.c.ST_BarDir   # c:ST_BarDir
+
+# c:baseTimeUnit: c:CT_TimeUnit
+element c:baseTimeUnit
+attr c:baseTimeUnit val KEEP_ENUM chart.c.ST_TimeUnit   # c:ST_TimeUnit
+
+# c:bubble3D: c:CT_Boolean
+element c:bubble3D
+attr c:bubble3D val KEEP_BOOL   # xsd:boolean
+
+# c:bubbleChart: c:CT_BubbleChart
+element c:bubbleChart
+
+# c:bubbleScale: c:CT_BubbleScale
+element c:bubbleScale
+attr c:bubbleScale val KEEP_MEASURE   # c:ST_BubbleScale
+
+# c:bubbleSize: c:CT_NumDataSource
+element c:bubbleSize
+
+# c:builtInUnit: c:CT_BuiltInUnit
+element c:builtInUnit
+attr c:builtInUnit val KEEP_ENUM chart.c.ST_BuiltInUnit   # c:ST_BuiltInUnit
+
+# c:cat: c:CT_AxDataSource
+element c:cat
+
+# c:catAx: c:CT_CatAx
+element c:catAx
+
+# c:chart: c:CT_Chart
+element c:chart
+
+# c:chartObject: c:CT_Boolean
+element c:chartObject
+attr c:chartObject val KEEP_BOOL   # xsd:boolean
+
+# c:chartSpace: c:CT_ChartSpace
+element c:chartSpace
+
+# c:clrMapOvr: a:CT_ColorMapping
+element c:clrMapOvr
+attr c:clrMapOvr bg1 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr tx1 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr bg2 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr tx2 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr accent1 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr accent2 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr accent3 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr accent4 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr accent5 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr accent6 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr hlink KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr c:clrMapOvr folHlink KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+
+# c:crossAx: c:CT_UnsignedInt
+element c:crossAx
+attr c:crossAx val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:crossBetween: c:CT_CrossBetween
+element c:crossBetween
+attr c:crossBetween val KEEP_ENUM chart.c.ST_CrossBetween   # c:ST_CrossBetween
+
+# c:crosses: c:CT_Crosses
+element c:crosses
+attr c:crosses val KEEP_ENUM chart.c.ST_Crosses   # c:ST_Crosses
+
+# c:crossesAt: c:CT_Double
+element c:crossesAt
+attr c:crossesAt val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA, or on a date axis a serial date shifted as the cached dates are (ChartVisitor)
+
+# c:custSplit: c:CT_CustSplit
+element c:custSplit
+
+# c:custUnit: c:CT_Double
+element c:custUnit
+attr c:custUnit val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:dLbl: c:CT_DLbl
+element c:dLbl
+
+# c:dLblPos: c:CT_DLblPos
+element c:dLblPos
+attr c:dLblPos val KEEP_ENUM chart.c.ST_DLblPos   # c:ST_DLblPos
+
+# c:dLbls: c:CT_DLbls
+element c:dLbls
+
+# c:dPt: c:CT_DPt
+element c:dPt
+
+# c:dTable: c:CT_DTable
+element c:dTable
+
+# c:data: c:CT_Boolean
+element c:data
+attr c:data val KEEP_BOOL   # xsd:boolean
+
+# c:date1904: c:CT_Boolean
+element c:date1904
+attr c:date1904 val KEEP_BOOL   # xsd:boolean
+
+# c:dateAx: c:CT_DateAx
+element c:dateAx
+
+# c:delete: c:CT_Boolean
+element c:delete
+attr c:delete val KEEP_BOOL   # xsd:boolean
+
+# c:depthPercent: c:CT_DepthPercent
+element c:depthPercent
+attr c:depthPercent val KEEP_MEASURE   # c:ST_DepthPercent
+
+# c:dispBlanksAs: c:CT_DispBlanksAs
+element c:dispBlanksAs
+attr c:dispBlanksAs val KEEP_ENUM chart.c.ST_DispBlanksAs   # c:ST_DispBlanksAs
+
+# c:dispEq: c:CT_Boolean
+element c:dispEq
+attr c:dispEq val KEEP_BOOL   # xsd:boolean
+
+# c:dispRSqr: c:CT_Boolean
+element c:dispRSqr
+attr c:dispRSqr val KEEP_BOOL   # xsd:boolean
+
+# c:dispUnits: c:CT_DispUnits
+element c:dispUnits
+
+# c:dispUnitsLbl: c:CT_DispUnitsLbl
+element c:dispUnitsLbl
+
+# c:doughnutChart: c:CT_DoughnutChart
+element c:doughnutChart
+
+# c:downBars: c:CT_UpDownBar
+element c:downBars
+
+# c:dropLines: c:CT_ChartLines
+element c:dropLines
+
+# c:errBarType: c:CT_ErrBarType
+element c:errBarType
+attr c:errBarType val KEEP_ENUM chart.c.ST_ErrBarType   # c:ST_ErrBarType
+
+# c:errBars: c:CT_ErrBars
+element c:errBars
+
+# c:errDir: c:CT_ErrDir
+element c:errDir
+attr c:errDir val KEEP_ENUM chart.c.ST_ErrDir   # c:ST_ErrDir
+
+# c:errValType: c:CT_ErrValType
+element c:errValType
+attr c:errValType val KEEP_ENUM chart.c.ST_ErrValType   # c:ST_ErrValType
+
+# c:evenFooter: s:ST_Xstring
+element c:evenFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as Part 1, 18.3.1.39 (Part 1, 21.2.2.79 headerFooter)
+
+# c:evenHeader: s:ST_Xstring
+element c:evenHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as Part 1, 18.3.1.39 (Part 1, 21.2.2.79 headerFooter)
+
+# c:explosion: c:CT_UnsignedInt
+element c:explosion
+attr c:explosion val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:ext: c:CT_Extension
+element c:ext
+attr c:ext uri IDENT guid chart.ext-uri   # xsd:token: the GUID that names an extension; kept when chart.ext-uri lists it, otherwise regenerated in shape (as a:ext in dml.rules)
+
+# c:extLst: c:CT_ExtensionList
+element c:extLst
+
+# c:externalData: c:CT_ExternalData
+element c:externalData
+attr c:externalData r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# c:f: xsd:string
+element c:f FORMULA   # xsd:string: a reference to the cells the chart reads, a formula of Part 1, 18.17 (Part 1, 21.2.2.65 f)
+
+# c:firstFooter: s:ST_Xstring
+element c:firstFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as Part 1, 18.3.1.39 (Part 1, 21.2.2.79 headerFooter)
+
+# c:firstHeader: s:ST_Xstring
+element c:firstHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as Part 1, 18.3.1.39 (Part 1, 21.2.2.79 headerFooter)
+
+# c:firstSliceAng: c:CT_FirstSliceAng
+element c:firstSliceAng
+attr c:firstSliceAng val KEEP_INT 0..360   # c:ST_FirstSliceAng
+
+# c:floor: c:CT_Surface
+element c:floor
+
+# c:fmtId: c:CT_UnsignedInt
+element c:fmtId
+attr c:fmtId val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:formatCode: s:ST_Xstring
+element c:formatCode NUMFMT   # s:ST_Xstring: a number format code of Part 1, 18.8.31 (Part 1, 21.2.2.71 formatCode)
+
+# c:formatting: c:CT_Boolean
+element c:formatting
+attr c:formatting val KEEP_BOOL   # xsd:boolean
+
+# c:forward: c:CT_Double
+element c:forward
+attr c:forward val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:gapDepth: c:CT_GapAmount
+element c:gapDepth
+attr c:gapDepth val KEEP_MEASURE   # c:ST_GapAmount
+
+# c:gapWidth: c:CT_GapAmount
+element c:gapWidth
+attr c:gapWidth val KEEP_MEASURE   # c:ST_GapAmount
+
+# c:grouping: c:CT_BarGrouping, c:CT_Grouping; the types differ by parent, so it is declared under each parent
+element c:bar3DChart/c:grouping   # c:CT_BarGrouping
+attr c:bar3DChart/c:grouping val KEEP_ENUM chart.c.ST_BarGrouping   # c:ST_BarGrouping
+element c:barChart/c:grouping   # c:CT_BarGrouping
+attr c:barChart/c:grouping val KEEP_ENUM chart.c.ST_BarGrouping   # c:ST_BarGrouping
+element c:line3DChart/c:grouping   # c:CT_Grouping
+attr c:line3DChart/c:grouping val KEEP_ENUM chart.c.ST_Grouping   # c:ST_Grouping
+element c:lineChart/c:grouping   # c:CT_Grouping
+attr c:lineChart/c:grouping val KEEP_ENUM chart.c.ST_Grouping   # c:ST_Grouping
+element c:area3DChart/c:grouping   # c:CT_Grouping
+attr c:area3DChart/c:grouping val KEEP_ENUM chart.c.ST_Grouping   # c:ST_Grouping
+element c:areaChart/c:grouping   # c:CT_Grouping
+attr c:areaChart/c:grouping val KEEP_ENUM chart.c.ST_Grouping   # c:ST_Grouping
+
+# c:h: c:CT_Double
+element c:h
+attr c:h val KEEP_MEASURE   # xsd:double
+
+# c:hMode: c:CT_LayoutMode
+element c:hMode
+attr c:hMode val KEEP_ENUM chart.c.ST_LayoutMode   # c:ST_LayoutMode
+
+# c:hPercent: c:CT_HPercent
+element c:hPercent
+attr c:hPercent val KEEP_MEASURE   # c:ST_HPercent
+
+# c:headerFooter: c:CT_HeaderFooter
+element c:headerFooter
+attr c:headerFooter alignWithMargins KEEP_BOOL   # xsd:boolean
+attr c:headerFooter differentOddEven KEEP_BOOL   # xsd:boolean
+attr c:headerFooter differentFirst KEEP_BOOL   # xsd:boolean
+
+# c:hiLowLines: c:CT_ChartLines
+element c:hiLowLines
+
+# c:holeSize: c:CT_HoleSize
+element c:holeSize
+attr c:holeSize val KEEP_MEASURE   # c:ST_HoleSize
+
+# c:idx: c:CT_UnsignedInt
+element c:idx
+attr c:idx val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:intercept: c:CT_Double
+element c:intercept
+attr c:intercept val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:invertIfNegative: c:CT_Boolean
+element c:invertIfNegative
+attr c:invertIfNegative val KEEP_BOOL   # xsd:boolean
+
+# c:lang: c:CT_TextLanguageID
+element c:lang
+attr c:lang val KEEP_LANG   # s:ST_Lang
+
+# c:layout: c:CT_Layout
+element c:layout
+
+# c:layoutTarget: c:CT_LayoutTarget
+element c:layoutTarget
+attr c:layoutTarget val KEEP_ENUM chart.c.ST_LayoutTarget   # c:ST_LayoutTarget
+
+# c:lblAlgn: c:CT_LblAlgn
+element c:lblAlgn
+attr c:lblAlgn val KEEP_ENUM chart.c.ST_LblAlgn   # c:ST_LblAlgn
+
+# c:lblOffset: c:CT_LblOffset
+element c:lblOffset
+attr c:lblOffset val KEEP_MEASURE   # c:ST_LblOffset
+
+# c:leaderLines: c:CT_ChartLines
+element c:leaderLines
+
+# c:legacyDrawingHF: c:CT_RelId
+element c:legacyDrawingHF
+attr c:legacyDrawingHF r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# c:legend: c:CT_Legend
+element c:legend
+
+# c:legendEntry: c:CT_LegendEntry
+element c:legendEntry
+
+# c:legendPos: c:CT_LegendPos
+element c:legendPos
+attr c:legendPos val KEEP_ENUM chart.c.ST_LegendPos   # c:ST_LegendPos
+
+# c:line3DChart: c:CT_Line3DChart
+element c:line3DChart
+
+# c:lineChart: c:CT_LineChart
+element c:lineChart
+
+# c:logBase: c:CT_LogBase
+element c:logBase
+attr c:logBase val KEEP_MEASURE   # c:ST_LogBase
+
+# c:lvl: c:CT_Lvl
+element c:lvl
+
+# c:majorGridlines: c:CT_ChartLines
+element c:majorGridlines
+
+# c:majorTickMark: c:CT_TickMark
+element c:majorTickMark
+attr c:majorTickMark val KEEP_ENUM chart.c.ST_TickMark   # c:ST_TickMark
+
+# c:majorTimeUnit: c:CT_TimeUnit
+element c:majorTimeUnit
+attr c:majorTimeUnit val KEEP_ENUM chart.c.ST_TimeUnit   # c:ST_TimeUnit
+
+# c:majorUnit: c:CT_AxisUnit
+element c:majorUnit
+attr c:majorUnit val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:manualLayout: c:CT_ManualLayout
+element c:manualLayout
+
+# c:marker: c:CT_Boolean, c:CT_Marker
+element c:marker
+attr c:marker val KEEP_BOOL   # xsd:boolean
+
+# c:max: c:CT_Double
+element c:max
+attr c:max val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA, or on a date axis a serial date shifted as the cached dates are (ChartVisitor)
+
+# c:min: c:CT_Double
+element c:min
+attr c:min val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA, or on a date axis a serial date shifted as the cached dates are (ChartVisitor)
+
+# c:minorGridlines: c:CT_ChartLines
+element c:minorGridlines
+
+# c:minorTickMark: c:CT_TickMark
+element c:minorTickMark
+attr c:minorTickMark val KEEP_ENUM chart.c.ST_TickMark   # c:ST_TickMark
+
+# c:minorTimeUnit: c:CT_TimeUnit
+element c:minorTimeUnit
+attr c:minorTimeUnit val KEEP_ENUM chart.c.ST_TimeUnit   # c:ST_TimeUnit
+
+# c:minorUnit: c:CT_AxisUnit
+element c:minorUnit
+attr c:minorUnit val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:minus: c:CT_NumDataSource
+element c:minus
+
+# c:multiLvlStrCache: c:CT_MultiLvlStrData
+element c:multiLvlStrCache
+
+# c:multiLvlStrRef: c:CT_MultiLvlStrRef
+element c:multiLvlStrRef
+
+# c:name: s:ST_Xstring, xsd:string
+element c:name TEXT   # xsd:string
+
+# c:noEndCap: c:CT_Boolean
+element c:noEndCap
+attr c:noEndCap val KEEP_BOOL   # xsd:boolean
+
+# c:noMultiLvlLbl: c:CT_Boolean
+element c:noMultiLvlLbl
+attr c:noMultiLvlLbl val KEEP_BOOL   # xsd:boolean
+
+# c:numCache: c:CT_NumData
+element c:numCache
+
+# c:numFmt: c:CT_NumFmt
+element c:numFmt
+attr c:numFmt formatCode NUMFMT   # s:ST_Xstring: a number format code of Part 1, 18.8.31 (Part 1, 21.2.2.121 numFmt)
+attr c:numFmt sourceLinked KEEP_BOOL   # xsd:boolean
+
+# c:numLit: c:CT_NumData
+element c:numLit
+
+# c:numRef: c:CT_NumRef
+element c:numRef
+
+# c:oddFooter: s:ST_Xstring
+element c:oddFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as Part 1, 18.3.1.39 (Part 1, 21.2.2.79 headerFooter)
+
+# c:oddHeader: s:ST_Xstring
+element c:oddHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as Part 1, 18.3.1.39 (Part 1, 21.2.2.79 headerFooter)
+
+# c:ofPieChart: c:CT_OfPieChart
+element c:ofPieChart
+
+# c:ofPieType: c:CT_OfPieType
+element c:ofPieType
+attr c:ofPieType val KEEP_ENUM chart.c.ST_OfPieType   # c:ST_OfPieType
+
+# c:order: c:CT_Order, c:CT_UnsignedInt; the types differ by parent, so it is declared under each parent
+element c:trendline/c:order   # c:CT_Order
+attr c:trendline/c:order val KEEP_INT 2..6   # c:ST_Order
+element c:ser/c:order   # c:CT_UnsignedInt
+attr c:ser/c:order val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:orientation: c:CT_Orientation
+element c:orientation
+attr c:orientation val KEEP_ENUM chart.c.ST_Orientation   # c:ST_Orientation
+
+# c:overlap: c:CT_Overlap
+element c:overlap
+attr c:overlap val KEEP_MEASURE   # c:ST_Overlap
+
+# c:overlay: c:CT_Boolean
+element c:overlay
+attr c:overlay val KEEP_BOOL   # xsd:boolean
+
+# c:pageMargins: c:CT_PageMargins
+element c:pageMargins
+attr c:pageMargins l KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr c:pageMargins r KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr c:pageMargins t KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr c:pageMargins b KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr c:pageMargins header KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr c:pageMargins footer KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+
+# c:pageSetup: c:CT_PageSetup
+element c:pageSetup
+attr c:pageSetup paperSize KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr c:pageSetup paperHeight KEEP_MEASURE   # s:ST_PositiveUniversalMeasure
+attr c:pageSetup paperWidth KEEP_MEASURE   # s:ST_PositiveUniversalMeasure
+attr c:pageSetup firstPageNumber KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr c:pageSetup orientation KEEP_ENUM chart.c.ST_PageSetupOrientation   # c:ST_PageSetupOrientation
+attr c:pageSetup blackAndWhite KEEP_BOOL   # xsd:boolean
+attr c:pageSetup draft KEEP_BOOL   # xsd:boolean
+attr c:pageSetup useFirstPageNumber KEEP_BOOL   # xsd:boolean
+attr c:pageSetup horizontalDpi KEEP_INT -2147483648..2147483647   # xsd:int
+attr c:pageSetup verticalDpi KEEP_INT -2147483648..2147483647   # xsd:int
+attr c:pageSetup copies KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:period: c:CT_Period
+element c:period
+attr c:period val KEEP_INT 2..4294967295   # c:ST_Period
+
+# c:perspective: c:CT_Perspective
+element c:perspective
+attr c:perspective val KEEP_INT 0..240   # c:ST_Perspective
+
+# c:pictureFormat: c:CT_PictureFormat
+element c:pictureFormat
+attr c:pictureFormat val KEEP_ENUM chart.c.ST_PictureFormat   # c:ST_PictureFormat
+
+# c:pictureOptions: c:CT_PictureOptions
+element c:pictureOptions
+
+# c:pictureStackUnit: c:CT_PictureStackUnit
+element c:pictureStackUnit
+attr c:pictureStackUnit val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:pie3DChart: c:CT_Pie3DChart
+element c:pie3DChart
+
+# c:pieChart: c:CT_PieChart
+element c:pieChart
+
+# c:pivotFmt: c:CT_PivotFmt
+element c:pivotFmt
+
+# c:pivotFmts: c:CT_PivotFmts
+element c:pivotFmts
+
+# c:pivotSource: c:CT_PivotSource
+element c:pivotSource
+
+# c:plotArea: c:CT_PlotArea
+element c:plotArea
+
+# c:plotVisOnly: c:CT_Boolean
+element c:plotVisOnly
+attr c:plotVisOnly val KEEP_BOOL   # xsd:boolean
+
+# c:plus: c:CT_NumDataSource
+element c:plus
+
+# c:printSettings: c:CT_PrintSettings
+element c:printSettings
+
+# c:protection: c:CT_Protection
+element c:protection
+
+# c:pt: c:CT_NumVal, c:CT_StrVal
+element c:pt
+attr c:pt idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr c:pt formatCode NUMFMT   # s:ST_Xstring: the number format code of one point, Part 1, 18.8.31 (Part 1, 21.2.2.150 pt)
+
+# c:ptCount: c:CT_UnsignedInt
+element c:ptCount
+attr c:ptCount val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:rAngAx: c:CT_Boolean
+element c:rAngAx
+attr c:rAngAx val KEEP_BOOL   # xsd:boolean
+
+# c:radarChart: c:CT_RadarChart
+element c:radarChart
+
+# c:radarStyle: c:CT_RadarStyle
+element c:radarStyle
+attr c:radarStyle val KEEP_ENUM chart.c.ST_RadarStyle   # c:ST_RadarStyle
+
+# c:rich: a:CT_TextBody
+element c:rich
+
+# c:rotX: c:CT_RotX
+element c:rotX
+attr c:rotX val KEEP_INT -90..90   # c:ST_RotX
+
+# c:rotY: c:CT_RotY
+element c:rotY
+attr c:rotY val KEEP_INT 0..360   # c:ST_RotY
+
+# c:roundedCorners: c:CT_Boolean
+element c:roundedCorners
+attr c:roundedCorners val KEEP_BOOL   # xsd:boolean
+
+# c:scaling: c:CT_Scaling
+element c:scaling
+
+# c:scatterChart: c:CT_ScatterChart
+element c:scatterChart
+
+# c:scatterStyle: c:CT_ScatterStyle
+element c:scatterStyle
+attr c:scatterStyle val KEEP_ENUM chart.c.ST_ScatterStyle   # c:ST_ScatterStyle
+
+# c:secondPiePt: c:CT_UnsignedInt
+element c:secondPiePt
+attr c:secondPiePt val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# c:secondPieSize: c:CT_SecondPieSize
+element c:secondPieSize
+attr c:secondPieSize val KEEP_MEASURE   # c:ST_SecondPieSize
+
+# c:selection: c:CT_Boolean
+element c:selection
+attr c:selection val KEEP_BOOL   # xsd:boolean
+
+# c:separator: xsd:string
+element c:separator TEXT   # xsd:string
+
+# c:ser: c:CT_AreaSer, c:CT_BarSer, c:CT_BubbleSer, c:CT_LineSer, c:CT_PieSer, c:CT_RadarSer, c:CT_ScatterSer, c:CT_SurfaceSer
+element c:ser
+
+# c:serAx: c:CT_SerAx
+element c:serAx
+
+# c:serLines: c:CT_ChartLines
+element c:serLines
+
+# c:shape: c:CT_Shape
+element c:shape
+attr c:shape val KEEP_ENUM chart.c.ST_Shape   # c:ST_Shape
+
+# c:showBubbleSize: c:CT_Boolean
+element c:showBubbleSize
+attr c:showBubbleSize val KEEP_BOOL   # xsd:boolean
+
+# c:showCatName: c:CT_Boolean
+element c:showCatName
+attr c:showCatName val KEEP_BOOL   # xsd:boolean
+
+# c:showDLblsOverMax: c:CT_Boolean
+element c:showDLblsOverMax
+attr c:showDLblsOverMax val KEEP_BOOL   # xsd:boolean
+
+# c:showHorzBorder: c:CT_Boolean
+element c:showHorzBorder
+attr c:showHorzBorder val KEEP_BOOL   # xsd:boolean
+
+# c:showKeys: c:CT_Boolean
+element c:showKeys
+attr c:showKeys val KEEP_BOOL   # xsd:boolean
+
+# c:showLeaderLines: c:CT_Boolean
+element c:showLeaderLines
+attr c:showLeaderLines val KEEP_BOOL   # xsd:boolean
+
+# c:showLegendKey: c:CT_Boolean
+element c:showLegendKey
+attr c:showLegendKey val KEEP_BOOL   # xsd:boolean
+
+# c:showNegBubbles: c:CT_Boolean
+element c:showNegBubbles
+attr c:showNegBubbles val KEEP_BOOL   # xsd:boolean
+
+# c:showOutline: c:CT_Boolean
+element c:showOutline
+attr c:showOutline val KEEP_BOOL   # xsd:boolean
+
+# c:showPercent: c:CT_Boolean
+element c:showPercent
+attr c:showPercent val KEEP_BOOL   # xsd:boolean
+
+# c:showSerName: c:CT_Boolean
+element c:showSerName
+attr c:showSerName val KEEP_BOOL   # xsd:boolean
+
+# c:showVal: c:CT_Boolean
+element c:showVal
+attr c:showVal val KEEP_BOOL   # xsd:boolean
+
+# c:showVertBorder: c:CT_Boolean
+element c:showVertBorder
+attr c:showVertBorder val KEEP_BOOL   # xsd:boolean
+
+# c:sideWall: c:CT_Surface
+element c:sideWall
+
+# c:size: c:CT_MarkerSize
+element c:size
+attr c:size val KEEP_INT 2..72   # c:ST_MarkerSize
+
+# c:sizeRepresents: c:CT_SizeRepresents
+element c:sizeRepresents
+attr c:sizeRepresents val KEEP_ENUM chart.c.ST_SizeRepresents   # c:ST_SizeRepresents
+
+# c:smooth: c:CT_Boolean
+element c:smooth
+attr c:smooth val KEEP_BOOL   # xsd:boolean
+
+# c:spPr: a:CT_ShapeProperties
+element c:spPr
+attr c:spPr bwMode KEEP_ENUM chart.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# c:splitPos: c:CT_Double
+element c:splitPos
+attr c:splitPos val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:splitType: c:CT_SplitType
+element c:splitType
+attr c:splitType val KEEP_ENUM chart.c.ST_SplitType   # c:ST_SplitType
+
+# c:stockChart: c:CT_StockChart
+element c:stockChart
+
+# c:strCache: c:CT_StrData
+element c:strCache
+
+# c:strLit: c:CT_StrData
+element c:strLit
+
+# c:strRef: c:CT_StrRef
+element c:strRef
+
+# c:style: c:CT_Style
+element c:style
+attr c:style val KEEP_INT 1..48   # c:ST_Style
+
+# c:surface3DChart: c:CT_Surface3DChart
+element c:surface3DChart
+
+# c:surfaceChart: c:CT_SurfaceChart
+element c:surfaceChart
+
+# c:symbol: c:CT_MarkerStyle
+element c:symbol
+attr c:symbol val KEEP_ENUM chart.c.ST_MarkerStyle   # c:ST_MarkerStyle
+
+# c:thickness: c:CT_Thickness
+element c:thickness
+attr c:thickness val KEEP_MEASURE   # c:ST_Thickness
+
+# c:tickLblPos: c:CT_TickLblPos
+element c:tickLblPos
+attr c:tickLblPos val KEEP_ENUM chart.c.ST_TickLblPos   # c:ST_TickLblPos
+
+# c:tickLblSkip: c:CT_Skip
+element c:tickLblSkip
+attr c:tickLblSkip val KEEP_INT 1..4294967295   # c:ST_Skip
+
+# c:tickMarkSkip: c:CT_Skip
+element c:tickMarkSkip
+attr c:tickMarkSkip val KEEP_INT 1..4294967295   # c:ST_Skip
+
+# c:title: c:CT_Title
+element c:title
+
+# c:trendline: c:CT_Trendline
+element c:trendline
+
+# c:trendlineLbl: c:CT_TrendlineLbl
+element c:trendlineLbl
+
+# c:trendlineType: c:CT_TrendlineType
+element c:trendlineType
+attr c:trendlineType val KEEP_ENUM chart.c.ST_TrendlineType   # c:ST_TrendlineType
+
+# c:tx: c:CT_SerTx, c:CT_Tx
+element c:tx
+
+# c:txPr: a:CT_TextBody
+element c:txPr
+
+# c:upBars: c:CT_UpDownBar
+element c:upBars
+
+# c:upDownBars: c:CT_UpDownBars
+element c:upDownBars
+
+# c:userInterface: c:CT_Boolean
+element c:userInterface
+attr c:userInterface val KEEP_BOOL   # xsd:boolean
+
+# c:userShapes: c:CT_RelId, cdr:CT_Drawing
+element c:userShapes
+attr c:userShapes r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# c:v: s:ST_Xstring
+element c:v TEXT   # s:ST_Xstring
+
+# c:val: c:CT_Double, c:CT_NumDataSource
+element c:val
+attr c:val val NUMBER_DATA   # xsd:double: a number on the scale of the chart's data, typed by the author (review M4-5-a): NUMBER_DATA
+
+# c:valAx: c:CT_ValAx
+element c:valAx
+
+# c:varyColors: c:CT_Boolean
+element c:varyColors
+attr c:varyColors val KEEP_BOOL   # xsd:boolean
+
+# c:view3D: c:CT_View3D
+element c:view3D
+
+# c:w: c:CT_Double
+element c:w
+attr c:w val KEEP_MEASURE   # xsd:double
+
+# c:wMode: c:CT_LayoutMode
+element c:wMode
+attr c:wMode val KEEP_ENUM chart.c.ST_LayoutMode   # c:ST_LayoutMode
+
+# c:wireframe: c:CT_Boolean
+element c:wireframe
+attr c:wireframe val KEEP_BOOL   # xsd:boolean
+
+# c:x: c:CT_Double
+element c:x
+attr c:x val KEEP_MEASURE   # xsd:double
+
+# c:xMode: c:CT_LayoutMode
+element c:xMode
+attr c:xMode val KEEP_ENUM chart.c.ST_LayoutMode   # c:ST_LayoutMode
+
+# c:xVal: c:CT_AxDataSource
+element c:xVal
+
+# c:y: c:CT_Double
+element c:y
+attr c:y val KEEP_MEASURE   # xsd:double
+
+# c:yMode: c:CT_LayoutMode
+element c:yMode
+attr c:yMode val KEEP_ENUM chart.c.ST_LayoutMode   # c:ST_LayoutMode
+
+# c:yVal: c:CT_NumDataSource
+element c:yVal
+
+# cdr:absSizeAnchor: cdr:CT_AbsSizeAnchor
+element cdr:absSizeAnchor
+
+# cdr:blipFill: a:CT_BlipFillProperties
+element cdr:blipFill
+attr cdr:blipFill dpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cdr:blipFill rotWithShape KEEP_BOOL   # xsd:boolean
+
+# cdr:cNvCxnSpPr: a:CT_NonVisualConnectorProperties
+element cdr:cNvCxnSpPr
+
+# cdr:cNvGraphicFramePr: a:CT_NonVisualGraphicFrameProperties
+element cdr:cNvGraphicFramePr
+
+# cdr:cNvGrpSpPr: a:CT_NonVisualGroupDrawingShapeProps
+element cdr:cNvGrpSpPr
+
+# cdr:cNvPicPr: a:CT_NonVisualPictureProperties
+element cdr:cNvPicPr
+attr cdr:cNvPicPr preferRelativeResize KEEP_BOOL   # xsd:boolean
+
+# cdr:cNvPr: a:CT_NonVisualDrawingProps
+element cdr:cNvPr
+attr cdr:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr cdr:cNvPr name NAME dml-shape   # xsd:string: a shape's name (as xdr:cNvPr in dml.rules)
+attr cdr:cNvPr descr TEXT   # xsd:string
+attr cdr:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr cdr:cNvPr title TEXT   # xsd:string
+
+# cdr:cNvSpPr: a:CT_NonVisualDrawingShapeProps
+element cdr:cNvSpPr
+attr cdr:cNvSpPr txBox KEEP_BOOL   # xsd:boolean
+
+# cdr:cxnSp: cdr:CT_Connector
+element cdr:cxnSp
+attr cdr:cxnSp macro FORMULA   # xsd:string: the macro a shape runs, a defined-name reference (as xdr in dml.rules)
+attr cdr:cxnSp fPublished KEEP_BOOL   # xsd:boolean
+
+# cdr:ext: a:CT_PositiveSize2D
+element cdr:ext
+attr cdr:ext cx KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr cdr:ext cy KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# cdr:from: cdr:CT_Marker
+element cdr:from
+
+# cdr:graphicFrame: cdr:CT_GraphicFrame
+element cdr:graphicFrame
+attr cdr:graphicFrame macro FORMULA   # xsd:string: the macro a shape runs, a defined-name reference (as xdr in dml.rules)
+attr cdr:graphicFrame fPublished KEEP_BOOL   # xsd:boolean
+
+# cdr:grpSp: cdr:CT_GroupShape
+element cdr:grpSp
+
+# cdr:grpSpPr: a:CT_GroupShapeProperties
+element cdr:grpSpPr
+attr cdr:grpSpPr bwMode KEEP_ENUM chart.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# cdr:nvCxnSpPr: cdr:CT_ConnectorNonVisual
+element cdr:nvCxnSpPr
+
+# cdr:nvGraphicFramePr: cdr:CT_GraphicFrameNonVisual
+element cdr:nvGraphicFramePr
+
+# cdr:nvGrpSpPr: cdr:CT_GroupShapeNonVisual
+element cdr:nvGrpSpPr
+
+# cdr:nvPicPr: cdr:CT_PictureNonVisual
+element cdr:nvPicPr
+
+# cdr:nvSpPr: cdr:CT_ShapeNonVisual
+element cdr:nvSpPr
+
+# cdr:pic: cdr:CT_Picture
+element cdr:pic
+attr cdr:pic macro FORMULA   # xsd:string: the macro a shape runs, a defined-name reference (as xdr in dml.rules)
+attr cdr:pic fPublished KEEP_BOOL   # xsd:boolean
+
+# cdr:relSizeAnchor: cdr:CT_RelSizeAnchor
+element cdr:relSizeAnchor
+
+# cdr:sp: cdr:CT_Shape
+element cdr:sp
+attr cdr:sp macro FORMULA   # xsd:string: the macro a shape runs, a defined-name reference (as xdr:sp in dml.rules)
+attr cdr:sp textlink FORMULA   # xsd:string: the cell whose text a shape shows, a formula (as xdr:sp in dml.rules)
+attr cdr:sp fLocksText KEEP_BOOL   # xsd:boolean
+attr cdr:sp fPublished KEEP_BOOL   # xsd:boolean
+
+# cdr:spPr: a:CT_ShapeProperties
+element cdr:spPr
+attr cdr:spPr bwMode KEEP_ENUM chart.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# cdr:style: a:CT_ShapeStyle
+element cdr:style
+
+# cdr:to: cdr:CT_Marker
+element cdr:to
+
+# cdr:txBody: a:CT_TextBody
+element cdr:txBody
+
+# cdr:x: cdr:ST_MarkerCoordinate
+element cdr:x KEEP_MEASURE   # cdr:ST_MarkerCoordinate
+
+# cdr:xfrm: a:CT_Transform2D
+element cdr:xfrm
+attr cdr:xfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr cdr:xfrm flipH KEEP_BOOL   # xsd:boolean
+attr cdr:xfrm flipV KEEP_BOOL   # xsd:boolean
+
+# cdr:y: cdr:ST_MarkerCoordinate
+element cdr:y KEEP_MEASURE   # cdr:ST_MarkerCoordinate
+
+# ---- c14: Office 2010 chart extensions ([MS-ODRAWXML] 2.3) ------------------------------------------------------
+element c14:style   # c14:CT_Style: the chart style, in mc:Choice Requires="c14" beside c:style
+attr c14:style val KEEP_INT 1..148   # c14:ST_Style: a chart style number (the c:style numbers and the same plus 100)
+element c14:pivotOptions   # c14:CT_PivotOptions: which field buttons a pivot chart shows
+element c14:dropZoneFilter   # c:CT_Boolean
+attr c14:dropZoneFilter val KEEP_BOOL   # xsd:boolean
+element c14:dropZoneCategories   # c:CT_Boolean
+attr c14:dropZoneCategories val KEEP_BOOL   # xsd:boolean
+element c14:dropZoneData   # c:CT_Boolean
+attr c14:dropZoneData val KEEP_BOOL   # xsd:boolean
+element c14:dropZoneSeries   # c:CT_Boolean
+attr c14:dropZoneSeries val KEEP_BOOL   # xsd:boolean
+element c14:dropZonesVisible   # c:CT_Boolean
+attr c14:dropZonesVisible val KEEP_BOOL   # xsd:boolean
+element c14:sketchOptions   # c14:CT_SketchOptions
+element c14:inSketchMode   # c:CT_Boolean
+attr c14:inSketchMode val KEEP_BOOL   # xsd:boolean
+element c14:showSketchBtn   # c:CT_Boolean
+attr c14:showSketchBtn val KEEP_BOOL   # xsd:boolean
+element c14:invertSolidFillFmt   # c14:CT_InvertSolidFillFmt: the fill of negative bars
+element c14:spPr   # a:CT_ShapeProperties
+attr c14:spPr bwMode KEEP_ENUM chart.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# ---- c15: Office 2013 chart extensions ([MS-ODRAWXML] 2.4) ------------------------------------------------------
+element c15:showLeaderLines   # c:CT_Boolean
+attr c15:showLeaderLines val KEEP_BOOL   # xsd:boolean
+element c15:showDataLabelsRange   # c:CT_Boolean
+attr c15:showDataLabelsRange val KEEP_BOOL   # xsd:boolean
+element c15:autoCat   # c:CT_Boolean
+attr c15:autoCat val KEEP_BOOL   # xsd:boolean
+element c15:xForSave   # c:CT_Boolean
+attr c15:xForSave val KEEP_BOOL   # xsd:boolean
+element c15:invertIfNegative   # c:CT_Boolean
+attr c15:invertIfNegative val KEEP_BOOL   # xsd:boolean
+element c15:bubble3D   # c:CT_Boolean
+attr c15:bubble3D val KEEP_BOOL   # xsd:boolean
+element c15:leaderLines   # c:CT_ChartLines: the leader lines of data labels (c:spPr)
+element c15:layout   # c:CT_Layout: a data label's own layout (c:manualLayout)
+element c15:dlblFieldTable   # c15:CT_DlblFieldTable: the cell ranges a data label's text fields read
+element c15:dlblFTEntry   # c15:CT_DlblFieldTableEntry
+element c15:txfldGUID IDENT guid   # xsd:string: the GUID of the text field (a:fld/@id) the entry fills; regenerated as that id is
+element c15:f FORMULA   # xsd:string: the cells a label field or a label range reads, a formula of Part 1, 18.17
+element c15:dlblFieldTableCache   # c:CT_StrData: the cached text of those cells (c:ptCount, c:pt)
+element c15:datalabelsRange   # c15:CT_Seriesdatalabelsrange: the cells data labels read their text from
+element c15:dlblRangeCache   # c:CT_StrData: the cached text of those cells
+element c15:spPr   # a:CT_ShapeProperties: the shape of a data label callout
+attr c15:spPr bwMode KEEP_ENUM chart.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+element c15:tx   # c:CT_Tx: a filtered series' title (c:strRef, c:rich)
+element c15:filteredSeriesTitle   # c15:CT_FilteredSeriesTitle
+element c15:filteredCategoryTitle   # c15:CT_FilteredCategoryTitle
+element c15:cat   # c:CT_AxDataSource: a filtered category's data (c:strRef, c:numRef, ...)
+element c15:filteredAreaSeries   # c15:CT_FilteredAreaSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:filteredBarSeries   # c15:CT_FilteredBarSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:filteredBubbleSeries   # c15:CT_FilteredBubbleSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:filteredLineSeries   # c15:CT_FilteredLineSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:filteredPieSeries   # c15:CT_FilteredPieSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:filteredRadarSeries   # c15:CT_FilteredRadarSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:filteredScatterSeries   # c15:CT_FilteredScatterSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:filteredSurfaceSeries   # c15:CT_FilteredSurfaceSeries: a series hidden by a filter, kept in full (c15:ser)
+element c15:ser   # the series types of Part 1, 21.2.2 (c:CT_BarSer, c:CT_LineSer, ...): children c:
+element c15:ser/c:order   # c:CT_UnsignedInt: a filtered series' order, as c:ser/c:order (review M4-5-a 2)
+attr c15:ser/c:order val KEEP_INT 0..4294967295   # xsd:unsignedInt
+element c15:fullRef   # c15:CT_FullRef: the full range a filtered reference reads (c15:sqref)
+element c15:levelRef   # c15:CT_LevelRef: the full range a filtered reference reads (c15:sqref)
+element c15:formulaRef   # c15:CT_FormulaRef: the full range a filtered reference reads (c15:sqref)
+element c15:sqref FORMULA   # xsd:string (s:ST_Sqref in [MS-ODRAWXML]): a range reference, with its sheet, a formula
+element c15:categoryFilterExceptions   # c15:CT_CategoryFilterExceptions
+element c15:categoryFilterException   # c15:CT_CategoryFilterException
+element c15:explosion   # c:CT_UnsignedInt
+attr c15:explosion val KEEP_INT 0..4294967295   # xsd:unsignedInt
+element c15:marker   # c:CT_Marker (c:symbol, c:size)
+element c15:dLbl   # c:CT_DLbl (children c:)
+
+# ---- c16: Office 2016 chart extensions ([MS-ODRAWXML] 2.5) ------------------------------------------------------
+element c16:uniqueId   # c16:CT_UniqueId: the id that ties a series or point to its formatting
+attr c16:uniqueId val IDENT guid   # c16:ST_Guid ({GUID}): regenerated in shape (C9)
+element c16:pivotOptions16   # c16:CT_PivotOptions16
+element c16:showExpandCollapseFieldButtons   # c:CT_Boolean
+attr c16:showExpandCollapseFieldButtons val KEEP_BOOL   # xsd:boolean
+
+# ---- c16r3: Office 2016 chart extensions ([MS-ODRAWXML] 2.7) ----------------------------------------------------
+element c16r3:dataDisplayOptions16   # c16r3:CT_DataDisplayOptions16
+element c16r3:dispNaAsBlank   # c:CT_Boolean: whether #N/A is shown as a blank
+attr c16r3:dispNaAsBlank val KEEP_BOOL   # xsd:boolean
+
+# ---- cs: chart style and chart colour style parts ([MS-ODRAWXML] 2.6) ------------------------------------------
+# cs:ST_ColorStyleMethod: how a colour style's colours are applied to series
+vocab chart.cs.ST_ColorStyleMethod cycle withinLinear acrossLinear withinLinearReversed acrossLinearReversed
+# cs:ST_StyleEntryModifier: what a chart may override of a style entry
+vocab chart.cs.ST_StyleEntryModifier allowNoFillOverride allowNoLineOverride
+# cs:ST_StyleReferenceModifier
+vocab chart.cs.ST_StyleReferenceModifier ignoreCSTransforms
+# a:ST_FontCollectionIndex (dml-main.xsd): the theme font collection a font reference names
+vocab chart.cs.ST_FontCollectionIndex major minor none
+# c:ST_MarkerStyle (dml-chart.xsd): the marker of a data point
+vocab chart.cs.ST_MarkerStyle circle dash diamond dot none picture plus square star triangle x auto
+element cs:chartStyle   # cs:CT_ChartStyle: the root of a chart style part
+attr cs:chartStyle id KEEP_INT 0..4294967295   # xsd:unsignedInt: the style's number
+element cs:colorStyle   # cs:CT_ColorStyle: the root of a chart colour style part; a:EG_ColorChoice children
+attr cs:colorStyle meth KEEP_ENUM chart.cs.ST_ColorStyleMethod   # cs:ST_ColorStyleMethod
+attr cs:colorStyle id KEEP_INT 0..4294967295   # xsd:unsignedInt: the colour style's number
+element cs:variation   # cs:CT_ColorStyleVariation: a:EG_ColorTransform children
+element cs:extLst   # a:CT_OfficeArtExtensionList (a:ext)
+element cs:axisTitle   # cs:CT_StyleEntry
+attr cs:axisTitle mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:categoryAxis   # cs:CT_StyleEntry
+attr cs:categoryAxis mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:chartArea   # cs:CT_StyleEntry
+attr cs:chartArea mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataLabel   # cs:CT_StyleEntry
+attr cs:dataLabel mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataLabelCallout   # cs:CT_StyleEntry
+attr cs:dataLabelCallout mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataPoint   # cs:CT_StyleEntry
+attr cs:dataPoint mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataPoint3D   # cs:CT_StyleEntry
+attr cs:dataPoint3D mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataPointLine   # cs:CT_StyleEntry
+attr cs:dataPointLine mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataPointMarker   # cs:CT_StyleEntry
+attr cs:dataPointMarker mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataPointWireframe   # cs:CT_StyleEntry
+attr cs:dataPointWireframe mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataTable   # cs:CT_StyleEntry
+attr cs:dataTable mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:downBar   # cs:CT_StyleEntry
+attr cs:downBar mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dropLine   # cs:CT_StyleEntry
+attr cs:dropLine mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:errorBar   # cs:CT_StyleEntry
+attr cs:errorBar mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:floor   # cs:CT_StyleEntry
+attr cs:floor mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:gridlineMajor   # cs:CT_StyleEntry
+attr cs:gridlineMajor mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:gridlineMinor   # cs:CT_StyleEntry
+attr cs:gridlineMinor mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:hiLoLine   # cs:CT_StyleEntry
+attr cs:hiLoLine mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:leaderLine   # cs:CT_StyleEntry
+attr cs:leaderLine mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:legend   # cs:CT_StyleEntry
+attr cs:legend mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:plotArea   # cs:CT_StyleEntry
+attr cs:plotArea mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:plotArea3D   # cs:CT_StyleEntry
+attr cs:plotArea3D mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:seriesAxis   # cs:CT_StyleEntry
+attr cs:seriesAxis mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:seriesLine   # cs:CT_StyleEntry
+attr cs:seriesLine mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:title   # cs:CT_StyleEntry
+attr cs:title mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:trendline   # cs:CT_StyleEntry
+attr cs:trendline mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:trendlineLabel   # cs:CT_StyleEntry
+attr cs:trendlineLabel mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:upBar   # cs:CT_StyleEntry
+attr cs:upBar mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:valueAxis   # cs:CT_StyleEntry
+attr cs:valueAxis mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:wall   # cs:CT_StyleEntry
+attr cs:wall mods KEEP_ENUM chart.cs.ST_StyleEntryModifier list   # cs:ST_StyleEntryModifierList
+element cs:dataPointMarkerLayout   # cs:CT_MarkerLayout
+attr cs:dataPointMarkerLayout symbol KEEP_ENUM chart.cs.ST_MarkerStyle   # c:ST_MarkerStyle
+attr cs:dataPointMarkerLayout size KEEP_INT 2..72   # c:ST_MarkerSize
+element cs:lnRef   # cs:CT_StyleReference: a:EG_ColorChoice or cs:styleClr children
+attr cs:lnRef idx KEEP_REF index   # a:ST_StyleMatrixColumnIndex
+attr cs:lnRef mods KEEP_ENUM chart.cs.ST_StyleReferenceModifier list   # cs:ST_StyleReferenceModifierList
+element cs:fillRef   # cs:CT_StyleReference: a:EG_ColorChoice or cs:styleClr children
+attr cs:fillRef idx KEEP_REF index   # a:ST_StyleMatrixColumnIndex
+attr cs:fillRef mods KEEP_ENUM chart.cs.ST_StyleReferenceModifier list   # cs:ST_StyleReferenceModifierList
+element cs:effectRef   # cs:CT_StyleReference: a:EG_ColorChoice or cs:styleClr children
+attr cs:effectRef idx KEEP_REF index   # a:ST_StyleMatrixColumnIndex
+attr cs:effectRef mods KEEP_ENUM chart.cs.ST_StyleReferenceModifier list   # cs:ST_StyleReferenceModifierList
+element cs:fontRef   # cs:CT_FontReference
+attr cs:fontRef idx KEEP_ENUM chart.cs.ST_FontCollectionIndex   # a:ST_FontCollectionIndex
+attr cs:fontRef mods KEEP_ENUM chart.cs.ST_StyleReferenceModifier list   # cs:ST_StyleReferenceModifierList
+element cs:styleClr   # cs:CT_StyleColor: a:EG_ColorTransform children
+attr cs:styleClr val KEEP_INT 0..4294967295   # cs:ST_StyleColorVal: an index into the colour style's colours
+element cs:lineWidthScale KEEP_MEASURE   # xsd:double: a scale of line widths
+element cs:spPr   # a:CT_ShapeProperties
+attr cs:spPr bwMode KEEP_ENUM chart.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+element cs:defRPr   # a:CT_TextCharacterProperties
+attr cs:defRPr kumimoji KEEP_BOOL   # xsd:boolean
+attr cs:defRPr lang KEEP_LANG   # s:ST_Lang
+attr cs:defRPr altLang KEEP_LANG   # s:ST_Lang
+attr cs:defRPr sz KEEP_INT 100..400000   # a:ST_TextFontSize
+attr cs:defRPr b KEEP_BOOL   # xsd:boolean
+attr cs:defRPr i KEEP_BOOL   # xsd:boolean
+attr cs:defRPr u KEEP_ENUM chart.a.ST_TextUnderlineType   # a:ST_TextUnderlineType
+attr cs:defRPr strike KEEP_ENUM chart.a.ST_TextStrikeType   # a:ST_TextStrikeType
+attr cs:defRPr kern KEEP_INT 0..400000   # a:ST_TextNonNegativePoint
+attr cs:defRPr cap KEEP_ENUM chart.a.ST_TextCapsType   # a:ST_TextCapsType
+attr cs:defRPr spc KEEP_MEASURE   # a:ST_TextPoint
+attr cs:defRPr normalizeH KEEP_BOOL   # xsd:boolean
+attr cs:defRPr baseline KEEP_MEASURE   # a:ST_Percentage
+attr cs:defRPr noProof KEEP_BOOL   # xsd:boolean
+attr cs:defRPr dirty KEEP_BOOL   # xsd:boolean
+attr cs:defRPr err KEEP_BOOL   # xsd:boolean
+attr cs:defRPr smtClean KEEP_BOOL   # xsd:boolean
+attr cs:defRPr smtId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cs:defRPr bmk TEXT   # xsd:string
+element cs:bodyPr   # a:CT_TextBodyProperties
+attr cs:bodyPr rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr cs:bodyPr spcFirstLastPara KEEP_BOOL   # xsd:boolean
+attr cs:bodyPr vertOverflow KEEP_ENUM chart.a.ST_TextVertOverflowType   # a:ST_TextVertOverflowType
+attr cs:bodyPr horzOverflow KEEP_ENUM chart.a.ST_TextHorzOverflowType   # a:ST_TextHorzOverflowType
+attr cs:bodyPr vert KEEP_ENUM chart.a.ST_TextVerticalType   # a:ST_TextVerticalType
+attr cs:bodyPr wrap KEEP_ENUM chart.a.ST_TextWrappingType   # a:ST_TextWrappingType
+attr cs:bodyPr lIns KEEP_MEASURE   # a:ST_Coordinate32
+attr cs:bodyPr tIns KEEP_MEASURE   # a:ST_Coordinate32
+attr cs:bodyPr rIns KEEP_MEASURE   # a:ST_Coordinate32
+attr cs:bodyPr bIns KEEP_MEASURE   # a:ST_Coordinate32
+attr cs:bodyPr numCol KEEP_INT 1..16   # a:ST_TextColumnCount
+attr cs:bodyPr spcCol KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+attr cs:bodyPr rtlCol KEEP_BOOL   # xsd:boolean
+attr cs:bodyPr fromWordArt KEEP_BOOL   # xsd:boolean
+attr cs:bodyPr anchor KEEP_ENUM chart.a.ST_TextAnchoringType   # a:ST_TextAnchoringType
+attr cs:bodyPr anchorCtr KEEP_BOOL   # xsd:boolean
+attr cs:bodyPr forceAA KEEP_BOOL   # xsd:boolean
+attr cs:bodyPr upright KEEP_BOOL   # xsd:boolean
+attr cs:bodyPr compatLnSpc KEEP_BOOL   # xsd:boolean
+
+# ---- cx: chartex, the Office 2016 chart types ([MS-ODRAWXML] 2.24; from memory of that schema, fail closed) -----
+# cx:ST_NumericDimensionType
+vocab chart.cx.dim-num val x y size colorVal
+# cx:ST_StringDimensionType
+vocab chart.cx.dim-str cat colorStr entityId
+# cx:ST_FormulaDirection
+vocab chart.cx.dir row col
+# cx:ST_SidePos
+vocab chart.cx.side l t r b
+# cx:ST_PosAlign
+vocab chart.cx.align min ctr max
+# cx:ST_SeriesLayout
+vocab chart.cx.layout boxWhisker clusteredColumn funnel paretoLine regionMap sunburst treemap waterfall
+# cx:ST_DataLabelPos
+vocab chart.cx.label-pos bestFit b ctr inBase inEnd l outEnd r t
+# cx:ST_ParentLabelLayoutVal
+vocab chart.cx.parent-label none banner overlapping
+# cx:ST_RegionLabelLayout
+vocab chart.cx.region-label none bestFitOnly showAll
+# cx:ST_IntervalClosedSide
+vocab chart.cx.interval l r
+# cx:ST_QuartileMethod
+vocab chart.cx.quartile inclusive exclusive
+# cx:ST_AxisUnit
+vocab chart.cx.unit hundreds thousands tenThousands hundredThousands millions tenMillions hundredMillions billions trillions percentage
+# cx:ST_TickMarksType
+vocab chart.cx.tick in out cross none
+# cx:ST_PageOrientation
+vocab chart.cx.orientation default portrait landscape
+element cx:chartSpace   # cx:CT_ChartSpace: the root of a chartex part
+element cx:chartData   # cx:CT_ChartData
+element cx:externalData   # cx:CT_ExternalData: the embedded workbook the chart's data comes from
+attr cx:externalData r:id KEEP_REF rel   # r:ST_RelationshipId
+attr cx:externalData cx:autoUpdate KEEP_BOOL   # xsd:boolean
+element cx:data   # cx:CT_Data
+attr cx:data id KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:numDim   # cx:CT_NumericDimension
+attr cx:numDim type KEEP_ENUM chart.cx.dim-num   # cx:ST_ enumeration
+element cx:strDim   # cx:CT_StringDimension
+attr cx:strDim type KEEP_ENUM chart.cx.dim-str   # cx:ST_ enumeration
+element cx:f FORMULA   # xsd:string: the cells a dimension or a title reads, a formula of ECMA-376 Part 1, 18.17
+attr cx:f dir KEEP_ENUM chart.cx.dir   # cx:ST_ enumeration
+element cx:nf FORMULA   # xsd:string: the cells a dimension's name reads, a formula
+attr cx:nf dir KEEP_ENUM chart.cx.dir   # cx:ST_ enumeration
+element cx:lvl   # cx:CT_NumericLevel, cx:CT_StringLevel
+attr cx:lvl ptCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:lvl formatCode NUMFMT   # s:ST_Xstring: a number format code of ECMA-376 Part 1, 18.8.31
+attr cx:lvl name TEXT   # s:ST_Xstring: the level's name
+element cx:pt TEXT   # the cached value of one cell: text, or under cx:numDim a number (docsan.ooxml.common.ChartVisitor)
+attr cx:pt idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:chart   # cx:CT_Chart (inside cx:chartSpace)
+element cx:title   # cx:CT_ChartTitle
+attr cx:title pos KEEP_ENUM chart.cx.side   # cx:ST_ enumeration
+attr cx:title align KEEP_ENUM chart.cx.align   # cx:ST_ enumeration
+attr cx:title overlay KEEP_BOOL   # xsd:boolean
+element cx:tx   # cx:CT_Text
+element cx:txData   # cx:CT_TextData
+element cx:v TEXT   # xsd:string: cached title text
+element cx:rich   # a:CT_TextBody (a: children)
+element cx:txPr   # a:CT_TextBody (a: children)
+element cx:spPr   # a:CT_ShapeProperties
+attr cx:spPr bwMode KEEP_ENUM chart.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+element cx:plotArea   # cx:CT_PlotArea
+element cx:plotAreaRegion   # cx:CT_PlotAreaRegion
+element cx:plotSurface   # cx:CT_PlotSurface
+element cx:series   # cx:CT_Series
+attr cx:series layoutId KEEP_ENUM chart.cx.layout   # cx:ST_ enumeration
+attr cx:series hidden KEEP_BOOL   # xsd:boolean
+attr cx:series ownerIdx KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:series formatIdx KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:series uniqueId IDENT guid   # s:ST_Guid: regenerated in shape (C9)
+element cx:dataPt   # cx:CT_DataPoint
+attr cx:dataPt idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:dataLabels   # cx:CT_DataLabels
+attr cx:dataLabels pos KEEP_ENUM chart.cx.label-pos   # cx:ST_ enumeration
+element cx:dataLabel   # cx:CT_DataLabel
+attr cx:dataLabel idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:dataLabel pos KEEP_ENUM chart.cx.label-pos   # cx:ST_ enumeration
+element cx:dataLabelHidden   # cx:CT_DataLabelHidden
+attr cx:dataLabelHidden idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:numFmt   # cx:CT_NumberFormat
+attr cx:numFmt formatCode NUMFMT   # s:ST_Xstring: a number format code of ECMA-376 Part 1, 18.8.31
+attr cx:numFmt sourceLinked KEEP_BOOL   # xsd:boolean
+element cx:visibility   # cx:CT_DataLabelVisibilities, cx:CT_StatisticsVisibility (booleans)
+attr cx:visibility seriesName KEEP_BOOL   # xsd:boolean
+attr cx:visibility categoryName KEEP_BOOL   # xsd:boolean
+attr cx:visibility value KEEP_BOOL   # xsd:boolean
+attr cx:visibility meanLine KEEP_BOOL   # xsd:boolean
+attr cx:visibility meanMarker KEEP_BOOL   # xsd:boolean
+attr cx:visibility nonoutliers KEEP_BOOL   # xsd:boolean
+attr cx:visibility outliers KEEP_BOOL   # xsd:boolean
+element cx:separator TEXT   # xsd:string: the text between the parts of a data label
+element cx:dataId   # cx:CT_DataId
+attr cx:dataId val KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:axisId   # cx:CT_AxisId
+attr cx:axisId val KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:layoutPr   # cx:CT_SeriesLayoutProperties
+element cx:parentLabelLayout   # cx:CT_ParentLabelLayout
+attr cx:parentLabelLayout val KEEP_ENUM chart.cx.parent-label   # cx:ST_ enumeration
+element cx:regionLabelLayout   # cx:CT_RegionLabelLayout
+attr cx:regionLabelLayout val KEEP_ENUM chart.cx.region-label   # cx:ST_ enumeration
+element cx:aggregation   # cx:CT_Aggregation
+element cx:binning   # cx:CT_Binning
+attr cx:binning intervalClosed KEEP_ENUM chart.cx.interval   # cx:ST_ enumeration
+attr cx:binning underflow NUMBER_DATA   # xsd:double (or auto, kept by ChartVisitor): a number on the scale of the data, typed by the author (review M4-5-a); a bin bound over a date dimension is a serial date (ChartVisitor)
+attr cx:binning overflow NUMBER_DATA   # xsd:double (or auto, kept by ChartVisitor): a number on the scale of the data, typed by the author (review M4-5-a); a bin bound over a date dimension is a serial date (ChartVisitor)
+element cx:binSize   # cx:CT_BinSize
+attr cx:binSize val NUMBER_DATA   # xsd:double (or auto, kept by ChartVisitor): a number on the scale of the data, typed by the author (review M4-5-a); a bin bound over a date dimension is a serial date (ChartVisitor)
+element cx:binCount   # cx:CT_BinCount
+attr cx:binCount val KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:statistics   # cx:CT_Statistics
+attr cx:statistics quartileMethod KEEP_ENUM chart.cx.quartile   # cx:ST_ enumeration
+element cx:subtotals   # cx:CT_Subtotals
+element cx:idx   # cx:CT_UnsignedInt
+attr cx:idx val KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:axis   # cx:CT_Axis
+attr cx:axis id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:axis hidden KEEP_BOOL   # xsd:boolean
+element cx:catScaling   # cx:CT_CategoryAxisScaling
+attr cx:catScaling gapWidth KEEP_MEASURE   # xsd:double (or auto, kept by docsan.ooxml.common.ChartVisitor)
+element cx:valScaling   # cx:CT_ValueAxisScaling
+attr cx:valScaling max NUMBER_DATA   # xsd:double (or auto, kept by ChartVisitor): a number on the scale of the data, typed by the author (review M4-5-a); a bin bound over a date dimension is a serial date (ChartVisitor)
+attr cx:valScaling min NUMBER_DATA   # xsd:double (or auto, kept by ChartVisitor): a number on the scale of the data, typed by the author (review M4-5-a); a bin bound over a date dimension is a serial date (ChartVisitor)
+attr cx:valScaling majorUnit NUMBER_DATA   # xsd:double (or auto, kept by ChartVisitor): a number on the scale of the data, typed by the author (review M4-5-a); a bin bound over a date dimension is a serial date (ChartVisitor)
+attr cx:valScaling minorUnit NUMBER_DATA   # xsd:double (or auto, kept by ChartVisitor): a number on the scale of the data, typed by the author (review M4-5-a); a bin bound over a date dimension is a serial date (ChartVisitor)
+element cx:units   # cx:CT_AxisUnits
+attr cx:units unit KEEP_ENUM chart.cx.unit   # cx:ST_ enumeration
+element cx:unitsLabel   # cx:CT_AxisUnitsLabel
+element cx:majorGridlines   # cx:CT_Gridlines
+element cx:minorGridlines   # cx:CT_Gridlines
+element cx:majorTickMarks   # cx:CT_TickMarks
+attr cx:majorTickMarks type KEEP_ENUM chart.cx.tick   # cx:ST_ enumeration
+element cx:minorTickMarks   # cx:CT_TickMarks
+attr cx:minorTickMarks type KEEP_ENUM chart.cx.tick   # cx:ST_ enumeration
+element cx:tickLabels   # cx:CT_TickLabels
+element cx:legend   # cx:CT_Legend
+attr cx:legend pos KEEP_ENUM chart.cx.side   # cx:ST_ enumeration
+attr cx:legend align KEEP_ENUM chart.cx.align   # cx:ST_ enumeration
+attr cx:legend overlay KEEP_BOOL   # xsd:boolean
+element cx:fmtOvrs   # cx:CT_FormatOverrides
+element cx:fmtOvr   # cx:CT_FormatOverride
+attr cx:fmtOvr idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+element cx:clrMapOvr   # a:CT_ColorMapping
+attr cx:clrMapOvr bg1 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr tx1 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr bg2 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr tx2 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr accent1 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr accent2 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr accent3 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr accent4 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr accent5 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr accent6 KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr hlink KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr cx:clrMapOvr folHlink KEEP_ENUM chart.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+element cx:printSettings   # cx:CT_PrintSettings
+element cx:headerFooter   # cx:CT_HeaderFooter
+attr cx:headerFooter alignWithMargins KEEP_BOOL   # xsd:boolean
+attr cx:headerFooter differentOddEven KEEP_BOOL   # xsd:boolean
+attr cx:headerFooter differentFirst KEEP_BOOL   # xsd:boolean
+element cx:oddHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as ECMA-376 Part 1, 18.3.1.39
+element cx:oddFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as ECMA-376 Part 1, 18.3.1.39
+element cx:evenHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as ECMA-376 Part 1, 18.3.1.39
+element cx:evenFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as ECMA-376 Part 1, 18.3.1.39
+element cx:firstHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as ECMA-376 Part 1, 18.3.1.39
+element cx:firstFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes, as ECMA-376 Part 1, 18.3.1.39
+element cx:pageMargins   # cx:CT_PageMargins
+attr cx:pageMargins l KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr cx:pageMargins r KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr cx:pageMargins t KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr cx:pageMargins b KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr cx:pageMargins header KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr cx:pageMargins footer KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+element cx:pageSetup   # cx:CT_PageSetup
+attr cx:pageSetup paperSize KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:pageSetup firstPageNumber KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:pageSetup copies KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr cx:pageSetup orientation KEEP_ENUM chart.cx.orientation   # cx:ST_ enumeration
+attr cx:pageSetup blackAndWhite KEEP_BOOL   # xsd:boolean
+attr cx:pageSetup draft KEEP_BOOL   # xsd:boolean
+attr cx:pageSetup useFirstPageNumber KEEP_BOOL   # xsd:boolean
+attr cx:pageSetup horizontalDpi KEEP_INT -2147483648..2147483647   # xsd:int
+attr cx:pageSetup verticalDpi KEEP_INT -2147483648..2147483647   # xsd:int
+element cx:extLst   # cx:CT_ExtensionList
+element cx:ext   # cx:CT_Extension
+attr cx:ext uri IDENT guid   # xsd:token: the GUID that names an extension; regenerated in shape (as a:ext)

@@ -128,6 +128,35 @@ public final class Keep {
         }
     }
 
+    private static final Pattern WIDTH = Pattern.compile("(\\d{1,3})(?:\\.(\\d{1,10}))?");
+
+    /**
+     * A SpreadsheetML column width in characters (added in M4-1, review M4-1-b finding 1; rule argument
+     * {@code KEEP_MEASURE chars}): an unsigned decimal from 0 to 255 (the widest column Excel allows; ECMA-376 Part
+     * 1, col, measures widths in characters of the default font), with up to ten decimals, because Excel stores
+     * widths in 1/256 of a character and writes up to eight ({@code 10.7109375}).
+     */
+    private static final Pattern INCHES = Pattern.compile("\\d{1,2}(?:\\.\\d{1,17})?");
+
+    /**
+     * A page margin in inches (added in review M4-5-a; {@code x:pageMargins}, {@code c:pageMargins},
+     * {@code cx:pageMargins}, xsd:double in ECMA-376 Part 1, 18.3.1.62 and 21.2.2.133): a non-negative number below
+     * 100 with up to 17 decimals, so LibreOffice's precision ({@code 1.05277777777778}: a centimetre measure
+     * converted) is kept rather than scrambled into another margin.
+     */
+    public static boolean inches(String v) {
+        return INCHES.matcher(v).matches();
+    }
+
+    public static boolean columnWidth(String v) {
+        Matcher m = WIDTH.matcher(v);
+        if (!m.matches()) {
+            return false;
+        }
+        int in = Integer.parseInt(m.group(1));
+        return in < 255 || in == 255 && (m.group(2) == null || m.group(2).chars().allMatch(c -> c == '0'));
+    }
+
     // ---- colours ----------------------------------------------------------------------------------------------------
 
     /**
@@ -351,6 +380,23 @@ public final class Keep {
     private static boolean row(String digits) {
         long r = Long.parseLong(digits);
         return r >= 1 && r <= MAX_ROW;
+    }
+
+    /** Office's VML shape ids: {@code _x0000_}, a type letter, the shape's number (added in M4-4). */
+    private static final Pattern VML_SHAPE_ID = Pattern.compile("_x0000_[sti](0|[1-9][0-9]{0,5})");
+
+    /**
+     * A VML shape id as Office writes it (added in M4-4): {@code _x0000_} (the escaped NUL Office prefixes its
+     * generated ids with), {@code s} for a shape, {@code t} for a shape type, {@code i} for Word's inline objects, and
+     * the shape's number in canonical form, at most six digits (review M4-4-c: Office numbers shapes block * 1024 +
+     * n, so six digits cover 976 blocks; a longer run would be kept as a number token). The number is assigned by the application in
+     * the blocks of 1024 a drawing's {@code o:idmap} lists ([MS-ODRAW] 2.2.2 OfficeArtFDGG: shape ids by cluster;
+     * ECMA-376 Part 4, idmap), and a worksheet's control, OLE object and comment name the shape by it
+     * ({@code shapeId}, Part 1, 18.3.1.19, 18.3.1.59): structure, not content (PLAN.md 3i "Internal references").
+     * Any other id is scrambled as text.
+     */
+    public static boolean vmlShapeId(String v) {
+        return VML_SHAPE_ID.matcher(v).matches();
     }
 
     /**

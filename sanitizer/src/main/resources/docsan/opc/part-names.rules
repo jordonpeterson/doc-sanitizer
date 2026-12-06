@@ -149,6 +149,12 @@ type http://schemas.microsoft.com/office/2006/relationships/ui/extensibility cus
 type http://schemas.microsoft.com/office/2007/relationships/ui/extensibility customUI#
 type http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet sheet#
 type http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet sheet#
+# [MS-XLSX] 2.1: the external link path relationships Excel writes beside externalLinkPath for a linked workbook
+# whose path is missing, or that lives in the startup, alternate startup or library folder (always external).
+type http://schemas.microsoft.com/office/2006/relationships/xlExternalLinkPath/xlPathMissing -
+type http://schemas.microsoft.com/office/2006/relationships/xlExternalLinkPath/xlStartup -
+type http://schemas.microsoft.com/office/2006/relationships/xlExternalLinkPath/xlAlternateStartup -
+type http://schemas.microsoft.com/office/2006/relationships/xlExternalLinkPath/xlLibrary -
 type http://schemas.microsoft.com/office/2014/relationships/chartEx chartEx#
 type http://schemas.microsoft.com/office/2011/relationships/webextension webextension#
 type http://schemas.microsoft.com/office/2011/relationships/webextensiontaskpanes taskpanes

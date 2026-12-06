@@ -116,6 +116,7 @@ public final class WmlParts implements PartHandler {
         List<String> pieces = FieldText.collect(bytes, codes, ctx.kept(), ctx.budget());
         RuleVisitor visitor = new FieldText.Visitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
                 id -> plan.relationshipId(part, id), pieces, codes);
+        visitor.shapeIdBlocks(bytes, ctx.budget());
         return Blob.of(XmlRewriter.rewrite(bytes, visitor, ctx.budget()).bytes());
     }
 

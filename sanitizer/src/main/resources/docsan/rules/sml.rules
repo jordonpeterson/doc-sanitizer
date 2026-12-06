@@ -1,0 +1,3071 @@
+format 1
+# SpreadsheetML rules (PLAN.md 3e, 3i, work item M4-1): the SpreadsheetML main namespace, for every part of an Excel
+# package written in it: workbook (and its template and macro-enabled forms), worksheets, shared strings, styles and
+# the calculation chain (M4-1); comments and tables (M4-3); pivot caches and tables, external links, connections and
+# the other SpreadsheetML parts use the same table when later items claim them. Threaded comments and persons have
+# their own namespace and table (smltc.rules, M4-3). Loaded with the shared DrawingML and VML tables
+# (dml.rules, vml.rules) by docsan.ooxml.sml.SmlParts, which also builds the STYLE_ID forms used here and decides what a
+# cell's value is (below).
+#
+# Source. Elements, attributes and value types are those of the transitional schema file of ISO/IEC 29500-4:2016
+# (ECMA-376 Part 4, 5th edition): sml.xsd, with shared-commonSimpleTypes.xsd and shared-relationshipReference.xsd.
+# Every element declared in the SpreadsheetML namespace, and every attribute of its type, has a rule, generated from
+# the schema file and reviewed by hand; the comment after each rule names the schema type that justifies it, and for
+# a rule the specification's text decides, the element of ECMA-376 Part 1 whose clause gives the value its meaning.
+# xml:space and the markup-compatibility attributes come from xml.rules and mc.rules. Elements of other namespaces
+# that SpreadsheetML holds (xdr: anchors of form controls and objects) are in their own tables; the extension
+# namespaces Excel 2010 and later write (x14, x15, xr, ...) are not covered yet (exit 6). Nothing here is taken from
+# the gate's allowlist or written for a fixture.
+#
+# How a schema type becomes a kind:
+#   xsd:boolean                                       KEEP_BOOL
+#   an enumeration                                    KEEP_ENUM over exactly its values (vocab sml.<prefix>.<type>)
+#   xsd:unsignedInt and its restrictions (counts, indexes of styles, fonts, fills, borders, formats, differential
+#     formats, sheet ids), xsd:int, xsd:unsignedShort, xsd:unsignedByte
+#                                                     KEEP_INT over the type's range. Except where the value is data
+#                                                     (a query parameter's value: NUMBER_DATA)
+#   xsd:double                                        KEEP_MEASURE (heights, margins, tints, gradient stops, font
+#                                                     sizes); column widths KEEP_MEASURE chars (0 to 255 with up to
+#                                                     ten decimals: Excel writes 1/256 steps such as 10.7109375,
+#                                                     review M4-1-b). Except where the value is data: pivot-cache
+#                                                     numbers, grouping bounds, filter values, query parameters
+#                                                     (NUMBER_DATA), and the cache's refresh date (DATE serial1900)
+#   x:ST_Ref, x:ST_CellRef, x:ST_RefA (A1 references and ranges)
+#                                                     KEEP_REF cell; x:ST_Sqref and x:ST_CellSpans (lists of them,
+#                                                     and of column spans n:m) KEEP_REF cells
+#   x:ST_UnsignedIntHex (four bytes of hexBinary: ARGB colours, and the OLAP back and fore colours bc, fc)
+#                                                     KEEP_COLOR
+#   x:ST_UnsignedShortHex (legacy password hashes)    IDENT hex: regenerated in shape (C9), so no hash of an
+#                                                     author's password survives
+#   x:ST_Formula                                      FORMULA (M4-2: docsan.ooxml.sml.formula, plugged per package)
+#   xsd:dateTime                                      DATE (shifted by the run's offset)
+#   r:ST_RelationshipId                               KEEP_REF rel (mapped through the package plan's new ids)
+#   s:ST_Guid                                         IDENT guid
+#   s:ST_PositiveUniversalMeasure                     KEEP_MEASURE
+#   xsd:base64Binary (password hashes and salts)      BASE64 (not built: exit 70)
+#   s:ST_Xstring, xsd:string, xsd:token and other strings
+#                                                     TEXT, unless the clause gives the value a meaning: sheet names
+#                                                     (NAME sheet), defined names (NAME defined-name), table names
+#                                                     (NAME table), user and author names (NAME author), font names
+#                                                     (KEEP_FONT), cell-style and table-style names (STYLE_ID, below),
+#                                                     formulas and references held as strings (FORMULA), number
+#                                                     format codes (NUMFMT, built in M4-3), header and footer
+#                                                     text (HEADER_FOOTER, built in M4-3), file paths (PATH, not
+#                                                     built), URLs (URL), XPaths and prefix mappings of XML maps
+#                                                     (XPATH, PREFIX_MAP: built for Word only, so exit 70 here), a few
+#                                                     closed lists (KEEP_ENUM over the values listed with the
+#                                                     vocabulary). Each such rule says why in its comment.
+# A value that fails its kind's check is scrambled as text, never kept (PLAN.md 2.7).
+#
+# A cell's value (x:c/x:v, ECMA-376 Part 1, 18.3.1.4 and 18.18.11) is TEXT here; docsan.ooxml.sml.SheetVisitor
+# decides by the cell's type: a shared-string index (t="s") is kept as an index (the shared strings are scrambled in
+# place, every one, referenced or not); a number (no t, or t="n") is scrambled as a number keeping sign, digit counts,
+# separators and exponent, or shifted as a serial date of the workbook's date system (workbookPr/@date1904) when the
+# cell's style has a date or time format; an ISO date (t="d") is shifted; a boolean (t="b") keeps 0 or 1; an error
+# (t="e") keeps an error value Part 1, 18.17.3 lists; a formula's string result (t="str") and anything else is text.
+# Visibility is never consulted: hidden and very hidden sheets, hidden rows and columns are rewritten like any other
+# (C8).
+#
+# STYLE_ID (built in docsan.ooxml.sml.StyleNames, plugged by SmlParts per argument; D9 and PLAN.md 3i). Argument
+# cell-style: a cell style's name, in its definition (cellStyle) and in every reference to it; kept only when a
+# cellStyle of the workbook that has it carries a builtinId and the name is the one Part 1, 18.8.7 gives that built-in
+# style; otherwise scrambled as a name (scope cell-style), the same way everywhere. Argument table-style: a table or
+# pivot style's name; kept only when it is one of the predefined table and pivot styles (Part 1, 18.8.40 and the
+# predefined styles of Annex G) and no tableStyle of the workbook defines a style of that name; otherwise scrambled as
+# a name (scope table-style).
+#
+# Elements are declared by name, with the union of the attributes of the types that name has; a name whose types
+# disagree on an attribute's kind or on its text is declared under each parent (c, definedName, family, t, x).
+
+ns x http://schemas.openxmlformats.org/spreadsheetml/2006/main
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+
+# ---- vocabularies ----------------------------------------------------------------------------------------------------
+
+# OLE ProgIDs (review M4-1-b finding 2): the same list, with the same sources, as ole.progid in vml.rules (a
+# vocabulary is visible only to files loaded after its own, and this table also loads alone); a test keeps them equal.
+vocab sml.progid Excel.Sheet.5 Excel.Sheet.8 Excel.Sheet.12 Excel.SheetMacroEnabled.12 Excel.SheetBinaryMacroEnabled.12 Excel.Chart.8 Excel.Chart.12 Excel.Template Excel.TemplateMacroEnabled Word.Document.6 Word.Document.8 Word.Document.12 Word.DocumentMacroEnabled.12 Word.Template.8 Word.Template.12 Word.TemplateMacroEnabled.12 Word.Picture.8 PowerPoint.Show.8 PowerPoint.Show.12 PowerPoint.ShowMacroEnabled.12 PowerPoint.Slide.8 PowerPoint.Slide.12 PowerPoint.SlideMacroEnabled.12 Visio.Drawing.11 Visio.Drawing.15 MSGraph.Chart.8 Package Equation.3 Paint.Picture LibreOffice.WriterDocument.1 LibreOffice.CalcDocument.1 LibreOffice.ImpressDocument.1 LibreOffice.DrawDocument.1 LibreOffice.MathDocument.1
+
+# the hash algorithms a password hash may name (ECMA-376 Part 1, 18.2.29 workbookProtection and the clauses of the other
+# protection elements: algorithmName); any other value is scrambled as text
+vocab sml.hash-algorithm MD2 MD4 MD5 RIPEMD-128 RIPEMD-160 SHA-1 SHA-256 SHA-384 SHA-512 WHIRLPOOL
+# fileVersion appName (Part 1, 18.2.10): the application that last saved the workbook; xl is Excel's name for itself,
+# Calc LibreOffice's (written from what each application writes; any other value is scrambled)
+vocab sml.app-name xl Calc
+
+# x:ST_HorizontalAlignment
+vocab sml.x.ST_HorizontalAlignment general left center right fill justify centerContinuous distributed
+# x:ST_VerticalAlignment
+vocab sml.x.ST_VerticalAlignment top center bottom justify distributed
+# x:ST_BorderStyle
+vocab sml.x.ST_BorderStyle none thin medium dashed dotted thick double hair mediumDashed dashDot mediumDashDot dashDotDot mediumDashDotDot slantDashDot
+# x:ST_CellType; d (a date in ISO 8601 form) is listed by Part 1, 18.18.11 and read by Excel in transitional
+# files ([MS-OI29500] 2.1.1178), though the transitional schema file omits it
+vocab sml.x.ST_CellType b n e s str inlineStr d
+# x:ST_SourceType
+vocab sml.x.ST_SourceType worksheet external consolidation scenario
+# x:ST_CalcMode
+vocab sml.x.ST_CalcMode manual auto autoNoTable
+# x:ST_RefMode
+vocab sml.x.ST_RefMode A1 R1C1
+# x:ST_CfType
+vocab sml.x.ST_CfType expression cellIs colorScale dataBar iconSet top10 uniqueValues duplicateValues containsText notContainsText beginsWith endsWith containsBlanks notContainsBlanks containsErrors notContainsErrors timePeriod aboveAverage
+# x:ST_ConditionalFormattingOperator
+vocab sml.x.ST_ConditionalFormattingOperator lessThan lessThanOrEqual equal notEqual greaterThanOrEqual greaterThan between notBetween containsText notContains beginsWith endsWith
+# x:ST_TimePeriod
+vocab sml.x.ST_TimePeriod today yesterday tomorrow last7Days thisMonth lastMonth nextMonth thisWeek lastWeek nextWeek
+# x:ST_CfvoType
+vocab sml.x.ST_CfvoType num percent max min formula percentile
+# x:ST_TextHAlign
+vocab sml.x.ST_TextHAlign left center right justify distributed
+# x:ST_TextVAlign
+vocab sml.x.ST_TextVAlign top center bottom justify distributed
+# x:ST_Scope
+vocab sml.x.ST_Scope selection data field
+# x:ST_Type
+vocab sml.x.ST_Type none all row column
+# x:ST_CredMethod
+vocab sml.x.ST_CredMethod integrated none stored prompt
+# x:ST_FilterOperator
+vocab sml.x.ST_FilterOperator equal lessThan lessThanOrEqual notEqual greaterThanOrEqual greaterThan
+# x:ST_SheetState
+vocab sml.x.ST_SheetState visible hidden veryHidden
+# x:ST_SheetViewType
+vocab sml.x.ST_SheetViewType normal pageBreakPreview pageLayout
+# x:ST_Comments
+vocab sml.x.ST_Comments commNone commIndicator commIndAndComment
+# x:ST_Objects
+vocab sml.x.ST_Objects all placeholders none
+# x:ST_DataConsolidateFunction
+vocab sml.x.ST_DataConsolidateFunction average count countNums max min product stdDev stdDevp sum var varp
+# x:ST_ShowDataAs
+vocab sml.x.ST_ShowDataAs normal difference percent percentDiff runTotal percentOfRow percentOfCol percentOfTotal index
+# x:ST_DataValidationType
+vocab sml.x.ST_DataValidationType none whole decimal list date time textLength custom
+# x:ST_DataValidationErrorStyle
+vocab sml.x.ST_DataValidationErrorStyle stop warning information
+# x:ST_DataValidationImeMode
+vocab sml.x.ST_DataValidationImeMode noControl off on disabled hiragana fullKatakana halfKatakana fullAlpha halfAlpha fullHangul halfHangul
+# x:ST_DataValidationOperator
+vocab sml.x.ST_DataValidationOperator between notBetween equal notEqual lessThan lessThanOrEqual greaterThan greaterThanOrEqual
+# x:ST_DateTimeGrouping
+vocab sml.x.ST_DateTimeGrouping year month day hour minute second
+# x:ST_DynamicFilterType
+vocab sml.x.ST_DynamicFilterType null aboveAverage belowAverage tomorrow today yesterday nextWeek thisWeek lastWeek nextMonth thisMonth lastMonth nextQuarter thisQuarter lastQuarter nextYear thisYear lastYear yearToDate Q1 Q2 Q3 Q4 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12
+# x:ST_CellFormulaType
+vocab sml.x.ST_CellFormulaType normal array dataTable shared
+# x:ST_PivotFilterType
+vocab sml.x.ST_PivotFilterType unknown count percent sum captionEqual captionNotEqual captionBeginsWith captionNotBeginsWith captionEndsWith captionNotEndsWith captionContains captionNotContains captionGreaterThan captionGreaterThanOrEqual captionLessThan captionLessThanOrEqual captionBetween captionNotBetween valueEqual valueNotEqual valueGreaterThan valueGreaterThanOrEqual valueLessThan valueLessThanOrEqual valueBetween valueNotBetween dateEqual dateNotEqual dateOlderThan dateOlderThanOrEqual dateNewerThan dateNewerThanOrEqual dateBetween dateNotBetween tomorrow today yesterday nextWeek thisWeek lastWeek nextMonth thisMonth lastMonth nextQuarter thisQuarter lastQuarter nextYear thisYear lastYear yearToDate Q1 Q2 Q3 Q4 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12
+# s:ST_CalendarType
+vocab sml.s.ST_CalendarType gregorian gregorianUs gregorianMeFrench gregorianArabic hijri hebrew taiwan japan thai korea saka gregorianXlitEnglish gregorianXlitFrench none
+# x:ST_FormatAction
+vocab sml.x.ST_FormatAction blank formatting drill formula
+# x:ST_GradientType
+vocab sml.x.ST_GradientType linear path
+# x:ST_ItemType
+vocab sml.x.ST_ItemType data default sum countA avg max min product count stdDev stdDevP var varP grand blank
+# x:ST_IconSetType
+vocab sml.x.ST_IconSetType 3Arrows 3ArrowsGray 3Flags 3TrafficLights1 3TrafficLights2 3Signs 3Symbols 3Symbols2 4Arrows 4ArrowsGray 4RedToBlack 4Rating 4TrafficLights 5Arrows 5ArrowsGray 5Rating 5Quarters
+# x:ST_MdxKPIProperty
+vocab sml.x.ST_MdxKPIProperty v g s t w m
+# x:ST_MdxFunctionType
+vocab sml.x.ST_MdxFunctionType m v s c r p k
+# x:ST_MdxSetOrder
+vocab sml.x.ST_MdxSetOrder u a d aa ad na nd
+# x:ST_DvAspect
+vocab sml.x.ST_DvAspect DVASPECT_CONTENT DVASPECT_ICON
+# x:ST_OleUpdate
+vocab sml.x.ST_OleUpdate OLEUPDATE_ALWAYS OLEUPDATE_ONCALL
+# x:ST_Orientation
+vocab sml.x.ST_Orientation default portrait landscape
+# x:ST_PageOrder
+vocab sml.x.ST_PageOrder downThenOver overThenDown
+# x:ST_CellComments
+vocab sml.x.ST_CellComments none asDisplayed atEnd
+# x:ST_PrintError
+vocab sml.x.ST_PrintError displayed blank dash NA
+# x:ST_Pane
+vocab sml.x.ST_Pane bottomRight topRight bottomLeft topLeft
+# x:ST_PaneState
+vocab sml.x.ST_PaneState split frozen frozenSplit
+# x:ST_ParameterType
+vocab sml.x.ST_ParameterType prompt value cell
+# x:ST_PatternType
+vocab sml.x.ST_PatternType none solid mediumGray darkGray lightGray darkHorizontal darkVertical darkDown darkUp darkGrid darkTrellis lightHorizontal lightVertical lightDown lightUp lightGrid lightTrellis gray125 gray0625
+# x:ST_PhoneticType
+vocab sml.x.ST_PhoneticType halfwidthKatakana fullwidthKatakana Hiragana noConversion
+# x:ST_PhoneticAlignment
+vocab sml.x.ST_PhoneticAlignment noControl left center distributed
+# x:ST_PivotAreaType
+vocab sml.x.ST_PivotAreaType none normal data all origin button topEnd topRight
+# x:ST_Axis
+vocab sml.x.ST_Axis axisRow axisCol axisPage axisValues
+# x:ST_FieldSortType
+vocab sml.x.ST_FieldSortType manual ascending descending
+# x:ST_GrowShrinkType
+vocab sml.x.ST_GrowShrinkType insertDelete insertClear overwriteClear
+# x:ST_GroupBy
+vocab sml.x.ST_GroupBy range seconds minutes hours days months quarters years
+# x:ST_RevisionAction
+vocab sml.x.ST_RevisionAction add delete
+# x:ST_rwColActionType
+vocab sml.x.ST_rwColActionType insertRow deleteRow insertCol deleteCol
+# x:ST_FontScheme
+vocab sml.x.ST_FontScheme none major minor
+# x:ST_SortType
+vocab sml.x.ST_SortType none ascending descending ascendingAlpha descendingAlpha ascendingNatural descendingNatural
+# x:ST_SmartTagShow
+vocab sml.x.ST_SmartTagShow all none noIndicator
+# x:ST_SortBy
+vocab sml.x.ST_SortBy value cellColor fontColor icon
+# x:ST_SortMethod
+vocab sml.x.ST_SortMethod stroke pinYin none
+# x:ST_TableType
+vocab sml.x.ST_TableType worksheet xml queryTable
+# x:ST_TotalsRowFunction
+vocab sml.x.ST_TotalsRowFunction none sum min max average count countNums stdDev var custom
+# x:ST_TableStyleType
+vocab sml.x.ST_TableStyleType wholeTable headerRow totalRow firstColumn lastColumn firstRowStripe secondRowStripe firstColumnStripe secondColumnStripe firstHeaderCell lastHeaderCell firstTotalCell lastTotalCell firstSubtotalColumn secondSubtotalColumn thirdSubtotalColumn firstSubtotalRow secondSubtotalRow thirdSubtotalRow blankRow firstColumnSubheading secondColumnSubheading thirdColumnSubheading firstRowSubheading secondRowSubheading thirdRowSubheading pageFieldLabels pageFieldValues
+# x:ST_ExternalConnectionType
+vocab sml.x.ST_ExternalConnectionType general text MDY DMY YMD MYD DYM YDM skip EMD
+# x:ST_FileType
+vocab sml.x.ST_FileType mac win dos lin other
+# x:ST_Qualifier
+vocab sml.x.ST_Qualifier doubleQuote singleQuote none
+# x:ST_VolValueType
+vocab sml.x.ST_VolValueType b n e s
+# x:ST_UnderlineValues
+vocab sml.x.ST_UnderlineValues single double singleAccounting doubleAccounting none
+# x:ST_FormulaExpression
+vocab sml.x.ST_FormulaExpression ref refError area areaError computedArea
+# x:ST_DdeValueType
+vocab sml.x.ST_DdeValueType nil b n e str
+# s:ST_VerticalAlignRun
+vocab sml.s.ST_VerticalAlignRun baseline superscript subscript
+# x:ST_VolDepType
+vocab sml.x.ST_VolDepType realTimeData olapFunctions
+# x:ST_HtmlFmt
+vocab sml.x.ST_HtmlFmt none rtf all
+# x:ST_WebSourceType
+vocab sml.x.ST_WebSourceType sheet printArea autoFilter range chart pivotTable query label
+# x:ST_TargetScreenSize
+vocab sml.x.ST_TargetScreenSize 544x376 640x480 720x512 800x600 1024x768 1152x882 1152x900 1280x1024 1600x1200 1800x1440 1920x1200
+# s:ST_ConformanceClass
+vocab sml.s.ST_ConformanceClass strict transitional
+# x:ST_UpdateLinks
+vocab sml.x.ST_UpdateLinks userSet never always
+# x:ST_Visibility
+vocab sml.x.ST_Visibility visible hidden veryHidden
+
+# x:ext/@uri (review M4-5-a, the manager's decision): the extension URIs [MS-XLSX] 2.3 defines for the SpreadsheetML
+# extensions whose content slicer.rules handles (slicers, slicer caches, timelines and their styles). Office reads an
+# extension only when its URI is the one the specification fixes, so these constants are kept; any other URI is
+# regenerated in shape. Written from memory of [MS-XLSX]'s extension table, fail closed:
+#   {BBE1A952-AA13-448e-AADC-164F8A28A991}  workbook: x14:slicerCaches
+#   {46BE6895-7355-4a93-B00E-2C351335B9C9}  workbook: x15:slicerCaches (table slicers)
+#   {D0CA8CA8-9F24-4464-BF8E-62219DCF47F9}  workbook: x15:timelineCacheRefs
+#   {A8765BA9-456A-4dab-B4F3-ACF838C121DE}  worksheet: x14:slicerList
+#   {3A4CF648-6AED-40f4-86FF-DC5316D8AED3}  worksheet: x14:slicerList of table slicers
+#   {7E03D99C-DC04-49d9-9315-930204A7B6E9}  worksheet: x15:timelineRefs
+#   {EB79DEF2-80B8-43e5-95BD-54CBDDF9020C}  styles: x14:slicerStyles
+#   {46F421CA-312F-682f-3DD2-61675219B42D}  styles: x14:dxfs
+#   {9260A510-F301-46a8-8635-F512D64BE5F5}  styles: x15:timelineStyles
+#   {725AE2AE-9491-48be-B2B4-4EB974FC3084}  pivot cache definition: x14:pivotCacheDefinition
+#   {2F2917AC-EB37-4324-AD4E-5DD8C200BD13}  slicer cache: x15:tableSlicerCache
+#   {470722E0-AACD-4C17-9CDC-17EF765DBC7E}  slicer cache: x15:slicerCacheHideItemsWithNoData
+vocab sml.ext-uri {BBE1A952-AA13-448e-AADC-164F8A28A991} {46BE6895-7355-4a93-B00E-2C351335B9C9} {D0CA8CA8-9F24-4464-BF8E-62219DCF47F9} {A8765BA9-456A-4dab-B4F3-ACF838C121DE} {3A4CF648-6AED-40f4-86FF-DC5316D8AED3} {7E03D99C-DC04-49d9-9315-930204A7B6E9} {EB79DEF2-80B8-43e5-95BD-54CBDDF9020C} {46F421CA-312F-682f-3DD2-61675219B42D} {9260A510-F301-46a8-8635-F512D64BE5F5} {725AE2AE-9491-48be-B2B4-4EB974FC3084} {2F2917AC-EB37-4324-AD4E-5DD8C200BD13} {470722E0-AACD-4C17-9CDC-17EF765DBC7E}
+
+# ---- elements --------------------------------------------------------------------------------------------------------
+
+# x:DataBinding: x:CT_DataBinding
+element x:DataBinding
+attr x:DataBinding DataBindingName TEXT   # xsd:string
+attr x:DataBinding FileBinding KEEP_BOOL   # xsd:boolean
+attr x:DataBinding ConnectionID KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:DataBinding FileBindingName TEXT   # xsd:string
+attr x:DataBinding DataBindingLoadMode KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:Map: x:CT_Map
+element x:Map
+attr x:Map ID KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:Map Name TEXT   # xsd:string
+attr x:Map RootElement TEXT   # xsd:string
+attr x:Map SchemaID TEXT   # xsd:string
+attr x:Map ShowImportExportValidationErrors KEEP_BOOL   # xsd:boolean
+attr x:Map AutoFit KEEP_BOOL   # xsd:boolean
+attr x:Map Append KEEP_BOOL   # xsd:boolean
+attr x:Map PreserveSortAFLayout KEEP_BOOL   # xsd:boolean
+attr x:Map PreserveFormat KEEP_BOOL   # xsd:boolean
+
+# x:MapInfo: x:CT_MapInfo
+element x:MapInfo
+attr x:MapInfo SelectionNamespaces PREFIX_MAP   # xsd:string: the namespace prefixes of an XML map's XPaths (Part 1, MapInfo)
+
+# x:Schema: x:CT_Schema
+element x:Schema TEXT   # xsd:string
+attr x:Schema ID TEXT   # xsd:string
+attr x:Schema SchemaRef TEXT   # xsd:string
+attr x:Schema Namespace TEXT   # xsd:string
+attr x:Schema SchemaLanguage TEXT   # xsd:token
+
+# x:alignment: x:CT_CellAlignment
+element x:alignment
+attr x:alignment horizontal KEEP_ENUM sml.x.ST_HorizontalAlignment   # x:ST_HorizontalAlignment
+attr x:alignment vertical KEEP_ENUM sml.x.ST_VerticalAlignment   # x:ST_VerticalAlignment
+attr x:alignment textRotation KEEP_INT 0..255   # x:ST_TextRotation
+attr x:alignment wrapText KEEP_BOOL   # xsd:boolean
+attr x:alignment indent KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:alignment relativeIndent KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:alignment justifyLastLine KEEP_BOOL   # xsd:boolean
+attr x:alignment shrinkToFit KEEP_BOOL   # xsd:boolean
+attr x:alignment readingOrder KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:anchor: x:CT_ObjectAnchor
+element x:anchor
+attr x:anchor moveWithCells KEEP_BOOL   # xsd:boolean
+attr x:anchor sizeWithCells KEEP_BOOL   # xsd:boolean
+
+# x:author: s:ST_Xstring
+element x:author NAME author   # s:ST_Xstring: a comment author's name (Part 1, author); the same author maps the same everywhere
+
+# x:authors: x:CT_Authors
+element x:authors
+
+# x:autoFilter: x:CT_AutoFilter
+element x:autoFilter
+attr x:autoFilter ref KEEP_REF cell   # x:ST_Ref
+
+# x:autoSortScope: x:CT_AutoSortScope
+element x:autoSortScope
+
+# x:b: x:CT_Boolean, x:CT_BooleanProperty
+element x:b
+attr x:b val KEEP_BOOL   # xsd:boolean
+attr x:b v KEEP_BOOL   # xsd:boolean
+attr x:b u KEEP_BOOL   # xsd:boolean
+attr x:b f KEEP_BOOL   # xsd:boolean
+attr x:b c TEXT   # s:ST_Xstring
+attr x:b cp KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:bgColor: x:CT_Color
+element x:bgColor
+attr x:bgColor auto KEEP_BOOL   # xsd:boolean
+attr x:bgColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:bgColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:bgColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:bgColor tint KEEP_MEASURE   # xsd:double
+
+# x:bk: x:CT_FutureMetadataBlock, x:CT_MetadataBlock
+element x:bk
+
+# x:bookViews: x:CT_BookViews
+element x:bookViews
+
+# x:border: x:CT_Border
+element x:border
+attr x:border diagonalUp KEEP_BOOL   # xsd:boolean
+attr x:border diagonalDown KEEP_BOOL   # xsd:boolean
+attr x:border outline KEEP_BOOL   # xsd:boolean
+
+# x:borders: x:CT_Borders
+element x:borders
+attr x:borders count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:bottom: x:CT_BorderPr
+element x:bottom
+attr x:bottom style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:brk: x:CT_Break
+element x:brk
+attr x:brk id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:brk min KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:brk max KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:brk man KEEP_BOOL   # xsd:boolean
+attr x:brk pt KEEP_BOOL   # xsd:boolean
+
+# x:c: x:CT_CalcCell, x:CT_Cell; the types differ by parent, so it is declared under each parent
+element x:row/x:c   # x:CT_Cell
+attr x:row/x:c r KEEP_REF cell   # x:ST_CellRef
+attr x:row/x:c s KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:row/x:c t KEEP_ENUM sml.x.ST_CellType   # x:ST_CellType
+attr x:row/x:c cm KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:row/x:c vm KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:row/x:c ph KEEP_BOOL   # xsd:boolean
+element x:calcChain/x:c   # x:CT_CalcCell
+attr x:calcChain/x:c r KEEP_REF cell   # x:ST_CellRef
+attr x:calcChain/x:c ref KEEP_REF cell   # x:ST_CellRef
+attr x:calcChain/x:c i KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:calcChain/x:c s KEEP_BOOL   # xsd:boolean
+attr x:calcChain/x:c l KEEP_BOOL   # xsd:boolean
+attr x:calcChain/x:c t KEEP_BOOL   # xsd:boolean
+attr x:calcChain/x:c a KEEP_BOOL   # xsd:boolean
+
+# x:cacheField: x:CT_CacheField
+element x:cacheField
+attr x:cacheField name TEXT   # s:ST_Xstring
+attr x:cacheField caption TEXT   # s:ST_Xstring
+attr x:cacheField propertyName TEXT   # s:ST_Xstring
+attr x:cacheField serverField KEEP_BOOL   # xsd:boolean
+attr x:cacheField uniqueList KEEP_BOOL   # xsd:boolean
+attr x:cacheField numFmtId KEEP_INT 0..4294967295   # x:ST_NumFmtId
+attr x:cacheField formula FORMULA   # s:ST_Xstring: a formula in the grammar of Part 1, 18.17 (built in M4-2)
+attr x:cacheField sqlType KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:cacheField hierarchy KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:cacheField level KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cacheField databaseField KEEP_BOOL   # xsd:boolean
+attr x:cacheField mappingCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cacheField memberPropertyField KEEP_BOOL   # xsd:boolean
+
+# x:cacheFields: x:CT_CacheFields
+element x:cacheFields
+attr x:cacheFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cacheHierarchies: x:CT_CacheHierarchies
+element x:cacheHierarchies
+attr x:cacheHierarchies count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cacheHierarchy: x:CT_CacheHierarchy
+element x:cacheHierarchy
+attr x:cacheHierarchy uniqueName TEXT   # s:ST_Xstring
+attr x:cacheHierarchy caption TEXT   # s:ST_Xstring
+attr x:cacheHierarchy measure KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy set KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy parentSet KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cacheHierarchy iconSet KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:cacheHierarchy attribute KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy time KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy keyAttribute KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy defaultMemberUniqueName TEXT   # s:ST_Xstring
+attr x:cacheHierarchy allUniqueName TEXT   # s:ST_Xstring
+attr x:cacheHierarchy allCaption TEXT   # s:ST_Xstring
+attr x:cacheHierarchy dimensionUniqueName TEXT   # s:ST_Xstring
+attr x:cacheHierarchy displayFolder TEXT   # s:ST_Xstring
+attr x:cacheHierarchy measureGroup TEXT   # s:ST_Xstring
+attr x:cacheHierarchy measures KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cacheHierarchy oneField KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy memberValueDatatype KEEP_INT 0..65535   # xsd:unsignedShort
+attr x:cacheHierarchy unbalanced KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy unbalancedGroup KEEP_BOOL   # xsd:boolean
+attr x:cacheHierarchy hidden KEEP_BOOL   # xsd:boolean
+
+# x:cacheSource: x:CT_CacheSource
+element x:cacheSource
+attr x:cacheSource type KEEP_ENUM sml.x.ST_SourceType   # x:ST_SourceType
+attr x:cacheSource connectionId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:calcChain: x:CT_CalcChain
+element x:calcChain
+
+# x:calcPr: x:CT_CalcPr
+element x:calcPr
+attr x:calcPr calcId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:calcPr calcMode KEEP_ENUM sml.x.ST_CalcMode   # x:ST_CalcMode
+attr x:calcPr fullCalcOnLoad KEEP_BOOL   # xsd:boolean
+attr x:calcPr refMode KEEP_ENUM sml.x.ST_RefMode   # x:ST_RefMode
+attr x:calcPr iterate KEEP_BOOL   # xsd:boolean
+attr x:calcPr iterateCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:calcPr iterateDelta KEEP_MEASURE   # xsd:double
+attr x:calcPr fullPrecision KEEP_BOOL   # xsd:boolean
+attr x:calcPr calcCompleted KEEP_BOOL   # xsd:boolean
+attr x:calcPr calcOnSave KEEP_BOOL   # xsd:boolean
+attr x:calcPr concurrentCalc KEEP_BOOL   # xsd:boolean
+attr x:calcPr concurrentManualCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:calcPr forceFullCalc KEEP_BOOL   # xsd:boolean
+
+# x:calculatedColumnFormula: x:CT_TableFormula
+element x:calculatedColumnFormula FORMULA   # x:ST_Formula
+attr x:calculatedColumnFormula array KEEP_BOOL   # xsd:boolean
+
+# x:calculatedItem: x:CT_CalculatedItem
+element x:calculatedItem
+attr x:calculatedItem field KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:calculatedItem formula FORMULA   # s:ST_Xstring: a formula in the grammar of Part 1, 18.17 (built in M4-2)
+
+# x:calculatedItems: x:CT_CalculatedItems
+element x:calculatedItems
+attr x:calculatedItems count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:calculatedMember: x:CT_CalculatedMember
+element x:calculatedMember
+attr x:calculatedMember name TEXT   # s:ST_Xstring
+attr x:calculatedMember mdx TEXT   # s:ST_Xstring
+attr x:calculatedMember memberName TEXT   # s:ST_Xstring
+attr x:calculatedMember hierarchy TEXT   # s:ST_Xstring
+attr x:calculatedMember parent TEXT   # s:ST_Xstring
+attr x:calculatedMember solveOrder KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:calculatedMember set KEEP_BOOL   # xsd:boolean
+
+# x:calculatedMembers: x:CT_CalculatedMembers
+element x:calculatedMembers
+attr x:calculatedMembers count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cell: x:CT_ExternalCell
+element x:cell
+attr x:cell r KEEP_REF cell   # x:ST_CellRef
+attr x:cell t KEEP_ENUM sml.x.ST_CellType   # x:ST_CellType
+attr x:cell vm KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cellMetadata: x:CT_MetadataBlocks
+element x:cellMetadata
+attr x:cellMetadata count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cellSmartTag: x:CT_CellSmartTag
+element x:cellSmartTag
+attr x:cellSmartTag type KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cellSmartTag deleted KEEP_BOOL   # xsd:boolean
+attr x:cellSmartTag xmlBased KEEP_BOOL   # xsd:boolean
+
+# x:cellSmartTagPr: x:CT_CellSmartTagPr
+element x:cellSmartTagPr
+attr x:cellSmartTagPr key TEXT   # s:ST_Xstring
+attr x:cellSmartTagPr val TEXT   # s:ST_Xstring
+
+# x:cellSmartTags: x:CT_CellSmartTags
+element x:cellSmartTags
+attr x:cellSmartTags r KEEP_REF cell   # x:ST_CellRef
+
+# x:cellStyle: x:CT_CellStyle
+element x:cellStyle
+attr x:cellStyle name STYLE_ID cell-style   # s:ST_Xstring: a cell style's name: kept when a cellStyle of the workbook with a builtinId has it as its built-in name, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:cellStyle xfId KEEP_INT 0..4294967295   # x:ST_CellStyleXfId
+attr x:cellStyle builtinId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cellStyle iLevel KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cellStyle hidden KEEP_BOOL   # xsd:boolean
+attr x:cellStyle customBuiltin KEEP_BOOL   # xsd:boolean
+
+# x:cellStyleXfs: x:CT_CellStyleXfs
+element x:cellStyleXfs
+attr x:cellStyleXfs count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cellStyles: x:CT_CellStyles
+element x:cellStyles
+attr x:cellStyles count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cellWatch: x:CT_CellWatch
+element x:cellWatch
+attr x:cellWatch r KEEP_REF cell   # x:ST_CellRef
+
+# x:cellWatches: x:CT_CellWatches
+element x:cellWatches
+
+# x:cellXfs: x:CT_CellXfs
+element x:cellXfs
+attr x:cellXfs count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:cfRule: x:CT_CfRule
+element x:cfRule
+attr x:cfRule type KEEP_ENUM sml.x.ST_CfType   # x:ST_CfType
+attr x:cfRule dxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:cfRule priority KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:cfRule stopIfTrue KEEP_BOOL   # xsd:boolean
+attr x:cfRule aboveAverage KEEP_BOOL   # xsd:boolean
+attr x:cfRule percent KEEP_BOOL   # xsd:boolean
+attr x:cfRule bottom KEEP_BOOL   # xsd:boolean
+attr x:cfRule operator KEEP_ENUM sml.x.ST_ConditionalFormattingOperator   # x:ST_ConditionalFormattingOperator
+attr x:cfRule text TEXT   # xsd:string
+attr x:cfRule timePeriod KEEP_ENUM sml.x.ST_TimePeriod   # x:ST_TimePeriod
+attr x:cfRule rank KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:cfRule stdDev KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:cfRule equalAverage KEEP_BOOL   # xsd:boolean
+
+# x:cfvo: x:CT_Cfvo
+element x:cfvo
+attr x:cfvo type KEEP_ENUM sml.x.ST_CfvoType   # x:ST_CfvoType
+attr x:cfvo val FORMULA   # s:ST_Xstring: a number or a formula (Part 1, cfvo; built in M4-2)
+attr x:cfvo gte KEEP_BOOL   # xsd:boolean
+
+# x:charset: x:CT_IntProperty
+element x:charset
+attr x:charset val KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:chartFormat: x:CT_ChartFormat
+element x:chartFormat
+attr x:chartFormat chart KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:chartFormat format KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:chartFormat series KEEP_BOOL   # xsd:boolean
+
+# x:chartFormats: x:CT_ChartFormats
+element x:chartFormats
+attr x:chartFormats count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:chartsheet: x:CT_Chartsheet
+element x:chartsheet
+
+# x:col: x:CT_Col
+element x:col
+attr x:col min KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:col max KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:col width KEEP_MEASURE chars   # xsd:double: a column width in characters (Part 1, col and sheetFormatPr); Excel writes it in steps of 1/256, up to 255
+attr x:col style KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:col hidden KEEP_BOOL   # xsd:boolean
+attr x:col bestFit KEEP_BOOL   # xsd:boolean
+attr x:col customWidth KEEP_BOOL   # xsd:boolean
+attr x:col phonetic KEEP_BOOL   # xsd:boolean
+attr x:col outlineLevel KEEP_INT 0..255   # xsd:unsignedByte
+attr x:col collapsed KEEP_BOOL   # xsd:boolean
+
+# x:colBreaks: x:CT_PageBreak
+element x:colBreaks
+attr x:colBreaks count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:colBreaks manualBreakCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:colFields: x:CT_ColFields
+element x:colFields
+attr x:colFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:colHierarchiesUsage: x:CT_ColHierarchiesUsage
+element x:colHierarchiesUsage
+attr x:colHierarchiesUsage count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:colHierarchyUsage: x:CT_HierarchyUsage
+element x:colHierarchyUsage
+attr x:colHierarchyUsage hierarchyUsage KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:colItems: x:CT_colItems
+element x:colItems
+attr x:colItems count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:color: x:CT_Color
+element x:color
+attr x:color auto KEEP_BOOL   # xsd:boolean
+attr x:color indexed KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:color rgb KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:color theme KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:color tint KEEP_MEASURE   # xsd:double
+
+# x:colorFilter: x:CT_ColorFilter
+element x:colorFilter
+attr x:colorFilter dxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:colorFilter cellColor KEEP_BOOL   # xsd:boolean
+
+# x:colorScale: x:CT_ColorScale
+element x:colorScale
+
+# x:colors: x:CT_Colors
+element x:colors
+
+# x:cols: x:CT_Cols
+element x:cols
+
+# x:comment: x:CT_Comment
+element x:comment
+attr x:comment ref KEEP_REF cell   # x:ST_Ref
+attr x:comment authorId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:comment guid IDENT guid   # s:ST_Guid
+attr x:comment shapeId TEXT   # xsd:unsignedInt: the number of the VML shape (Part 1, comment): kept when a VML part of the sheet keeps the shape id _x0000_s<n> with that number (docsan.ooxml.sml.SmlVisitor, vml.rules KEEP_REF spid), otherwise scrambled as the digit unit of a scrambled id is (M4-4)
+
+# x:commentList: x:CT_CommentList
+element x:commentList
+
+# x:commentPr: x:CT_CommentPr
+element x:commentPr
+attr x:commentPr locked KEEP_BOOL   # xsd:boolean
+attr x:commentPr defaultSize KEEP_BOOL   # xsd:boolean
+attr x:commentPr print KEEP_BOOL   # xsd:boolean
+attr x:commentPr disabled KEEP_BOOL   # xsd:boolean
+attr x:commentPr autoFill KEEP_BOOL   # xsd:boolean
+attr x:commentPr autoLine KEEP_BOOL   # xsd:boolean
+attr x:commentPr altText TEXT   # s:ST_Xstring
+attr x:commentPr textHAlign KEEP_ENUM sml.x.ST_TextHAlign   # x:ST_TextHAlign
+attr x:commentPr textVAlign KEEP_ENUM sml.x.ST_TextVAlign   # x:ST_TextVAlign
+attr x:commentPr lockText KEEP_BOOL   # xsd:boolean
+attr x:commentPr justLastX KEEP_BOOL   # xsd:boolean
+attr x:commentPr autoScale KEEP_BOOL   # xsd:boolean
+
+# x:comments: x:CT_Comments
+element x:comments
+
+# x:condense: x:CT_BooleanProperty
+element x:condense
+attr x:condense val KEEP_BOOL   # xsd:boolean
+
+# x:conditionalFormat: x:CT_ConditionalFormat
+element x:conditionalFormat
+attr x:conditionalFormat scope KEEP_ENUM sml.x.ST_Scope   # x:ST_Scope
+attr x:conditionalFormat type KEEP_ENUM sml.x.ST_Type   # x:ST_Type
+attr x:conditionalFormat priority KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:conditionalFormats: x:CT_ConditionalFormats
+element x:conditionalFormats
+attr x:conditionalFormats count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:conditionalFormatting: x:CT_ConditionalFormatting
+element x:conditionalFormatting
+attr x:conditionalFormatting pivot KEEP_BOOL   # xsd:boolean
+attr x:conditionalFormatting sqref KEEP_REF cells   # x:ST_Sqref
+
+# x:connection: x:CT_Connection
+element x:connection
+attr x:connection id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:connection sourceFile PATH   # s:ST_Xstring: a file path (not built: exit 70)
+attr x:connection odcFile PATH   # s:ST_Xstring: a file path (not built: exit 70)
+attr x:connection keepAlive KEEP_BOOL   # xsd:boolean
+attr x:connection interval KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:connection name TEXT   # s:ST_Xstring
+attr x:connection description TEXT   # s:ST_Xstring
+attr x:connection type KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:connection reconnectionMethod KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:connection refreshedVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:connection minRefreshableVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:connection savePassword KEEP_BOOL   # xsd:boolean
+attr x:connection new KEEP_BOOL   # xsd:boolean
+attr x:connection deleted KEEP_BOOL   # xsd:boolean
+attr x:connection onlyUseConnectionFile KEEP_BOOL   # xsd:boolean
+attr x:connection background KEEP_BOOL   # xsd:boolean
+attr x:connection refreshOnLoad KEEP_BOOL   # xsd:boolean
+attr x:connection saveData KEEP_BOOL   # xsd:boolean
+attr x:connection credentials KEEP_ENUM sml.x.ST_CredMethod   # x:ST_CredMethod
+attr x:connection singleSignOnId TEXT   # s:ST_Xstring
+
+# x:connections: x:CT_Connections
+element x:connections
+
+# x:consolidation: x:CT_Consolidation
+element x:consolidation
+attr x:consolidation autoPage KEEP_BOOL   # xsd:boolean
+
+# x:control: x:CT_Control
+element x:control
+attr x:control shapeId TEXT   # xsd:unsignedInt: the number of the VML shape (Part 1, control): kept when a VML part of the sheet keeps the shape id _x0000_s<n> with that number (docsan.ooxml.sml.SmlVisitor, vml.rules KEEP_REF spid), otherwise scrambled as the digit unit of a scrambled id is (M4-4)
+attr x:control r:id KEEP_REF rel   # r:ST_RelationshipId
+attr x:control name TEXT   # xsd:string
+
+# x:controlPr: x:CT_ControlPr
+element x:controlPr
+attr x:controlPr locked KEEP_BOOL   # xsd:boolean
+attr x:controlPr defaultSize KEEP_BOOL   # xsd:boolean
+attr x:controlPr print KEEP_BOOL   # xsd:boolean
+attr x:controlPr disabled KEEP_BOOL   # xsd:boolean
+attr x:controlPr recalcAlways KEEP_BOOL   # xsd:boolean
+attr x:controlPr uiObject KEEP_BOOL   # xsd:boolean
+attr x:controlPr autoFill KEEP_BOOL   # xsd:boolean
+attr x:controlPr autoLine KEEP_BOOL   # xsd:boolean
+attr x:controlPr autoPict KEEP_BOOL   # xsd:boolean
+attr x:controlPr macro FORMULA   # x:ST_Formula
+attr x:controlPr altText TEXT   # s:ST_Xstring
+attr x:controlPr linkedCell FORMULA   # x:ST_Formula
+attr x:controlPr listFillRange FORMULA   # x:ST_Formula
+attr x:controlPr cf TEXT   # s:ST_Xstring
+attr x:controlPr r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:controls: x:CT_Controls
+element x:controls
+
+# x:customFilter: x:CT_CustomFilter
+element x:customFilter
+attr x:customFilter operator KEEP_ENUM sml.x.ST_FilterOperator   # x:ST_FilterOperator
+attr x:customFilter val TEXT   # s:ST_Xstring
+
+# x:customFilters: x:CT_CustomFilters
+element x:customFilters
+attr x:customFilters and KEEP_BOOL   # xsd:boolean
+
+# x:customPr: x:CT_CustomProperty
+element x:customPr
+attr x:customPr name TEXT   # s:ST_Xstring
+attr x:customPr r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:customProperties: x:CT_CustomProperties
+element x:customProperties
+
+# x:customSheetView: x:CT_CustomChartsheetView, x:CT_CustomSheetView
+element x:customSheetView
+attr x:customSheetView guid IDENT guid   # s:ST_Guid
+attr x:customSheetView scale KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:customSheetView state KEEP_ENUM sml.x.ST_SheetState   # x:ST_SheetState
+attr x:customSheetView zoomToFit KEEP_BOOL   # xsd:boolean
+attr x:customSheetView colorId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:customSheetView showPageBreaks KEEP_BOOL   # xsd:boolean
+attr x:customSheetView showFormulas KEEP_BOOL   # xsd:boolean
+attr x:customSheetView showGridLines KEEP_BOOL   # xsd:boolean
+attr x:customSheetView showRowCol KEEP_BOOL   # xsd:boolean
+attr x:customSheetView outlineSymbols KEEP_BOOL   # xsd:boolean
+attr x:customSheetView zeroValues KEEP_BOOL   # xsd:boolean
+attr x:customSheetView fitToPage KEEP_BOOL   # xsd:boolean
+attr x:customSheetView printArea KEEP_BOOL   # xsd:boolean
+attr x:customSheetView filter KEEP_BOOL   # xsd:boolean
+attr x:customSheetView showAutoFilter KEEP_BOOL   # xsd:boolean
+attr x:customSheetView hiddenRows KEEP_BOOL   # xsd:boolean
+attr x:customSheetView hiddenColumns KEEP_BOOL   # xsd:boolean
+attr x:customSheetView filterUnique KEEP_BOOL   # xsd:boolean
+attr x:customSheetView view KEEP_ENUM sml.x.ST_SheetViewType   # x:ST_SheetViewType
+attr x:customSheetView showRuler KEEP_BOOL   # xsd:boolean
+attr x:customSheetView topLeftCell KEEP_REF cell   # x:ST_CellRef
+
+# x:customSheetViews: x:CT_CustomChartsheetViews, x:CT_CustomSheetViews
+element x:customSheetViews
+
+# x:customWorkbookView: x:CT_CustomWorkbookView
+element x:customWorkbookView
+attr x:customWorkbookView name TEXT   # s:ST_Xstring
+attr x:customWorkbookView guid IDENT guid   # s:ST_Guid
+attr x:customWorkbookView autoUpdate KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView mergeInterval KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:customWorkbookView changesSavedWin KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView onlySync KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView personalView KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView includePrintSettings KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView includeHiddenRowCol KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView maximized KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView minimized KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView showHorizontalScroll KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView showVerticalScroll KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView showSheetTabs KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView xWindow KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:customWorkbookView yWindow KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:customWorkbookView windowWidth KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:customWorkbookView windowHeight KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:customWorkbookView tabRatio KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:customWorkbookView activeSheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:customWorkbookView showFormulaBar KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView showStatusbar KEEP_BOOL   # xsd:boolean
+attr x:customWorkbookView showComments KEEP_ENUM sml.x.ST_Comments   # x:ST_Comments
+attr x:customWorkbookView showObjects KEEP_ENUM sml.x.ST_Objects   # x:ST_Objects
+
+# x:customWorkbookViews: x:CT_CustomWorkbookViews
+element x:customWorkbookViews
+
+# x:d: x:CT_DateTime
+element x:d
+attr x:d v DATE   # xsd:dateTime
+attr x:d u KEEP_BOOL   # xsd:boolean
+attr x:d f KEEP_BOOL   # xsd:boolean
+attr x:d c TEXT   # s:ST_Xstring
+attr x:d cp KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:dataBar: x:CT_DataBar
+element x:dataBar
+attr x:dataBar minLength KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:dataBar maxLength KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:dataBar showValue KEEP_BOOL   # xsd:boolean
+
+# x:dataConsolidate: x:CT_DataConsolidate
+element x:dataConsolidate
+attr x:dataConsolidate function KEEP_ENUM sml.x.ST_DataConsolidateFunction   # x:ST_DataConsolidateFunction
+attr x:dataConsolidate startLabels KEEP_BOOL   # xsd:boolean
+attr x:dataConsolidate leftLabels KEEP_BOOL   # xsd:boolean
+attr x:dataConsolidate topLabels KEEP_BOOL   # xsd:boolean
+attr x:dataConsolidate link KEEP_BOOL   # xsd:boolean
+
+# x:dataField: x:CT_DataField
+element x:dataField
+attr x:dataField name TEXT   # s:ST_Xstring
+attr x:dataField fld KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:dataField subtotal KEEP_ENUM sml.x.ST_DataConsolidateFunction   # x:ST_DataConsolidateFunction
+attr x:dataField showDataAs KEEP_ENUM sml.x.ST_ShowDataAs   # x:ST_ShowDataAs
+attr x:dataField baseField KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:dataField baseItem KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:dataField numFmtId KEEP_INT 0..4294967295   # x:ST_NumFmtId
+
+# x:dataFields: x:CT_DataFields
+element x:dataFields
+attr x:dataFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:dataRef: x:CT_DataRef
+element x:dataRef
+attr x:dataRef ref KEEP_REF cell   # x:ST_Ref
+attr x:dataRef name FORMULA   # s:ST_Xstring: the defined name a consolidation reads (Part 1, dataRef), mapped as a formula naming it does (M4-4)
+attr x:dataRef sheet NAME sheet   # s:ST_Xstring: the name of a sheet a consolidation reads (Part 1, dataRef)
+attr x:dataRef r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:dataRefs: x:CT_DataRefs
+element x:dataRefs
+attr x:dataRefs count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:dataValidation: x:CT_DataValidation
+element x:dataValidation
+attr x:dataValidation type KEEP_ENUM sml.x.ST_DataValidationType   # x:ST_DataValidationType
+attr x:dataValidation errorStyle KEEP_ENUM sml.x.ST_DataValidationErrorStyle   # x:ST_DataValidationErrorStyle
+attr x:dataValidation imeMode KEEP_ENUM sml.x.ST_DataValidationImeMode   # x:ST_DataValidationImeMode
+attr x:dataValidation operator KEEP_ENUM sml.x.ST_DataValidationOperator   # x:ST_DataValidationOperator
+attr x:dataValidation allowBlank KEEP_BOOL   # xsd:boolean
+attr x:dataValidation showDropDown KEEP_BOOL   # xsd:boolean
+attr x:dataValidation showInputMessage KEEP_BOOL   # xsd:boolean
+attr x:dataValidation showErrorMessage KEEP_BOOL   # xsd:boolean
+attr x:dataValidation errorTitle TEXT   # s:ST_Xstring
+attr x:dataValidation error TEXT   # s:ST_Xstring
+attr x:dataValidation promptTitle TEXT   # s:ST_Xstring
+attr x:dataValidation prompt TEXT   # s:ST_Xstring
+attr x:dataValidation sqref KEEP_REF cells   # x:ST_Sqref
+
+# x:dataValidations: x:CT_DataValidations
+element x:dataValidations
+attr x:dataValidations disablePrompts KEEP_BOOL   # xsd:boolean
+attr x:dataValidations xWindow KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:dataValidations yWindow KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:dataValidations count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:dateGroupItem: x:CT_DateGroupItem
+element x:dateGroupItem
+attr x:dateGroupItem year KEEP_INT 0..65535   # xsd:unsignedShort
+attr x:dateGroupItem month KEEP_INT 0..65535   # xsd:unsignedShort
+attr x:dateGroupItem day KEEP_INT 0..65535   # xsd:unsignedShort
+attr x:dateGroupItem hour KEEP_INT 0..65535   # xsd:unsignedShort
+attr x:dateGroupItem minute KEEP_INT 0..65535   # xsd:unsignedShort
+attr x:dateGroupItem second KEEP_INT 0..65535   # xsd:unsignedShort
+attr x:dateGroupItem dateTimeGrouping KEEP_ENUM sml.x.ST_DateTimeGrouping   # x:ST_DateTimeGrouping
+
+# x:dbPr: x:CT_DbPr
+element x:dbPr
+attr x:dbPr connection TEXT   # s:ST_Xstring
+attr x:dbPr command TEXT   # s:ST_Xstring
+attr x:dbPr serverCommand TEXT   # s:ST_Xstring
+attr x:dbPr commandType KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:ddeItem: x:CT_DdeItem
+element x:ddeItem
+attr x:ddeItem name TEXT   # s:ST_Xstring
+attr x:ddeItem ole KEEP_BOOL   # xsd:boolean
+attr x:ddeItem advise KEEP_BOOL   # xsd:boolean
+attr x:ddeItem preferPic KEEP_BOOL   # xsd:boolean
+
+# x:ddeItems: x:CT_DdeItems
+element x:ddeItems
+
+# x:ddeLink: x:CT_DdeLink
+element x:ddeLink
+attr x:ddeLink ddeService TEXT   # s:ST_Xstring
+attr x:ddeLink ddeTopic PATH   # s:ST_Xstring: the DDE topic, for Excel and Word the linked file's path (Part 1, ddeLink; M4-4)
+
+# x:definedName: x:CT_DefinedName, x:CT_ExternalDefinedName; the types differ by parent, so it is declared under each parent
+element x:definedNames/x:definedName FORMULA   # x:ST_Formula
+attr x:definedNames/x:definedName name NAME defined-name   # s:ST_Xstring: a defined name (Part 1, definedName); M4-2 builds its uses in formulas and keeps the _xlnm. names
+attr x:definedNames/x:definedName comment TEXT   # s:ST_Xstring
+attr x:definedNames/x:definedName customMenu TEXT   # s:ST_Xstring
+attr x:definedNames/x:definedName description TEXT   # s:ST_Xstring
+attr x:definedNames/x:definedName help TEXT   # s:ST_Xstring
+attr x:definedNames/x:definedName statusBar TEXT   # s:ST_Xstring
+attr x:definedNames/x:definedName localSheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:definedNames/x:definedName hidden KEEP_BOOL   # xsd:boolean
+attr x:definedNames/x:definedName function KEEP_BOOL   # xsd:boolean
+attr x:definedNames/x:definedName vbProcedure KEEP_BOOL   # xsd:boolean
+attr x:definedNames/x:definedName xlm KEEP_BOOL   # xsd:boolean
+attr x:definedNames/x:definedName functionGroupId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:definedNames/x:definedName shortcutKey TEXT   # s:ST_Xstring
+attr x:definedNames/x:definedName publishToServer KEEP_BOOL   # xsd:boolean
+attr x:definedNames/x:definedName workbookParameter KEEP_BOOL   # xsd:boolean
+attr x:definedNames/x:definedName refersTo FORMULA   # s:ST_Xstring: the formula of an external workbook's defined name (x:CT_ExternalDefinedName, Part 1, definedName in externalLink; M4-4)
+attr x:definedNames/x:definedName sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_ExternalDefinedName)
+
+# x:definedNames: x:CT_DefinedNames, x:CT_ExternalDefinedNames
+element x:definedNames
+
+# x:deletedField: x:CT_DeletedField
+element x:deletedField
+attr x:deletedField name TEXT   # s:ST_Xstring
+
+# x:diagonal: x:CT_BorderPr
+element x:diagonal
+attr x:diagonal style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:dialogsheet: x:CT_Dialogsheet
+element x:dialogsheet
+
+# x:dimension: x:CT_PivotDimension, x:CT_SheetDimension
+element x:dimension
+attr x:dimension ref KEEP_REF cell   # x:ST_Ref
+attr x:dimension measure KEEP_BOOL   # xsd:boolean
+attr x:dimension name TEXT   # s:ST_Xstring
+attr x:dimension uniqueName TEXT   # s:ST_Xstring
+attr x:dimension caption TEXT   # s:ST_Xstring
+
+# x:dimensions: x:CT_Dimensions
+element x:dimensions
+attr x:dimensions count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:discretePr: x:CT_DiscretePr
+element x:discretePr
+attr x:discretePr count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:drawing: x:CT_Drawing
+element x:drawing
+attr x:drawing r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:drawingHF: x:CT_DrawingHF
+element x:drawingHF
+attr x:drawingHF r:id KEEP_REF rel   # r:ST_RelationshipId
+attr x:drawingHF lho KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF lhe KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF lhf KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF cho KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF che KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF chf KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF rho KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF rhe KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF rhf KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF lfo KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF lfe KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF lff KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF cfo KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF cfe KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF cff KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF rfo KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF rfe KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:drawingHF rff KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:dxf: x:CT_Dxf
+element x:dxf
+
+# x:dxfs: x:CT_Dxfs
+element x:dxfs
+attr x:dxfs count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:dynamicFilter: x:CT_DynamicFilter
+element x:dynamicFilter
+attr x:dynamicFilter type KEEP_ENUM sml.x.ST_DynamicFilterType   # x:ST_DynamicFilterType
+attr x:dynamicFilter val NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:dynamicFilter valIso DATE   # xsd:dateTime
+attr x:dynamicFilter maxVal NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:dynamicFilter maxValIso DATE   # xsd:dateTime
+
+# x:e: x:CT_Error
+element x:e
+attr x:e v TEXT   # s:ST_Xstring
+attr x:e u KEEP_BOOL   # xsd:boolean
+attr x:e f KEEP_BOOL   # xsd:boolean
+attr x:e c TEXT   # s:ST_Xstring
+attr x:e cp KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:e in KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:e bc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:e fc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:e i KEEP_BOOL   # xsd:boolean
+attr x:e un KEEP_BOOL   # xsd:boolean
+attr x:e st KEEP_BOOL   # xsd:boolean
+attr x:e b KEEP_BOOL   # xsd:boolean
+
+# x:end: x:CT_BorderPr
+element x:end
+attr x:end style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:entries: x:CT_PCDSDTCEntries
+element x:entries
+attr x:entries count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:evenFooter: s:ST_Xstring
+element x:evenFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes (Part 1, 18.3.1.39; built in M4-3)
+
+# x:evenHeader: s:ST_Xstring
+element x:evenHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes (Part 1, 18.3.1.39; built in M4-3)
+
+# x:ext: x:CT_Extension
+element x:ext
+attr x:ext uri IDENT guid sml.ext-uri   # xsd:token: the GUID that names an extension; kept when sml.ext-uri lists it, otherwise regenerated in shape
+
+# x:extLst: x:CT_ExtensionList
+element x:extLst
+
+# x:extend: x:CT_BooleanProperty
+element x:extend
+attr x:extend val KEEP_BOOL   # xsd:boolean
+
+# x:externalBook: x:CT_ExternalBook
+element x:externalBook
+attr x:externalBook r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:externalLink: x:CT_ExternalLink
+element x:externalLink
+
+# x:externalReference: x:CT_ExternalReference
+element x:externalReference
+attr x:externalReference r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:externalReferences: x:CT_ExternalReferences
+element x:externalReferences
+
+# x:f: x:CT_CellFormula
+element x:f FORMULA   # x:ST_Formula
+attr x:f t KEEP_ENUM sml.x.ST_CellFormulaType   # x:ST_CellFormulaType
+attr x:f aca KEEP_BOOL   # xsd:boolean
+attr x:f ref KEEP_REF cell   # x:ST_Ref
+attr x:f dt2D KEEP_BOOL   # xsd:boolean
+attr x:f dtr KEEP_BOOL   # xsd:boolean
+attr x:f del1 KEEP_BOOL   # xsd:boolean
+attr x:f del2 KEEP_BOOL   # xsd:boolean
+attr x:f r1 KEEP_REF cell   # x:ST_CellRef
+attr x:f r2 KEEP_REF cell   # x:ST_CellRef
+attr x:f ca KEEP_BOOL   # xsd:boolean
+attr x:f si KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:f bx KEEP_BOOL   # xsd:boolean
+
+# x:family: x:CT_FontFamily, x:CT_IntProperty; the types differ by parent, so it is declared under each parent
+element x:font/x:family   # x:CT_FontFamily
+attr x:font/x:family val KEEP_INT 0..14   # x:ST_FontFamily
+element x:rPr/x:family   # x:CT_IntProperty
+attr x:rPr/x:family val KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:fgColor: x:CT_Color
+element x:fgColor
+attr x:fgColor auto KEEP_BOOL   # xsd:boolean
+attr x:fgColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:fgColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:fgColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:fgColor tint KEEP_MEASURE   # xsd:double
+
+# x:field: x:CT_Field
+element x:field
+attr x:field x KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:fieldGroup: x:CT_FieldGroup
+element x:fieldGroup
+attr x:fieldGroup par KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:fieldGroup base KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:fieldUsage: x:CT_FieldUsage
+element x:fieldUsage
+attr x:fieldUsage x KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:fieldsUsage: x:CT_FieldsUsage
+element x:fieldsUsage
+attr x:fieldsUsage count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:fileRecoveryPr: x:CT_FileRecoveryPr
+element x:fileRecoveryPr
+attr x:fileRecoveryPr autoRecover KEEP_BOOL   # xsd:boolean
+attr x:fileRecoveryPr crashSave KEEP_BOOL   # xsd:boolean
+attr x:fileRecoveryPr dataExtractLoad KEEP_BOOL   # xsd:boolean
+attr x:fileRecoveryPr repairLoad KEEP_BOOL   # xsd:boolean
+
+# x:fileSharing: x:CT_FileSharing
+element x:fileSharing
+attr x:fileSharing readOnlyRecommended KEEP_BOOL   # xsd:boolean
+attr x:fileSharing userName NAME author   # s:ST_Xstring: the name of a user (C9); one person maps to one name everywhere in the document
+attr x:fileSharing reservationPassword IDENT hex   # x:ST_UnsignedShortHex
+attr x:fileSharing algorithmName KEEP_ENUM sml.hash-algorithm   # s:ST_Xstring: the hash algorithm of a password (Part 1, 18.2.29; the names that clause lists)
+attr x:fileSharing hashValue BASE64   # xsd:base64Binary
+attr x:fileSharing saltValue BASE64   # xsd:base64Binary
+attr x:fileSharing spinCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:fileVersion: x:CT_FileVersion
+element x:fileVersion
+attr x:fileVersion appName KEEP_ENUM sml.app-name   # s:ST_Xstring: the application that saved the workbook (Part 1, fileVersion: xl for Excel)
+attr x:fileVersion lastEdited TEXT   # xsd:string
+attr x:fileVersion lowestEdited TEXT   # xsd:string
+attr x:fileVersion rupBuild TEXT   # xsd:string
+attr x:fileVersion codeName IDENT guid   # s:ST_Guid
+
+# x:fill: x:CT_Fill
+element x:fill
+
+# x:fills: x:CT_Fills
+element x:fills
+attr x:fills count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:filter: x:CT_Filter, x:CT_PivotFilter
+element x:filter
+attr x:filter val TEXT   # s:ST_Xstring
+attr x:filter fld KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:filter mpFld KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:filter type KEEP_ENUM sml.x.ST_PivotFilterType   # x:ST_PivotFilterType
+attr x:filter evalOrder KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:filter id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:filter iMeasureHier KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:filter iMeasureFld KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:filter name TEXT   # s:ST_Xstring
+attr x:filter description TEXT   # s:ST_Xstring
+attr x:filter stringValue1 TEXT   # s:ST_Xstring
+attr x:filter stringValue2 TEXT   # s:ST_Xstring
+
+# x:filterColumn: x:CT_FilterColumn
+element x:filterColumn
+attr x:filterColumn colId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:filterColumn hiddenButton KEEP_BOOL   # xsd:boolean
+attr x:filterColumn showButton KEEP_BOOL   # xsd:boolean
+
+# x:filters: x:CT_Filters, x:CT_PivotFilters
+element x:filters
+attr x:filters blank KEEP_BOOL   # xsd:boolean
+attr x:filters calendarType KEEP_ENUM sml.s.ST_CalendarType   # s:ST_CalendarType
+attr x:filters count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:firstFooter: s:ST_Xstring
+element x:firstFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes (Part 1, 18.3.1.39; built in M4-3)
+
+# x:firstHeader: s:ST_Xstring
+element x:firstHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes (Part 1, 18.3.1.39; built in M4-3)
+
+# x:font: x:CT_Font
+element x:font
+
+# x:fonts: x:CT_Fonts
+element x:fonts
+attr x:fonts count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:format: x:CT_Format
+element x:format
+attr x:format action KEEP_ENUM sml.x.ST_FormatAction   # x:ST_FormatAction
+attr x:format dxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+
+# x:formats: x:CT_Formats
+element x:formats
+attr x:formats count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:formula: x:ST_Formula
+element x:formula FORMULA   # x:ST_Formula
+
+# x:formula1: x:ST_Formula
+element x:formula1 FORMULA   # x:ST_Formula
+
+# x:formula2: x:ST_Formula
+element x:formula2 FORMULA   # x:ST_Formula
+
+# x:functionGroup: x:CT_FunctionGroup
+element x:functionGroup
+attr x:functionGroup name TEXT   # s:ST_Xstring
+
+# x:functionGroups: x:CT_FunctionGroups
+element x:functionGroups
+attr x:functionGroups builtInGroupCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:futureMetadata: x:CT_FutureMetadata
+element x:futureMetadata
+attr x:futureMetadata name TEXT   # s:ST_Xstring
+attr x:futureMetadata count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:gradientFill: x:CT_GradientFill
+element x:gradientFill
+attr x:gradientFill type KEEP_ENUM sml.x.ST_GradientType   # x:ST_GradientType
+attr x:gradientFill degree KEEP_MEASURE   # xsd:double
+attr x:gradientFill left KEEP_MEASURE   # xsd:double
+attr x:gradientFill right KEEP_MEASURE   # xsd:double
+attr x:gradientFill top KEEP_MEASURE   # xsd:double
+attr x:gradientFill bottom KEEP_MEASURE   # xsd:double
+
+# x:group: x:CT_LevelGroup
+element x:group
+attr x:group name TEXT   # s:ST_Xstring
+attr x:group uniqueName TEXT   # s:ST_Xstring
+attr x:group caption TEXT   # s:ST_Xstring
+attr x:group uniqueParent TEXT   # s:ST_Xstring
+attr x:group id KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:groupItems: x:CT_GroupItems
+element x:groupItems
+attr x:groupItems count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:groupLevel: x:CT_GroupLevel
+element x:groupLevel
+attr x:groupLevel uniqueName TEXT   # s:ST_Xstring
+attr x:groupLevel caption TEXT   # s:ST_Xstring
+attr x:groupLevel user KEEP_BOOL   # xsd:boolean
+attr x:groupLevel customRollUp KEEP_BOOL   # xsd:boolean
+
+# x:groupLevels: x:CT_GroupLevels
+element x:groupLevels
+attr x:groupLevels count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:groupMember: x:CT_GroupMember
+element x:groupMember
+attr x:groupMember uniqueName TEXT   # s:ST_Xstring
+attr x:groupMember group KEEP_BOOL   # xsd:boolean
+
+# x:groupMembers: x:CT_GroupMembers
+element x:groupMembers
+attr x:groupMembers count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:groups: x:CT_Groups
+element x:groups
+attr x:groups count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:header: x:CT_RevisionHeader
+element x:header
+attr x:header guid IDENT guid   # s:ST_Guid
+attr x:header dateTime DATE   # xsd:dateTime
+attr x:header maxSheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:header userName NAME author   # s:ST_Xstring: the name of a user (C9); one person maps to one name everywhere in the document
+attr x:header r:id KEEP_REF rel   # r:ST_RelationshipId
+attr x:header minRId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:header maxRId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:headerFooter: x:CT_HeaderFooter
+element x:headerFooter
+attr x:headerFooter differentOddEven KEEP_BOOL   # xsd:boolean
+attr x:headerFooter differentFirst KEEP_BOOL   # xsd:boolean
+attr x:headerFooter scaleWithDoc KEEP_BOOL   # xsd:boolean
+attr x:headerFooter alignWithMargins KEEP_BOOL   # xsd:boolean
+
+# x:headers: x:CT_RevisionHeaders
+element x:headers
+attr x:headers guid IDENT guid   # s:ST_Guid
+attr x:headers lastGuid IDENT guid   # s:ST_Guid
+attr x:headers shared KEEP_BOOL   # xsd:boolean
+attr x:headers diskRevisions KEEP_BOOL   # xsd:boolean
+attr x:headers history KEEP_BOOL   # xsd:boolean
+attr x:headers trackRevisions KEEP_BOOL   # xsd:boolean
+attr x:headers exclusive KEEP_BOOL   # xsd:boolean
+attr x:headers revisionId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:headers version KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:headers keepChangeHistory KEEP_BOOL   # xsd:boolean
+attr x:headers protected KEEP_BOOL   # xsd:boolean
+attr x:headers preserveHistory KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:horizontal: x:CT_BorderPr
+element x:horizontal
+attr x:horizontal style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:hyperlink: x:CT_Hyperlink
+element x:hyperlink
+attr x:hyperlink ref KEEP_REF cell   # x:ST_Ref
+attr x:hyperlink r:id KEEP_REF rel   # r:ST_RelationshipId
+attr x:hyperlink location FORMULA   # s:ST_Xstring: a location in the workbook: a cell reference, possibly with its sheet, or a defined name (Part 1, hyperlink; built in M4-2)
+attr x:hyperlink tooltip TEXT   # s:ST_Xstring
+attr x:hyperlink display TEXT   # s:ST_Xstring
+
+# x:hyperlinks: x:CT_Hyperlinks
+element x:hyperlinks
+
+# x:i: x:CT_BooleanProperty, x:CT_I
+element x:i
+attr x:i val KEEP_BOOL   # xsd:boolean
+attr x:i t KEEP_ENUM sml.x.ST_ItemType   # x:ST_ItemType
+attr x:i r KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:i i KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:iconFilter: x:CT_IconFilter
+element x:iconFilter
+attr x:iconFilter iconSet KEEP_ENUM sml.x.ST_IconSetType   # x:ST_IconSetType
+attr x:iconFilter iconId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:iconSet: x:CT_IconSet
+element x:iconSet
+attr x:iconSet iconSet KEEP_ENUM sml.x.ST_IconSetType   # x:ST_IconSetType
+attr x:iconSet showValue KEEP_BOOL   # xsd:boolean
+attr x:iconSet percent KEEP_BOOL   # xsd:boolean
+attr x:iconSet reverse KEEP_BOOL   # xsd:boolean
+
+# x:ignoredError: x:CT_IgnoredError
+element x:ignoredError
+attr x:ignoredError sqref KEEP_REF cells   # x:ST_Sqref
+attr x:ignoredError evalError KEEP_BOOL   # xsd:boolean
+attr x:ignoredError twoDigitTextYear KEEP_BOOL   # xsd:boolean
+attr x:ignoredError numberStoredAsText KEEP_BOOL   # xsd:boolean
+attr x:ignoredError formula KEEP_BOOL   # xsd:boolean
+attr x:ignoredError formulaRange KEEP_BOOL   # xsd:boolean
+attr x:ignoredError unlockedFormula KEEP_BOOL   # xsd:boolean
+attr x:ignoredError emptyCellReference KEEP_BOOL   # xsd:boolean
+attr x:ignoredError listDataValidation KEEP_BOOL   # xsd:boolean
+attr x:ignoredError calculatedColumn KEEP_BOOL   # xsd:boolean
+
+# x:ignoredErrors: x:CT_IgnoredErrors
+element x:ignoredErrors
+
+# x:indexedColors: x:CT_IndexedColors
+element x:indexedColors
+
+# x:inputCells: x:CT_InputCells
+element x:inputCells
+attr x:inputCells r KEEP_REF cell   # x:ST_CellRef
+attr x:inputCells deleted KEEP_BOOL   # xsd:boolean
+attr x:inputCells undone KEEP_BOOL   # xsd:boolean
+attr x:inputCells val TEXT   # s:ST_Xstring
+attr x:inputCells numFmtId KEEP_INT 0..4294967295   # x:ST_NumFmtId
+
+# x:is: x:CT_Rst
+element x:is
+
+# x:item: x:CT_Item
+element x:item
+attr x:item n TEXT   # s:ST_Xstring
+attr x:item t KEEP_ENUM sml.x.ST_ItemType   # x:ST_ItemType
+attr x:item h KEEP_BOOL   # xsd:boolean
+attr x:item s KEEP_BOOL   # xsd:boolean
+attr x:item sd KEEP_BOOL   # xsd:boolean
+attr x:item f KEEP_BOOL   # xsd:boolean
+attr x:item m KEEP_BOOL   # xsd:boolean
+attr x:item c KEEP_BOOL   # xsd:boolean
+attr x:item x KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:item d KEEP_BOOL   # xsd:boolean
+attr x:item e KEEP_BOOL   # xsd:boolean
+
+# x:items: x:CT_Items
+element x:items
+attr x:items count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:k: x:CT_MdxKPI
+element x:k
+attr x:k n KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:k np KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:k p KEEP_ENUM sml.x.ST_MdxKPIProperty   # x:ST_MdxKPIProperty
+
+# x:kpi: x:CT_PCDKPI
+element x:kpi
+attr x:kpi uniqueName TEXT   # s:ST_Xstring
+attr x:kpi caption TEXT   # s:ST_Xstring
+attr x:kpi displayFolder TEXT   # s:ST_Xstring
+attr x:kpi measureGroup TEXT   # s:ST_Xstring
+attr x:kpi parent TEXT   # s:ST_Xstring
+attr x:kpi value TEXT   # s:ST_Xstring
+attr x:kpi goal TEXT   # s:ST_Xstring
+attr x:kpi status TEXT   # s:ST_Xstring
+attr x:kpi trend TEXT   # s:ST_Xstring
+attr x:kpi weight TEXT   # s:ST_Xstring
+attr x:kpi time TEXT   # s:ST_Xstring
+
+# x:kpis: x:CT_PCDKPIs
+element x:kpis
+attr x:kpis count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:left: x:CT_BorderPr
+element x:left
+attr x:left style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:legacyDrawing: x:CT_LegacyDrawing
+element x:legacyDrawing
+attr x:legacyDrawing r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:legacyDrawingHF: x:CT_LegacyDrawing
+element x:legacyDrawingHF
+attr x:legacyDrawingHF r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:location: x:CT_Location
+element x:location
+attr x:location ref KEEP_REF cell   # x:ST_Ref
+attr x:location firstHeaderRow KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:location firstDataRow KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:location firstDataCol KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:location rowPageCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:location colPageCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:m: x:CT_Missing, x:CT_TableMissing
+element x:m
+attr x:m u KEEP_BOOL   # xsd:boolean
+attr x:m f KEEP_BOOL   # xsd:boolean
+attr x:m c TEXT   # s:ST_Xstring
+attr x:m cp KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:m in KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:m bc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:m fc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:m i KEEP_BOOL   # xsd:boolean
+attr x:m un KEEP_BOOL   # xsd:boolean
+attr x:m st KEEP_BOOL   # xsd:boolean
+attr x:m b KEEP_BOOL   # xsd:boolean
+
+# x:main: x:CT_VolMain
+element x:main
+attr x:main first TEXT   # s:ST_Xstring
+
+# x:map: x:CT_MeasureDimensionMap
+element x:map
+attr x:map measureGroup KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:map dimension KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:maps: x:CT_MeasureDimensionMaps
+element x:maps
+attr x:maps count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:mdx: x:CT_Mdx
+element x:mdx
+attr x:mdx n KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mdx f KEEP_ENUM sml.x.ST_MdxFunctionType   # x:ST_MdxFunctionType
+
+# x:mdxMetadata: x:CT_MdxMetadata
+element x:mdxMetadata
+attr x:mdxMetadata count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:measureGroup: x:CT_MeasureGroup
+element x:measureGroup
+attr x:measureGroup name TEXT   # s:ST_Xstring
+attr x:measureGroup caption TEXT   # s:ST_Xstring
+
+# x:measureGroups: x:CT_MeasureGroups
+element x:measureGroups
+attr x:measureGroups count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:member: x:CT_Member
+element x:member
+attr x:member name TEXT   # s:ST_Xstring
+
+# x:members: x:CT_Members
+element x:members
+attr x:members count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:members level KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:mergeCell: x:CT_MergeCell
+element x:mergeCell
+attr x:mergeCell ref KEEP_REF cell   # x:ST_Ref
+
+# x:mergeCells: x:CT_MergeCells
+element x:mergeCells
+attr x:mergeCells count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:metadata: x:CT_Metadata
+element x:metadata
+
+# x:metadataStrings: x:CT_MetadataStrings
+element x:metadataStrings
+attr x:metadataStrings count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:metadataType: x:CT_MetadataType
+element x:metadataType
+attr x:metadataType name TEXT   # s:ST_Xstring
+attr x:metadataType minSupportedVersion KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:metadataType ghostRow KEEP_BOOL   # xsd:boolean
+attr x:metadataType ghostCol KEEP_BOOL   # xsd:boolean
+attr x:metadataType edit KEEP_BOOL   # xsd:boolean
+attr x:metadataType delete KEEP_BOOL   # xsd:boolean
+attr x:metadataType copy KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteAll KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteFormulas KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteValues KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteFormats KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteComments KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteDataValidation KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteBorders KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteColWidths KEEP_BOOL   # xsd:boolean
+attr x:metadataType pasteNumberFormats KEEP_BOOL   # xsd:boolean
+attr x:metadataType merge KEEP_BOOL   # xsd:boolean
+attr x:metadataType splitFirst KEEP_BOOL   # xsd:boolean
+attr x:metadataType splitAll KEEP_BOOL   # xsd:boolean
+attr x:metadataType rowColShift KEEP_BOOL   # xsd:boolean
+attr x:metadataType clearAll KEEP_BOOL   # xsd:boolean
+attr x:metadataType clearFormats KEEP_BOOL   # xsd:boolean
+attr x:metadataType clearContents KEEP_BOOL   # xsd:boolean
+attr x:metadataType clearComments KEEP_BOOL   # xsd:boolean
+attr x:metadataType assign KEEP_BOOL   # xsd:boolean
+attr x:metadataType coerce KEEP_BOOL   # xsd:boolean
+attr x:metadataType adjust KEEP_BOOL   # xsd:boolean
+attr x:metadataType cellMeta KEEP_BOOL   # xsd:boolean
+
+# x:metadataTypes: x:CT_MetadataTypes
+element x:metadataTypes
+attr x:metadataTypes count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:mp: x:CT_MemberProperty
+element x:mp
+attr x:mp name TEXT   # s:ST_Xstring
+attr x:mp showCell KEEP_BOOL   # xsd:boolean
+attr x:mp showTip KEEP_BOOL   # xsd:boolean
+attr x:mp showAsCaption KEEP_BOOL   # xsd:boolean
+attr x:mp nameLen KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mp pPos KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mp pLen KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mp level KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mp field KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:mpMap: x:CT_X
+element x:mpMap
+attr x:mpMap v KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:mps: x:CT_MemberProperties
+element x:mps
+attr x:mps count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:mruColors: x:CT_MRUColors
+element x:mruColors
+
+# x:ms: x:CT_MdxSet
+element x:ms
+attr x:ms ns KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:ms c KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:ms o KEEP_ENUM sml.x.ST_MdxSetOrder   # x:ST_MdxSetOrder
+
+# x:n: x:CT_MetadataStringIndex, x:CT_Number
+element x:n
+attr x:n x KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:n s KEEP_BOOL   # xsd:boolean
+attr x:n v NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:n u KEEP_BOOL   # xsd:boolean
+attr x:n f KEEP_BOOL   # xsd:boolean
+attr x:n c TEXT   # s:ST_Xstring
+attr x:n cp KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:n in KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:n bc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:n fc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:n i KEEP_BOOL   # xsd:boolean
+attr x:n un KEEP_BOOL   # xsd:boolean
+attr x:n st KEEP_BOOL   # xsd:boolean
+attr x:n b KEEP_BOOL   # xsd:boolean
+
+# x:name: x:CT_FontName
+element x:name
+attr x:name val KEEP_FONT   # s:ST_Xstring: a font name (decision 8, D9)
+
+# x:nc: x:CT_Cell
+element x:nc
+attr x:nc r KEEP_REF cell   # x:ST_CellRef
+attr x:nc s KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:nc t KEEP_ENUM sml.x.ST_CellType   # x:ST_CellType
+attr x:nc cm KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:nc vm KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:nc ph KEEP_BOOL   # xsd:boolean
+
+# x:ndxf: x:CT_Dxf
+element x:ndxf
+
+# x:numFmt: x:CT_NumFmt
+element x:numFmt
+attr x:numFmt numFmtId KEEP_INT 0..4294967295   # x:ST_NumFmtId
+attr x:numFmt formatCode NUMFMT   # s:ST_Xstring: a number format code (Part 1, 18.8.31; built in M4-3)
+
+# x:numFmts: x:CT_NumFmts
+element x:numFmts
+attr x:numFmts count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:objectPr: x:CT_ObjectPr
+element x:objectPr
+attr x:objectPr locked KEEP_BOOL   # xsd:boolean
+attr x:objectPr defaultSize KEEP_BOOL   # xsd:boolean
+attr x:objectPr print KEEP_BOOL   # xsd:boolean
+attr x:objectPr disabled KEEP_BOOL   # xsd:boolean
+attr x:objectPr uiObject KEEP_BOOL   # xsd:boolean
+attr x:objectPr autoFill KEEP_BOOL   # xsd:boolean
+attr x:objectPr autoLine KEEP_BOOL   # xsd:boolean
+attr x:objectPr autoPict KEEP_BOOL   # xsd:boolean
+attr x:objectPr macro FORMULA   # x:ST_Formula
+attr x:objectPr altText TEXT   # s:ST_Xstring
+attr x:objectPr dde KEEP_BOOL   # xsd:boolean
+attr x:objectPr r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:oc: x:CT_Cell
+element x:oc
+attr x:oc r KEEP_REF cell   # x:ST_CellRef
+attr x:oc s KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:oc t KEEP_ENUM sml.x.ST_CellType   # x:ST_CellType
+attr x:oc cm KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:oc vm KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:oc ph KEEP_BOOL   # xsd:boolean
+
+# x:oddFooter: s:ST_Xstring
+element x:oddFooter HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes (Part 1, 18.3.1.39; built in M4-3)
+
+# x:oddHeader: s:ST_Xstring
+element x:oddHeader HEADER_FOOTER   # s:ST_Xstring: header or footer text with & codes (Part 1, 18.3.1.39; built in M4-3)
+
+# x:odxf: x:CT_Dxf
+element x:odxf
+
+# x:olapPr: x:CT_OlapPr
+element x:olapPr
+attr x:olapPr local KEEP_BOOL   # xsd:boolean
+attr x:olapPr localConnection TEXT   # s:ST_Xstring
+attr x:olapPr localRefresh KEEP_BOOL   # xsd:boolean
+attr x:olapPr sendLocale KEEP_BOOL   # xsd:boolean
+attr x:olapPr rowDrillCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:olapPr serverFill KEEP_BOOL   # xsd:boolean
+attr x:olapPr serverNumberFormat KEEP_BOOL   # xsd:boolean
+attr x:olapPr serverFont KEEP_BOOL   # xsd:boolean
+attr x:olapPr serverFontColor KEEP_BOOL   # xsd:boolean
+
+# x:oldFormula: x:ST_Formula
+element x:oldFormula FORMULA   # x:ST_Formula
+
+# x:oleItem: x:CT_OleItem
+element x:oleItem
+attr x:oleItem name TEXT   # s:ST_Xstring
+attr x:oleItem icon KEEP_BOOL   # xsd:boolean
+attr x:oleItem advise KEEP_BOOL   # xsd:boolean
+attr x:oleItem preferPic KEEP_BOOL   # xsd:boolean
+
+# x:oleItems: x:CT_OleItems
+element x:oleItems
+
+# x:oleLink: x:CT_OleLink
+element x:oleLink
+attr x:oleLink r:id KEEP_REF rel   # r:ST_RelationshipId
+attr x:oleLink progId KEEP_ENUM sml.progid   # s:ST_Xstring: an OLE ProgID (listed above)
+
+# x:oleObject: x:CT_OleObject
+element x:oleObject
+attr x:oleObject progId KEEP_ENUM sml.progid   # xsd:string: an OLE ProgID (listed above)
+attr x:oleObject dvAspect KEEP_ENUM sml.x.ST_DvAspect   # x:ST_DvAspect
+attr x:oleObject link FORMULA   # s:ST_Xstring: the link formula of a linked object (Part 1, oleObject; built in M4-2)
+attr x:oleObject oleUpdate KEEP_ENUM sml.x.ST_OleUpdate   # x:ST_OleUpdate
+attr x:oleObject autoLoad KEEP_BOOL   # xsd:boolean
+attr x:oleObject shapeId TEXT   # xsd:unsignedInt: the number of the VML shape (Part 1, oleObject): kept when a VML part of the sheet keeps the shape id _x0000_s<n> with that number (docsan.ooxml.sml.SmlVisitor, vml.rules KEEP_REF spid), otherwise scrambled as the digit unit of a scrambled id is (M4-4)
+attr x:oleObject r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:oleObjects: x:CT_OleObjects
+element x:oleObjects
+
+# x:oleSize: x:CT_OleSize
+element x:oleSize
+attr x:oleSize ref KEEP_REF cell   # x:ST_Ref
+
+# x:outline: x:CT_BooleanProperty
+element x:outline
+attr x:outline val KEEP_BOOL   # xsd:boolean
+
+# x:outlinePr: x:CT_OutlinePr
+element x:outlinePr
+attr x:outlinePr applyStyles KEEP_BOOL   # xsd:boolean
+attr x:outlinePr summaryBelow KEEP_BOOL   # xsd:boolean
+attr x:outlinePr summaryRight KEEP_BOOL   # xsd:boolean
+attr x:outlinePr showOutlineSymbols KEEP_BOOL   # xsd:boolean
+
+# x:p: x:CT_MdxMemeberProp
+element x:p
+attr x:p n KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:p np KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:page: x:CT_PCDSCPage
+element x:page
+attr x:page count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pageField: x:CT_PageField
+element x:pageField
+attr x:pageField fld KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:pageField item KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageField hier KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:pageField name TEXT   # s:ST_Xstring
+attr x:pageField cap TEXT   # s:ST_Xstring
+
+# x:pageFields: x:CT_PageFields
+element x:pageFields
+attr x:pageFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pageItem: x:CT_PageItem
+element x:pageItem
+attr x:pageItem name TEXT   # s:ST_Xstring
+
+# x:pageMargins: x:CT_PageMargins
+element x:pageMargins
+attr x:pageMargins left KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins right KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins top KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins bottom KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins header KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+attr x:pageMargins footer KEEP_MEASURE inches   # xsd:double: a margin in inches (Keep.inches, review M4-5-a)
+
+# x:pageSetUpPr: x:CT_PageSetUpPr
+element x:pageSetUpPr
+attr x:pageSetUpPr autoPageBreaks KEEP_BOOL   # xsd:boolean
+attr x:pageSetUpPr fitToPage KEEP_BOOL   # xsd:boolean
+
+# x:pageSetup: x:CT_CsPageSetup, x:CT_PageSetup
+element x:pageSetup
+attr x:pageSetup paperSize KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup paperHeight KEEP_MEASURE   # s:ST_PositiveUniversalMeasure
+attr x:pageSetup paperWidth KEEP_MEASURE   # s:ST_PositiveUniversalMeasure
+attr x:pageSetup firstPageNumber KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup orientation KEEP_ENUM sml.x.ST_Orientation   # x:ST_Orientation
+attr x:pageSetup usePrinterDefaults KEEP_BOOL   # xsd:boolean
+attr x:pageSetup blackAndWhite KEEP_BOOL   # xsd:boolean
+attr x:pageSetup draft KEEP_BOOL   # xsd:boolean
+attr x:pageSetup useFirstPageNumber KEEP_BOOL   # xsd:boolean
+attr x:pageSetup horizontalDpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup verticalDpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup copies KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup r:id KEEP_REF rel   # r:ST_RelationshipId
+attr x:pageSetup scale KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup fitToWidth KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup fitToHeight KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pageSetup pageOrder KEEP_ENUM sml.x.ST_PageOrder   # x:ST_PageOrder
+attr x:pageSetup cellComments KEEP_ENUM sml.x.ST_CellComments   # x:ST_CellComments
+attr x:pageSetup errors KEEP_ENUM sml.x.ST_PrintError   # x:ST_PrintError
+
+# x:pages: x:CT_Pages
+element x:pages
+attr x:pages count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pane: x:CT_Pane
+element x:pane
+attr x:pane xSplit KEEP_MEASURE   # xsd:double
+attr x:pane ySplit KEEP_MEASURE   # xsd:double
+attr x:pane topLeftCell KEEP_REF cell   # x:ST_CellRef
+attr x:pane activePane KEEP_ENUM sml.x.ST_Pane   # x:ST_Pane
+attr x:pane state KEEP_ENUM sml.x.ST_PaneState   # x:ST_PaneState
+
+# x:parameter: x:CT_Parameter
+element x:parameter
+attr x:parameter name TEXT   # s:ST_Xstring
+attr x:parameter sqlType KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:parameter parameterType KEEP_ENUM sml.x.ST_ParameterType   # x:ST_ParameterType
+attr x:parameter refreshOnChange KEEP_BOOL   # xsd:boolean
+attr x:parameter prompt TEXT   # s:ST_Xstring
+attr x:parameter boolean KEEP_BOOL   # xsd:boolean
+attr x:parameter double NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:parameter integer NUMBER_DATA   # xsd:int: a query parameter's value, data (CONTRACT 1.7 numbers)
+attr x:parameter string TEXT   # s:ST_Xstring
+attr x:parameter cell FORMULA   # s:ST_Xstring: a reference to the cell a query parameter reads (Part 1, parameter; built in M4-2)
+
+# x:parameters: x:CT_Parameters
+element x:parameters
+attr x:parameters count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:patternFill: x:CT_PatternFill
+element x:patternFill
+attr x:patternFill patternType KEEP_ENUM sml.x.ST_PatternType   # x:ST_PatternType
+
+# x:phoneticPr: x:CT_PhoneticPr
+element x:phoneticPr
+attr x:phoneticPr fontId KEEP_INT 0..4294967295   # x:ST_FontId
+attr x:phoneticPr type KEEP_ENUM sml.x.ST_PhoneticType   # x:ST_PhoneticType
+attr x:phoneticPr alignment KEEP_ENUM sml.x.ST_PhoneticAlignment   # x:ST_PhoneticAlignment
+
+# x:picture: x:CT_SheetBackgroundPicture
+element x:picture
+attr x:picture r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:pivotArea: x:CT_PivotArea
+element x:pivotArea
+attr x:pivotArea field KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:pivotArea type KEEP_ENUM sml.x.ST_PivotAreaType   # x:ST_PivotAreaType
+attr x:pivotArea dataOnly KEEP_BOOL   # xsd:boolean
+attr x:pivotArea labelOnly KEEP_BOOL   # xsd:boolean
+attr x:pivotArea grandRow KEEP_BOOL   # xsd:boolean
+attr x:pivotArea grandCol KEEP_BOOL   # xsd:boolean
+attr x:pivotArea cacheIndex KEEP_BOOL   # xsd:boolean
+attr x:pivotArea outline KEEP_BOOL   # xsd:boolean
+attr x:pivotArea offset KEEP_REF cell   # x:ST_Ref
+attr x:pivotArea collapsedLevelsAreSubtotals KEEP_BOOL   # xsd:boolean
+attr x:pivotArea axis KEEP_ENUM sml.x.ST_Axis   # x:ST_Axis
+attr x:pivotArea fieldPosition KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pivotAreas: x:CT_PivotAreas
+element x:pivotAreas
+attr x:pivotAreas count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pivotCache: x:CT_PivotCache
+element x:pivotCache
+attr x:pivotCache cacheId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotCache r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:pivotCacheDefinition: x:CT_PivotCacheDefinition
+element x:pivotCacheDefinition
+attr x:pivotCacheDefinition r:id KEEP_REF rel   # r:ST_RelationshipId
+attr x:pivotCacheDefinition invalid KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition saveData KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition refreshOnLoad KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition optimizeMemory KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition enableRefresh KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition refreshedBy NAME author   # s:ST_Xstring: the name of a user (C9); one person maps to one name everywhere in the document
+attr x:pivotCacheDefinition refreshedDate DATE serial1900   # xsd:double: the date and time the cache was refreshed, as a serial date (Part 1, pivotCacheDefinition)
+attr x:pivotCacheDefinition refreshedDateIso DATE   # xsd:dateTime
+attr x:pivotCacheDefinition backgroundQuery KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition missingItemsLimit KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotCacheDefinition createdVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:pivotCacheDefinition refreshedVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:pivotCacheDefinition minRefreshableVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:pivotCacheDefinition recordCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotCacheDefinition upgradeOnRefresh KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition tupleCache KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition supportSubquery KEEP_BOOL   # xsd:boolean
+attr x:pivotCacheDefinition supportAdvancedDrill KEEP_BOOL   # xsd:boolean
+
+# x:pivotCacheRecords: x:CT_PivotCacheRecords
+element x:pivotCacheRecords
+attr x:pivotCacheRecords count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pivotCaches: x:CT_PivotCaches
+element x:pivotCaches
+
+# x:pivotField: x:CT_PivotField
+element x:pivotField
+attr x:pivotField name TEXT   # s:ST_Xstring
+attr x:pivotField axis KEEP_ENUM sml.x.ST_Axis   # x:ST_Axis
+attr x:pivotField dataField KEEP_BOOL   # xsd:boolean
+attr x:pivotField subtotalCaption TEXT   # s:ST_Xstring
+attr x:pivotField showDropDowns KEEP_BOOL   # xsd:boolean
+attr x:pivotField hiddenLevel KEEP_BOOL   # xsd:boolean
+attr x:pivotField uniqueMemberProperty TEXT   # s:ST_Xstring
+attr x:pivotField compact KEEP_BOOL   # xsd:boolean
+attr x:pivotField allDrilled KEEP_BOOL   # xsd:boolean
+attr x:pivotField numFmtId KEEP_INT 0..4294967295   # x:ST_NumFmtId
+attr x:pivotField outline KEEP_BOOL   # xsd:boolean
+attr x:pivotField subtotalTop KEEP_BOOL   # xsd:boolean
+attr x:pivotField dragToRow KEEP_BOOL   # xsd:boolean
+attr x:pivotField dragToCol KEEP_BOOL   # xsd:boolean
+attr x:pivotField multipleItemSelectionAllowed KEEP_BOOL   # xsd:boolean
+attr x:pivotField dragToPage KEEP_BOOL   # xsd:boolean
+attr x:pivotField dragToData KEEP_BOOL   # xsd:boolean
+attr x:pivotField dragOff KEEP_BOOL   # xsd:boolean
+attr x:pivotField showAll KEEP_BOOL   # xsd:boolean
+attr x:pivotField insertBlankRow KEEP_BOOL   # xsd:boolean
+attr x:pivotField serverField KEEP_BOOL   # xsd:boolean
+attr x:pivotField insertPageBreak KEEP_BOOL   # xsd:boolean
+attr x:pivotField autoShow KEEP_BOOL   # xsd:boolean
+attr x:pivotField topAutoShow KEEP_BOOL   # xsd:boolean
+attr x:pivotField hideNewItems KEEP_BOOL   # xsd:boolean
+attr x:pivotField measureFilter KEEP_BOOL   # xsd:boolean
+attr x:pivotField includeNewItemsInFilter KEEP_BOOL   # xsd:boolean
+attr x:pivotField itemPageCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotField sortType KEEP_ENUM sml.x.ST_FieldSortType   # x:ST_FieldSortType
+attr x:pivotField dataSourceSort KEEP_BOOL   # xsd:boolean
+attr x:pivotField nonAutoSortDefault KEEP_BOOL   # xsd:boolean
+attr x:pivotField rankBy KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotField defaultSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField sumSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField countASubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField avgSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField maxSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField minSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField productSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField countSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField stdDevSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField stdDevPSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField varSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField varPSubtotal KEEP_BOOL   # xsd:boolean
+attr x:pivotField showPropCell KEEP_BOOL   # xsd:boolean
+attr x:pivotField showPropTip KEEP_BOOL   # xsd:boolean
+attr x:pivotField showPropAsCaption KEEP_BOOL   # xsd:boolean
+attr x:pivotField defaultAttributeDrillState KEEP_BOOL   # xsd:boolean
+
+# x:pivotFields: x:CT_PivotFields
+element x:pivotFields
+attr x:pivotFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pivotHierarchies: x:CT_PivotHierarchies
+element x:pivotHierarchies
+attr x:pivotHierarchies count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:pivotHierarchy: x:CT_PivotHierarchy
+element x:pivotHierarchy
+attr x:pivotHierarchy outline KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy multipleItemSelectionAllowed KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy subtotalTop KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy showInFieldList KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy dragToRow KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy dragToCol KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy dragToPage KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy dragToData KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy dragOff KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy includeNewItemsInFilter KEEP_BOOL   # xsd:boolean
+attr x:pivotHierarchy caption TEXT   # s:ST_Xstring
+
+# x:pivotSelection: x:CT_PivotSelection
+element x:pivotSelection
+attr x:pivotSelection pane KEEP_ENUM sml.x.ST_Pane   # x:ST_Pane
+attr x:pivotSelection showHeader KEEP_BOOL   # xsd:boolean
+attr x:pivotSelection label KEEP_BOOL   # xsd:boolean
+attr x:pivotSelection data KEEP_BOOL   # xsd:boolean
+attr x:pivotSelection extendable KEEP_BOOL   # xsd:boolean
+attr x:pivotSelection count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection axis KEEP_ENUM sml.x.ST_Axis   # x:ST_Axis
+attr x:pivotSelection dimension KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection start KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection min KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection max KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection activeRow KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection activeCol KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection previousRow KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection previousCol KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection click KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotSelection r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:pivotTableDefinition: x:CT_pivotTableDefinition
+element x:pivotTableDefinition
+attr x:pivotTableDefinition name NAME pivot-table   # s:ST_Xstring: the pivot table's name (Part 1, pivotTableDefinition), unique in its sheet; slicer caches name the pivot tables they filter by it (M4-4)
+attr x:pivotTableDefinition cacheId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotTableDefinition dataOnRows KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition dataPosition KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotTableDefinition autoFormatId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotTableDefinition applyNumberFormats KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition applyBorderFormats KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition applyFontFormats KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition applyPatternFormats KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition applyAlignmentFormats KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition applyWidthHeightFormats KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition dataCaption TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition grandTotalCaption TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition errorCaption TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition showError KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition missingCaption TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition showMissing KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition pageStyle TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition pivotTableStyle STYLE_ID table-style   # s:ST_Xstring: a table or pivot style's name: kept when it is a predefined style that no custom tableStyle of the workbook redefines, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:pivotTableDefinition vacatedStyle TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition tag TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition updatedVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:pivotTableDefinition minRefreshableVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:pivotTableDefinition asteriskTotals KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showItems KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition editData KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition disableFieldList KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showCalcMbrs KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition visualTotals KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showMultipleLabel KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showDataDropDown KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showDrill KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition printDrill KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showMemberPropertyTips KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showDataTips KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition enableWizard KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition enableDrill KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition enableFieldProperties KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition preserveFormatting KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition useAutoFormatting KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition pageWrap KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotTableDefinition pageOverThenDown KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition subtotalHiddenItems KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition rowGrandTotals KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition colGrandTotals KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition fieldPrintTitles KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition itemPrintTitles KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition mergeItem KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showDropZones KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition createdVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:pivotTableDefinition indent KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotTableDefinition showEmptyRow KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showEmptyCol KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition showHeaders KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition compact KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition outline KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition outlineData KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition compactData KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition published KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition gridDropZones KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition immersive KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition multipleFieldFilters KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition chartFormat KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:pivotTableDefinition rowHeaderCaption TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition colHeaderCaption TEXT   # s:ST_Xstring
+attr x:pivotTableDefinition fieldListSortAscending KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition mdxSubqueries KEEP_BOOL   # xsd:boolean
+attr x:pivotTableDefinition customListSort KEEP_BOOL   # xsd:boolean
+
+# x:pivotTableStyleInfo: x:CT_PivotTableStyle
+element x:pivotTableStyleInfo
+attr x:pivotTableStyleInfo name STYLE_ID table-style   # s:ST_Xstring: a table or pivot style's name: kept when it is a predefined style that no custom tableStyle of the workbook redefines, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:pivotTableStyleInfo showRowHeaders KEEP_BOOL   # xsd:boolean
+attr x:pivotTableStyleInfo showColHeaders KEEP_BOOL   # xsd:boolean
+attr x:pivotTableStyleInfo showRowStripes KEEP_BOOL   # xsd:boolean
+attr x:pivotTableStyleInfo showColStripes KEEP_BOOL   # xsd:boolean
+attr x:pivotTableStyleInfo showLastColumn KEEP_BOOL   # xsd:boolean
+
+# x:printOptions: x:CT_PrintOptions
+element x:printOptions
+attr x:printOptions horizontalCentered KEEP_BOOL   # xsd:boolean
+attr x:printOptions verticalCentered KEEP_BOOL   # xsd:boolean
+attr x:printOptions headings KEEP_BOOL   # xsd:boolean
+attr x:printOptions gridLines KEEP_BOOL   # xsd:boolean
+attr x:printOptions gridLinesSet KEEP_BOOL   # xsd:boolean
+
+# x:protectedRange: x:CT_ProtectedRange
+element x:protectedRange
+attr x:protectedRange password IDENT hex   # x:ST_UnsignedShortHex
+attr x:protectedRange sqref KEEP_REF cells   # x:ST_Sqref
+attr x:protectedRange name TEXT   # s:ST_Xstring
+attr x:protectedRange securityDescriptor TEXT   # xsd:string
+attr x:protectedRange algorithmName KEEP_ENUM sml.hash-algorithm   # s:ST_Xstring: the hash algorithm of a password (Part 1, 18.2.29; the names that clause lists)
+attr x:protectedRange hashValue BASE64   # xsd:base64Binary
+attr x:protectedRange saltValue BASE64   # xsd:base64Binary
+attr x:protectedRange spinCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:protectedRanges: x:CT_ProtectedRanges
+element x:protectedRanges
+
+# x:protection: x:CT_CellProtection
+element x:protection
+attr x:protection locked KEEP_BOOL   # xsd:boolean
+attr x:protection hidden KEEP_BOOL   # xsd:boolean
+
+# x:query: x:CT_Query
+element x:query
+attr x:query mdx TEXT   # s:ST_Xstring
+
+# x:queryCache: x:CT_QueryCache
+element x:queryCache
+attr x:queryCache count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:queryTable: x:CT_QueryTable
+element x:queryTable
+attr x:queryTable name NAME defined-name   # s:ST_Xstring: Excel names the defined name over a query table's range after the query table (Part 1, queryTable), so both map alike (M4-4)
+attr x:queryTable headers KEEP_BOOL   # xsd:boolean
+attr x:queryTable rowNumbers KEEP_BOOL   # xsd:boolean
+attr x:queryTable disableRefresh KEEP_BOOL   # xsd:boolean
+attr x:queryTable backgroundRefresh KEEP_BOOL   # xsd:boolean
+attr x:queryTable firstBackgroundRefresh KEEP_BOOL   # xsd:boolean
+attr x:queryTable refreshOnLoad KEEP_BOOL   # xsd:boolean
+attr x:queryTable growShrinkType KEEP_ENUM sml.x.ST_GrowShrinkType   # x:ST_GrowShrinkType
+attr x:queryTable fillFormulas KEEP_BOOL   # xsd:boolean
+attr x:queryTable removeDataOnSave KEEP_BOOL   # xsd:boolean
+attr x:queryTable disableEdit KEEP_BOOL   # xsd:boolean
+attr x:queryTable preserveFormatting KEEP_BOOL   # xsd:boolean
+attr x:queryTable adjustColumnWidth KEEP_BOOL   # xsd:boolean
+attr x:queryTable intermediate KEEP_BOOL   # xsd:boolean
+attr x:queryTable connectionId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:queryTable autoFormatId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:queryTable applyNumberFormats KEEP_BOOL   # xsd:boolean
+attr x:queryTable applyBorderFormats KEEP_BOOL   # xsd:boolean
+attr x:queryTable applyFontFormats KEEP_BOOL   # xsd:boolean
+attr x:queryTable applyPatternFormats KEEP_BOOL   # xsd:boolean
+attr x:queryTable applyAlignmentFormats KEEP_BOOL   # xsd:boolean
+attr x:queryTable applyWidthHeightFormats KEEP_BOOL   # xsd:boolean
+
+# x:queryTableDeletedFields: x:CT_QueryTableDeletedFields
+element x:queryTableDeletedFields
+attr x:queryTableDeletedFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:queryTableField: x:CT_QueryTableField
+element x:queryTableField
+attr x:queryTableField id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:queryTableField name TEXT   # s:ST_Xstring
+attr x:queryTableField dataBound KEEP_BOOL   # xsd:boolean
+attr x:queryTableField rowNumbers KEEP_BOOL   # xsd:boolean
+attr x:queryTableField fillFormulas KEEP_BOOL   # xsd:boolean
+attr x:queryTableField clipped KEEP_BOOL   # xsd:boolean
+attr x:queryTableField tableColumnId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:queryTableFields: x:CT_QueryTableFields
+element x:queryTableFields
+attr x:queryTableFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:queryTableRefresh: x:CT_QueryTableRefresh
+element x:queryTableRefresh
+attr x:queryTableRefresh preserveSortFilterLayout KEEP_BOOL   # xsd:boolean
+attr x:queryTableRefresh fieldIdWrapped KEEP_BOOL   # xsd:boolean
+attr x:queryTableRefresh headersInLastRefresh KEEP_BOOL   # xsd:boolean
+attr x:queryTableRefresh minimumVersion KEEP_INT 0..255   # xsd:unsignedByte
+attr x:queryTableRefresh nextId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:queryTableRefresh unboundColumnsLeft KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:queryTableRefresh unboundColumnsRight KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:r: x:CT_RElt, x:CT_Record
+element x:r
+
+# x:rFont: x:CT_FontName
+element x:rFont
+attr x:rFont val KEEP_FONT   # s:ST_Xstring: a font name (decision 8, D9)
+
+# x:rPh: x:CT_PhoneticRun
+element x:rPh
+attr x:rPh sb KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rPh eb KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rPr: x:CT_RPrElt
+element x:rPr
+
+# x:raf: x:CT_RevisionAutoFormatting
+element x:raf
+attr x:raf sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:raf autoFormatId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:raf applyNumberFormats KEEP_BOOL   # xsd:boolean
+attr x:raf applyBorderFormats KEEP_BOOL   # xsd:boolean
+attr x:raf applyFontFormats KEEP_BOOL   # xsd:boolean
+attr x:raf applyPatternFormats KEEP_BOOL   # xsd:boolean
+attr x:raf applyAlignmentFormats KEEP_BOOL   # xsd:boolean
+attr x:raf applyWidthHeightFormats KEEP_BOOL   # xsd:boolean
+attr x:raf ref KEEP_REF cell   # x:ST_Ref
+
+# x:rangePr: x:CT_RangePr
+element x:rangePr
+attr x:rangePr autoStart KEEP_BOOL   # xsd:boolean
+attr x:rangePr autoEnd KEEP_BOOL   # xsd:boolean
+attr x:rangePr groupBy KEEP_ENUM sml.x.ST_GroupBy   # x:ST_GroupBy
+attr x:rangePr startNum NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:rangePr endNum NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:rangePr startDate DATE   # xsd:dateTime
+attr x:rangePr endDate DATE   # xsd:dateTime
+attr x:rangePr groupInterval NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+
+# x:rangeSet: x:CT_RangeSet
+element x:rangeSet
+attr x:rangeSet i1 KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rangeSet i2 KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rangeSet i3 KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rangeSet i4 KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rangeSet ref KEEP_REF cell   # x:ST_Ref
+attr x:rangeSet name FORMULA   # s:ST_Xstring: the defined name a consolidation range reads (Part 1, rangeSet), mapped as a formula naming it does (M4-4)
+attr x:rangeSet sheet NAME sheet   # s:ST_Xstring: the name of a sheet a consolidation range reads (Part 1, rangeSet)
+attr x:rangeSet r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:rangeSets: x:CT_RangeSets
+element x:rangeSets
+attr x:rangeSets count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rc: x:CT_MetadataRecord
+element x:rc
+attr x:rc t KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rc v KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rcc: x:CT_RevisionCellChange
+element x:rcc
+attr x:rcc rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rcc ua KEEP_BOOL   # xsd:boolean
+attr x:rcc ra KEEP_BOOL   # xsd:boolean
+attr x:rcc sId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rcc odxf KEEP_BOOL   # xsd:boolean
+attr x:rcc xfDxf KEEP_BOOL   # xsd:boolean
+attr x:rcc s KEEP_BOOL   # xsd:boolean
+attr x:rcc dxf KEEP_BOOL   # xsd:boolean
+attr x:rcc numFmtId KEEP_INT 0..4294967295   # x:ST_NumFmtId
+attr x:rcc quotePrefix KEEP_BOOL   # xsd:boolean
+attr x:rcc oldQuotePrefix KEEP_BOOL   # xsd:boolean
+attr x:rcc ph KEEP_BOOL   # xsd:boolean
+attr x:rcc oldPh KEEP_BOOL   # xsd:boolean
+attr x:rcc endOfListFormulaUpdate KEEP_BOOL   # xsd:boolean
+
+# x:rcft: x:CT_RevisionConflict
+element x:rcft
+attr x:rcft rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rcft ua KEEP_BOOL   # xsd:boolean
+attr x:rcft ra KEEP_BOOL   # xsd:boolean
+attr x:rcft sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rcmt: x:CT_RevisionComment
+element x:rcmt
+attr x:rcmt sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rcmt cell KEEP_REF cell   # x:ST_CellRef
+attr x:rcmt guid IDENT guid   # s:ST_Guid
+attr x:rcmt action KEEP_ENUM sml.x.ST_RevisionAction   # x:ST_RevisionAction
+attr x:rcmt alwaysShow KEEP_BOOL   # xsd:boolean
+attr x:rcmt old KEEP_BOOL   # xsd:boolean
+attr x:rcmt hiddenRow KEEP_BOOL   # xsd:boolean
+attr x:rcmt hiddenColumn KEEP_BOOL   # xsd:boolean
+attr x:rcmt author NAME author   # s:ST_Xstring: the name of a user (C9); one person maps to one name everywhere in the document
+attr x:rcmt oldLength KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rcmt newLength KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rcv: x:CT_RevisionCustomView
+element x:rcv
+attr x:rcv guid IDENT guid   # s:ST_Guid
+attr x:rcv action KEEP_ENUM sml.x.ST_RevisionAction   # x:ST_RevisionAction
+
+# x:rdn: x:CT_RevisionDefinedName
+element x:rdn
+attr x:rdn rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rdn ua KEEP_BOOL   # xsd:boolean
+attr x:rdn ra KEEP_BOOL   # xsd:boolean
+attr x:rdn localSheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rdn customView KEEP_BOOL   # xsd:boolean
+attr x:rdn name NAME defined-name   # s:ST_Xstring: a defined name (Part 1, definedName); M4-2 builds its uses in formulas and keeps the _xlnm. names
+attr x:rdn function KEEP_BOOL   # xsd:boolean
+attr x:rdn oldFunction KEEP_BOOL   # xsd:boolean
+attr x:rdn functionGroupId KEEP_INT 0..255   # xsd:unsignedByte
+attr x:rdn oldFunctionGroupId KEEP_INT 0..255   # xsd:unsignedByte
+attr x:rdn shortcutKey KEEP_INT 0..255   # xsd:unsignedByte
+attr x:rdn oldShortcutKey KEEP_INT 0..255   # xsd:unsignedByte
+attr x:rdn hidden KEEP_BOOL   # xsd:boolean
+attr x:rdn oldHidden KEEP_BOOL   # xsd:boolean
+attr x:rdn customMenu TEXT   # s:ST_Xstring
+attr x:rdn oldCustomMenu TEXT   # s:ST_Xstring
+attr x:rdn description TEXT   # s:ST_Xstring
+attr x:rdn oldDescription TEXT   # s:ST_Xstring
+attr x:rdn help TEXT   # s:ST_Xstring
+attr x:rdn oldHelp TEXT   # s:ST_Xstring
+attr x:rdn statusBar TEXT   # s:ST_Xstring
+attr x:rdn oldStatusBar TEXT   # s:ST_Xstring
+attr x:rdn comment TEXT   # s:ST_Xstring
+attr x:rdn oldComment TEXT   # s:ST_Xstring
+
+# x:reference: x:CT_PivotAreaReference
+element x:reference
+attr x:reference field KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:reference count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:reference selected KEEP_BOOL   # xsd:boolean
+attr x:reference byPosition KEEP_BOOL   # xsd:boolean
+attr x:reference relative KEEP_BOOL   # xsd:boolean
+attr x:reference defaultSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference sumSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference countASubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference avgSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference maxSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference minSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference productSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference countSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference stdDevSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference stdDevPSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference varSubtotal KEEP_BOOL   # xsd:boolean
+attr x:reference varPSubtotal KEEP_BOOL   # xsd:boolean
+
+# x:references: x:CT_PivotAreaReferences
+element x:references
+attr x:references count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:reviewed: x:CT_Reviewed
+element x:reviewed
+attr x:reviewed rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:reviewedList: x:CT_ReviewedRevisions
+element x:reviewedList
+attr x:reviewedList count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:revisions: x:CT_Revisions
+element x:revisions
+
+# x:rfmt: x:CT_RevisionFormatting
+element x:rfmt
+attr x:rfmt sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rfmt xfDxf KEEP_BOOL   # xsd:boolean
+attr x:rfmt s KEEP_BOOL   # xsd:boolean
+attr x:rfmt sqref KEEP_REF cells   # x:ST_Sqref
+attr x:rfmt start KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rfmt length KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rgbColor: x:CT_RgbColor
+element x:rgbColor
+attr x:rgbColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex
+
+# x:right: x:CT_BorderPr
+element x:right
+attr x:right style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:ris: x:CT_RevisionInsertSheet
+element x:ris
+attr x:ris rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:ris ua KEEP_BOOL   # xsd:boolean
+attr x:ris ra KEEP_BOOL   # xsd:boolean
+attr x:ris sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:ris name TEXT   # s:ST_Xstring
+attr x:ris sheetPosition KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rm: x:CT_RevisionMove
+element x:rm
+attr x:rm rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rm ua KEEP_BOOL   # xsd:boolean
+attr x:rm ra KEEP_BOOL   # xsd:boolean
+attr x:rm sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rm source KEEP_REF cell   # x:ST_Ref
+attr x:rm destination KEEP_REF cell   # x:ST_Ref
+attr x:rm sourceSheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:row: x:CT_ExternalRow, x:CT_Row
+element x:row
+attr x:row r KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:row spans KEEP_REF cells   # x:ST_CellSpans
+attr x:row s KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:row customFormat KEEP_BOOL   # xsd:boolean
+attr x:row ht KEEP_MEASURE   # xsd:double
+attr x:row hidden KEEP_BOOL   # xsd:boolean
+attr x:row customHeight KEEP_BOOL   # xsd:boolean
+attr x:row outlineLevel KEEP_INT 0..255   # xsd:unsignedByte
+attr x:row collapsed KEEP_BOOL   # xsd:boolean
+attr x:row thickTop KEEP_BOOL   # xsd:boolean
+attr x:row thickBot KEEP_BOOL   # xsd:boolean
+attr x:row ph KEEP_BOOL   # xsd:boolean
+
+# x:rowBreaks: x:CT_PageBreak
+element x:rowBreaks
+attr x:rowBreaks count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rowBreaks manualBreakCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rowFields: x:CT_RowFields
+element x:rowFields
+attr x:rowFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rowHierarchiesUsage: x:CT_RowHierarchiesUsage
+element x:rowHierarchiesUsage
+attr x:rowHierarchiesUsage count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rowHierarchyUsage: x:CT_HierarchyUsage
+element x:rowHierarchyUsage
+attr x:rowHierarchyUsage hierarchyUsage KEEP_INT -2147483648..2147483647   # xsd:int
+
+# x:rowItems: x:CT_rowItems
+element x:rowItems
+attr x:rowItems count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rqt: x:CT_RevisionQueryTableField
+element x:rqt
+attr x:rqt sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rqt ref KEEP_REF cell   # x:ST_Ref
+attr x:rqt fieldId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:rrc: x:CT_RevisionRowColumn
+element x:rrc
+attr x:rrc rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rrc ua KEEP_BOOL   # xsd:boolean
+attr x:rrc ra KEEP_BOOL   # xsd:boolean
+attr x:rrc sId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rrc eol KEEP_BOOL   # xsd:boolean
+attr x:rrc ref KEEP_REF cell   # x:ST_Ref
+attr x:rrc action KEEP_ENUM sml.x.ST_rwColActionType   # x:ST_rwColActionType
+attr x:rrc edge KEEP_BOOL   # xsd:boolean
+
+# x:rsnm: x:CT_RevisionSheetRename
+element x:rsnm
+attr x:rsnm rId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rsnm ua KEEP_BOOL   # xsd:boolean
+attr x:rsnm ra KEEP_BOOL   # xsd:boolean
+attr x:rsnm sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:rsnm oldName NAME sheet   # s:ST_Xstring: a sheet's name before a revision renamed it (Part 1, rsnm)
+attr x:rsnm newName NAME sheet   # s:ST_Xstring: a sheet's name after a revision renamed it (Part 1, rsnm)
+
+# x:s: x:CT_String, x:CT_XStringElement
+element x:s
+attr x:s v TEXT   # s:ST_Xstring
+attr x:s u KEEP_BOOL   # xsd:boolean
+attr x:s f KEEP_BOOL   # xsd:boolean
+attr x:s c TEXT   # s:ST_Xstring
+attr x:s cp KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:s in KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:s bc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:s fc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:s i KEEP_BOOL   # xsd:boolean
+attr x:s un KEEP_BOOL   # xsd:boolean
+attr x:s st KEEP_BOOL   # xsd:boolean
+attr x:s b KEEP_BOOL   # xsd:boolean
+
+# x:scenario: x:CT_Scenario
+element x:scenario
+attr x:scenario name TEXT   # s:ST_Xstring
+attr x:scenario locked KEEP_BOOL   # xsd:boolean
+attr x:scenario hidden KEEP_BOOL   # xsd:boolean
+attr x:scenario count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:scenario user NAME author   # s:ST_Xstring: the name of a user (C9); one person maps to one name everywhere in the document
+attr x:scenario comment TEXT   # s:ST_Xstring
+
+# x:scenarios: x:CT_Scenarios
+element x:scenarios
+attr x:scenarios current KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:scenarios show KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:scenarios sqref KEEP_REF cells   # x:ST_Sqref
+
+# x:scheme: x:CT_FontScheme
+element x:scheme
+attr x:scheme val KEEP_ENUM sml.x.ST_FontScheme   # x:ST_FontScheme
+
+# x:securityDescriptor: xsd:string
+element x:securityDescriptor TEXT   # xsd:string
+
+# x:selection: x:CT_Selection
+element x:selection
+attr x:selection pane KEEP_ENUM sml.x.ST_Pane   # x:ST_Pane
+attr x:selection activeCell KEEP_REF cell   # x:ST_CellRef
+attr x:selection activeCellId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:selection sqref KEEP_REF cells   # x:ST_Sqref
+
+# x:serverFormat: x:CT_ServerFormat
+element x:serverFormat
+attr x:serverFormat culture TEXT   # s:ST_Xstring
+attr x:serverFormat format NUMFMT   # s:ST_Xstring: a number format of an OLAP server (Part 1, serverFormat; built in M4-3)
+
+# x:serverFormats: x:CT_ServerFormats
+element x:serverFormats
+attr x:serverFormats count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:set: x:CT_Set
+element x:set
+attr x:set count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:set maxRank KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:set setDefinition TEXT   # s:ST_Xstring
+attr x:set sortType KEEP_ENUM sml.x.ST_SortType   # x:ST_SortType
+attr x:set queryFailed KEEP_BOOL   # xsd:boolean
+
+# x:sets: x:CT_Sets
+element x:sets
+attr x:sets count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:shadow: x:CT_BooleanProperty
+element x:shadow
+attr x:shadow val KEEP_BOOL   # xsd:boolean
+
+# x:sharedItems: x:CT_SharedItems
+element x:sharedItems
+attr x:sharedItems containsSemiMixedTypes KEEP_BOOL   # xsd:boolean
+attr x:sharedItems containsNonDate KEEP_BOOL   # xsd:boolean
+attr x:sharedItems containsDate KEEP_BOOL   # xsd:boolean
+attr x:sharedItems containsString KEEP_BOOL   # xsd:boolean
+attr x:sharedItems containsBlank KEEP_BOOL   # xsd:boolean
+attr x:sharedItems containsMixedTypes KEEP_BOOL   # xsd:boolean
+attr x:sharedItems containsNumber KEEP_BOOL   # xsd:boolean
+attr x:sharedItems containsInteger KEEP_BOOL   # xsd:boolean
+attr x:sharedItems minValue NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:sharedItems maxValue NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+attr x:sharedItems minDate DATE   # xsd:dateTime
+attr x:sharedItems maxDate DATE   # xsd:dateTime
+attr x:sharedItems count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sharedItems longText KEEP_BOOL   # xsd:boolean
+
+# x:sheet: x:CT_Sheet
+element x:sheet
+attr x:sheet name NAME sheet   # s:ST_Xstring: a sheet name (Part 1, sheet); the same name maps the same wherever a sheet is named
+attr x:sheet sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheet state KEEP_ENUM sml.x.ST_SheetState   # x:ST_SheetState
+attr x:sheet r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:sheetCalcPr: x:CT_SheetCalcPr
+element x:sheetCalcPr
+attr x:sheetCalcPr fullCalcOnLoad KEEP_BOOL   # xsd:boolean
+
+# x:sheetData: x:CT_ExternalSheetData, x:CT_SheetData
+element x:sheetData
+attr x:sheetData sheetId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetData refreshError KEEP_BOOL   # xsd:boolean
+
+# x:sheetDataSet: x:CT_ExternalSheetDataSet
+element x:sheetDataSet
+
+# x:sheetFormatPr: x:CT_SheetFormatPr
+element x:sheetFormatPr
+attr x:sheetFormatPr baseColWidth KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetFormatPr defaultColWidth KEEP_MEASURE chars   # xsd:double: a column width in characters (Part 1, col and sheetFormatPr); Excel writes it in steps of 1/256, up to 255
+attr x:sheetFormatPr defaultRowHeight KEEP_MEASURE   # xsd:double
+attr x:sheetFormatPr customHeight KEEP_BOOL   # xsd:boolean
+attr x:sheetFormatPr zeroHeight KEEP_BOOL   # xsd:boolean
+attr x:sheetFormatPr thickTop KEEP_BOOL   # xsd:boolean
+attr x:sheetFormatPr thickBottom KEEP_BOOL   # xsd:boolean
+attr x:sheetFormatPr outlineLevelRow KEEP_INT 0..255   # xsd:unsignedByte
+attr x:sheetFormatPr outlineLevelCol KEEP_INT 0..255   # xsd:unsignedByte
+
+# x:sheetId: x:CT_SheetId
+element x:sheetId
+attr x:sheetId val KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:sheetIdMap: x:CT_SheetIdMap
+element x:sheetIdMap
+attr x:sheetIdMap count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:sheetName: x:CT_ExternalSheetName
+element x:sheetName
+attr x:sheetName val NAME sheet   # s:ST_Xstring: the name of a sheet of an external workbook (Part 1, sheetName)
+
+# x:sheetNames: x:CT_ExternalSheetNames
+element x:sheetNames
+
+# x:sheetPr: x:CT_ChartsheetPr, x:CT_SheetPr
+element x:sheetPr
+attr x:sheetPr published KEEP_BOOL   # xsd:boolean
+attr x:sheetPr codeName TEXT   # xsd:string
+attr x:sheetPr syncHorizontal KEEP_BOOL   # xsd:boolean
+attr x:sheetPr syncVertical KEEP_BOOL   # xsd:boolean
+attr x:sheetPr syncRef KEEP_REF cell   # x:ST_Ref
+attr x:sheetPr transitionEvaluation KEEP_BOOL   # xsd:boolean
+attr x:sheetPr transitionEntry KEEP_BOOL   # xsd:boolean
+attr x:sheetPr filterMode KEEP_BOOL   # xsd:boolean
+attr x:sheetPr enableFormatConditionsCalculation KEEP_BOOL   # xsd:boolean
+
+# x:sheetProtection: x:CT_ChartsheetProtection, x:CT_SheetProtection
+element x:sheetProtection
+attr x:sheetProtection password IDENT hex   # x:ST_UnsignedShortHex
+attr x:sheetProtection algorithmName KEEP_ENUM sml.hash-algorithm   # s:ST_Xstring: the hash algorithm of a password (Part 1, 18.2.29; the names that clause lists)
+attr x:sheetProtection hashValue BASE64   # xsd:base64Binary
+attr x:sheetProtection saltValue BASE64   # xsd:base64Binary
+attr x:sheetProtection spinCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetProtection content KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection objects KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection sheet KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection scenarios KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection formatCells KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection formatColumns KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection formatRows KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection insertColumns KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection insertRows KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection insertHyperlinks KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection deleteColumns KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection deleteRows KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection selectLockedCells KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection sort KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection autoFilter KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection pivotTables KEEP_BOOL   # xsd:boolean
+attr x:sheetProtection selectUnlockedCells KEEP_BOOL   # xsd:boolean
+
+# x:sheetView: x:CT_ChartsheetView, x:CT_SheetView
+element x:sheetView
+attr x:sheetView tabSelected KEEP_BOOL   # xsd:boolean
+attr x:sheetView zoomScale KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetView workbookViewId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetView zoomToFit KEEP_BOOL   # xsd:boolean
+attr x:sheetView windowProtection KEEP_BOOL   # xsd:boolean
+attr x:sheetView showFormulas KEEP_BOOL   # xsd:boolean
+attr x:sheetView showGridLines KEEP_BOOL   # xsd:boolean
+attr x:sheetView showRowColHeaders KEEP_BOOL   # xsd:boolean
+attr x:sheetView showZeros KEEP_BOOL   # xsd:boolean
+attr x:sheetView rightToLeft KEEP_BOOL   # xsd:boolean
+attr x:sheetView showRuler KEEP_BOOL   # xsd:boolean
+attr x:sheetView showOutlineSymbols KEEP_BOOL   # xsd:boolean
+attr x:sheetView defaultGridColor KEEP_BOOL   # xsd:boolean
+attr x:sheetView showWhiteSpace KEEP_BOOL   # xsd:boolean
+attr x:sheetView view KEEP_ENUM sml.x.ST_SheetViewType   # x:ST_SheetViewType
+attr x:sheetView topLeftCell KEEP_REF cell   # x:ST_CellRef
+attr x:sheetView colorId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetView zoomScaleNormal KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetView zoomScaleSheetLayoutView KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sheetView zoomScalePageLayoutView KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:sheetViews: x:CT_ChartsheetViews, x:CT_SheetViews
+element x:sheetViews
+
+# x:sheets: x:CT_Sheets
+element x:sheets
+
+# x:si: x:CT_Rst
+element x:si
+
+# x:singleXmlCell: x:CT_SingleXmlCell
+element x:singleXmlCell
+attr x:singleXmlCell id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:singleXmlCell r KEEP_REF cell   # x:ST_CellRef
+attr x:singleXmlCell connectionId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:singleXmlCells: x:CT_SingleXmlCells
+element x:singleXmlCells
+
+# x:smartTagPr: x:CT_SmartTagPr
+element x:smartTagPr
+attr x:smartTagPr embed KEEP_BOOL   # xsd:boolean
+attr x:smartTagPr show KEEP_ENUM sml.x.ST_SmartTagShow   # x:ST_SmartTagShow
+
+# x:smartTagType: x:CT_SmartTagType
+element x:smartTagType
+attr x:smartTagType namespaceUri TEXT   # s:ST_Xstring
+attr x:smartTagType name TEXT   # s:ST_Xstring
+attr x:smartTagType url URL   # s:ST_Xstring: a URL (C3)
+
+# x:smartTagTypes: x:CT_SmartTagTypes
+element x:smartTagTypes
+
+# x:smartTags: x:CT_SmartTags
+element x:smartTags
+
+# x:sortByTuple: x:CT_Tuples
+element x:sortByTuple
+attr x:sortByTuple c KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:sortCondition: x:CT_SortCondition
+element x:sortCondition
+attr x:sortCondition descending KEEP_BOOL   # xsd:boolean
+attr x:sortCondition sortBy KEEP_ENUM sml.x.ST_SortBy   # x:ST_SortBy
+attr x:sortCondition ref KEEP_REF cell   # x:ST_Ref
+attr x:sortCondition customList TEXT   # s:ST_Xstring
+attr x:sortCondition dxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:sortCondition iconSet KEEP_ENUM sml.x.ST_IconSetType   # x:ST_IconSetType
+attr x:sortCondition iconId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:sortState: x:CT_SortState
+element x:sortState
+attr x:sortState columnSort KEEP_BOOL   # xsd:boolean
+attr x:sortState caseSensitive KEEP_BOOL   # xsd:boolean
+attr x:sortState sortMethod KEEP_ENUM sml.x.ST_SortMethod   # x:ST_SortMethod
+attr x:sortState ref KEEP_REF cell   # x:ST_Ref
+
+# x:sst: x:CT_Sst
+element x:sst
+attr x:sst count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:sst uniqueCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:start: x:CT_BorderPr
+element x:start
+attr x:start style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:stop: x:CT_GradientStop
+element x:stop
+attr x:stop position KEEP_MEASURE   # xsd:double
+
+# x:stp: s:ST_Xstring
+element x:stp TEXT   # s:ST_Xstring
+
+# x:strike: x:CT_BooleanProperty
+element x:strike
+attr x:strike val KEEP_BOOL   # xsd:boolean
+
+# x:styleSheet: x:CT_Stylesheet
+element x:styleSheet
+
+# x:sz: x:CT_FontSize
+element x:sz
+attr x:sz val KEEP_MEASURE   # xsd:double
+
+# x:t: s:ST_Xstring, x:CT_MdxTuple; the types differ by parent, so it is declared under each parent
+element x:mdx/x:t   # x:CT_MdxTuple
+attr x:mdx/x:t c KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mdx/x:t ct TEXT   # s:ST_Xstring
+attr x:mdx/x:t si KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mdx/x:t fi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:mdx/x:t bc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:mdx/x:t fc KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:mdx/x:t i KEEP_BOOL   # xsd:boolean
+attr x:mdx/x:t u KEEP_BOOL   # xsd:boolean
+attr x:mdx/x:t st KEEP_BOOL   # xsd:boolean
+attr x:mdx/x:t b KEEP_BOOL   # xsd:boolean
+element x:rPh/x:t TEXT   # s:ST_Xstring
+element x:r/x:t TEXT   # s:ST_Xstring
+element x:is/x:t TEXT   # s:ST_Xstring
+element x:si/x:t TEXT   # s:ST_Xstring
+element x:text/x:t TEXT   # s:ST_Xstring
+
+# x:tabColor: x:CT_Color
+element x:tabColor
+attr x:tabColor auto KEEP_BOOL   # xsd:boolean
+attr x:tabColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tabColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex
+attr x:tabColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tabColor tint KEEP_MEASURE   # xsd:double
+
+# x:table: x:CT_Table
+element x:table
+attr x:table id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:table name NAME table   # s:ST_Xstring: a table's name (Part 1, table); structured references in formulas use it (M4-2, M4-3)
+attr x:table displayName NAME table   # s:ST_Xstring: a table's name (Part 1, table); structured references in formulas use it (M4-2, M4-3)
+attr x:table comment TEXT   # s:ST_Xstring
+attr x:table ref KEEP_REF cell   # x:ST_Ref
+attr x:table tableType KEEP_ENUM sml.x.ST_TableType   # x:ST_TableType
+attr x:table headerRowCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:table insertRow KEEP_BOOL   # xsd:boolean
+attr x:table insertRowShift KEEP_BOOL   # xsd:boolean
+attr x:table totalsRowCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:table totalsRowShown KEEP_BOOL   # xsd:boolean
+attr x:table published KEEP_BOOL   # xsd:boolean
+attr x:table headerRowDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:table dataDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:table totalsRowDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:table headerRowBorderDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:table tableBorderDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:table totalsRowBorderDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:table headerRowCellStyle STYLE_ID cell-style   # s:ST_Xstring: a cell style's name: kept when a cellStyle of the workbook with a builtinId has it as its built-in name, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:table dataCellStyle STYLE_ID cell-style   # s:ST_Xstring: a cell style's name: kept when a cellStyle of the workbook with a builtinId has it as its built-in name, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:table totalsRowCellStyle STYLE_ID cell-style   # s:ST_Xstring: a cell style's name: kept when a cellStyle of the workbook with a builtinId has it as its built-in name, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:table connectionId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:tableColumn: x:CT_TableColumn
+element x:tableColumn
+attr x:tableColumn id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tableColumn uniqueName TEXT   # s:ST_Xstring
+attr x:tableColumn name TEXT   # s:ST_Xstring
+attr x:tableColumn totalsRowFunction KEEP_ENUM sml.x.ST_TotalsRowFunction   # x:ST_TotalsRowFunction
+attr x:tableColumn totalsRowLabel TEXT   # s:ST_Xstring
+attr x:tableColumn queryTableFieldId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tableColumn headerRowDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:tableColumn dataDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:tableColumn totalsRowDxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+attr x:tableColumn headerRowCellStyle STYLE_ID cell-style   # s:ST_Xstring: a cell style's name: kept when a cellStyle of the workbook with a builtinId has it as its built-in name, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:tableColumn dataCellStyle STYLE_ID cell-style   # s:ST_Xstring: a cell style's name: kept when a cellStyle of the workbook with a builtinId has it as its built-in name, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:tableColumn totalsRowCellStyle STYLE_ID cell-style   # s:ST_Xstring: a cell style's name: kept when a cellStyle of the workbook with a builtinId has it as its built-in name, otherwise scrambled as a name the same way in every reference (D9, 3i)
+
+# x:tableColumns: x:CT_TableColumns
+element x:tableColumns
+attr x:tableColumns count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:tablePart: x:CT_TablePart
+element x:tablePart
+attr x:tablePart r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:tableParts: x:CT_TableParts
+element x:tableParts
+attr x:tableParts count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:tableStyle: x:CT_TableStyle
+element x:tableStyle
+attr x:tableStyle name STYLE_ID table-style   # s:ST_Xstring: a table or pivot style's name: kept when it is a predefined style that no custom tableStyle of the workbook redefines, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:tableStyle pivot KEEP_BOOL   # xsd:boolean
+attr x:tableStyle table KEEP_BOOL   # xsd:boolean
+attr x:tableStyle count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:tableStyleElement: x:CT_TableStyleElement
+element x:tableStyleElement
+attr x:tableStyleElement type KEEP_ENUM sml.x.ST_TableStyleType   # x:ST_TableStyleType
+attr x:tableStyleElement size KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tableStyleElement dxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+
+# x:tableStyleInfo: x:CT_TableStyleInfo
+element x:tableStyleInfo
+attr x:tableStyleInfo name STYLE_ID table-style   # s:ST_Xstring: a table or pivot style's name: kept when it is a predefined style that no custom tableStyle of the workbook redefines, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:tableStyleInfo showFirstColumn KEEP_BOOL   # xsd:boolean
+attr x:tableStyleInfo showLastColumn KEEP_BOOL   # xsd:boolean
+attr x:tableStyleInfo showRowStripes KEEP_BOOL   # xsd:boolean
+attr x:tableStyleInfo showColumnStripes KEEP_BOOL   # xsd:boolean
+
+# x:tableStyles: x:CT_TableStyles
+element x:tableStyles
+attr x:tableStyles count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tableStyles defaultTableStyle STYLE_ID table-style   # s:ST_Xstring: a table or pivot style's name: kept when it is a predefined style that no custom tableStyle of the workbook redefines, otherwise scrambled as a name the same way in every reference (D9, 3i)
+attr x:tableStyles defaultPivotStyle STYLE_ID table-style   # s:ST_Xstring: a table or pivot style's name: kept when it is a predefined style that no custom tableStyle of the workbook redefines, otherwise scrambled as a name the same way in every reference (D9, 3i)
+
+# x:tables: x:CT_Tables
+element x:tables
+attr x:tables count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:text: x:CT_Rst
+element x:text
+
+# x:textField: x:CT_TextField
+element x:textField
+attr x:textField type KEEP_ENUM sml.x.ST_ExternalConnectionType   # x:ST_ExternalConnectionType
+attr x:textField position KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:textFields: x:CT_TextFields
+element x:textFields
+attr x:textFields count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:textPr: x:CT_TextPr
+element x:textPr
+attr x:textPr prompt KEEP_BOOL   # xsd:boolean
+attr x:textPr fileType KEEP_ENUM sml.x.ST_FileType   # x:ST_FileType
+attr x:textPr codePage KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:textPr characterSet TEXT   # xsd:string
+attr x:textPr firstRow KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:textPr sourceFile PATH   # s:ST_Xstring: a file path (not built: exit 70)
+attr x:textPr delimited KEEP_BOOL   # xsd:boolean
+attr x:textPr decimal TEXT   # s:ST_Xstring
+attr x:textPr thousands TEXT   # s:ST_Xstring
+attr x:textPr tab KEEP_BOOL   # xsd:boolean
+attr x:textPr space KEEP_BOOL   # xsd:boolean
+attr x:textPr comma KEEP_BOOL   # xsd:boolean
+attr x:textPr semicolon KEEP_BOOL   # xsd:boolean
+attr x:textPr consecutive KEEP_BOOL   # xsd:boolean
+attr x:textPr qualifier KEEP_ENUM sml.x.ST_Qualifier   # x:ST_Qualifier
+attr x:textPr delimiter TEXT   # s:ST_Xstring
+
+# x:top: x:CT_BorderPr
+element x:top
+attr x:top style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:top10: x:CT_Top10
+element x:top10
+attr x:top10 top KEEP_BOOL   # xsd:boolean
+attr x:top10 percent KEEP_BOOL   # xsd:boolean
+attr x:top10 val KEEP_MEASURE   # xsd:double
+attr x:top10 filterVal NUMBER_DATA   # xsd:double: a value of the workbook's data, not a measure (CONTRACT 1.7 numbers)
+
+# x:totalsRowFormula: x:CT_TableFormula
+element x:totalsRowFormula FORMULA   # x:ST_Formula
+attr x:totalsRowFormula array KEEP_BOOL   # xsd:boolean
+
+# x:tp: x:CT_VolTopic
+element x:tp
+attr x:tp t KEEP_ENUM sml.x.ST_VolValueType   # x:ST_VolValueType
+
+# x:tpl: x:CT_Tuple
+element x:tpl
+attr x:tpl fld KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tpl hier KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:tpl item KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:tpls: x:CT_Tuples
+element x:tpls
+attr x:tpls c KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:tr: x:CT_VolTopicRef
+element x:tr
+attr x:tr r KEEP_REF cell   # x:ST_CellRef
+attr x:tr s KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:tupleCache: x:CT_TupleCache
+element x:tupleCache
+
+# x:u: x:CT_UnderlineProperty
+element x:u
+attr x:u val KEEP_ENUM sml.x.ST_UnderlineValues   # x:ST_UnderlineValues
+
+# x:undo: x:CT_UndoInfo
+element x:undo
+attr x:undo index KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:undo exp KEEP_ENUM sml.x.ST_FormulaExpression   # x:ST_FormulaExpression
+attr x:undo ref3D KEEP_BOOL   # xsd:boolean
+attr x:undo array KEEP_BOOL   # xsd:boolean
+attr x:undo v KEEP_BOOL   # xsd:boolean
+attr x:undo nf KEEP_BOOL   # xsd:boolean
+attr x:undo cs KEEP_BOOL   # xsd:boolean
+attr x:undo dr KEEP_REF cell   # x:ST_RefA
+attr x:undo dn TEXT   # s:ST_Xstring
+attr x:undo r KEEP_REF cell   # x:ST_CellRef
+attr x:undo sId KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:userInfo: x:CT_SharedUser
+element x:userInfo
+attr x:userInfo guid IDENT guid   # s:ST_Guid
+attr x:userInfo name NAME author   # s:ST_Xstring: the name of a user (C9); one person maps to one name everywhere in the document
+attr x:userInfo id KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:userInfo dateTime DATE   # xsd:dateTime
+
+# x:users: x:CT_Users
+element x:users
+attr x:users count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:v: s:ST_Xstring
+element x:v TEXT   # s:ST_Xstring
+
+# x:val: s:ST_Xstring
+element x:val TEXT   # s:ST_Xstring
+
+# x:value: x:CT_DdeValue
+element x:value
+attr x:value t KEEP_ENUM sml.x.ST_DdeValueType   # x:ST_DdeValueType
+
+# x:valueMetadata: x:CT_MetadataBlocks
+element x:valueMetadata
+attr x:valueMetadata count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:values: x:CT_DdeValues
+element x:values
+attr x:values rows KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:values cols KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:vertAlign: x:CT_VerticalAlignFontProperty
+element x:vertAlign
+attr x:vertAlign val KEEP_ENUM sml.s.ST_VerticalAlignRun   # s:ST_VerticalAlignRun
+
+# x:vertical: x:CT_BorderPr
+element x:vertical
+attr x:vertical style KEEP_ENUM sml.x.ST_BorderStyle   # x:ST_BorderStyle
+
+# x:volType: x:CT_VolType
+element x:volType
+attr x:volType type KEEP_ENUM sml.x.ST_VolDepType   # x:ST_VolDepType
+
+# x:volTypes: x:CT_VolTypes
+element x:volTypes
+
+# x:webPr: x:CT_WebPr
+element x:webPr
+attr x:webPr xml KEEP_BOOL   # xsd:boolean
+attr x:webPr sourceData KEEP_BOOL   # xsd:boolean
+attr x:webPr parsePre KEEP_BOOL   # xsd:boolean
+attr x:webPr consecutive KEEP_BOOL   # xsd:boolean
+attr x:webPr firstRow KEEP_BOOL   # xsd:boolean
+attr x:webPr xl97 KEEP_BOOL   # xsd:boolean
+attr x:webPr textDates KEEP_BOOL   # xsd:boolean
+attr x:webPr xl2000 KEEP_BOOL   # xsd:boolean
+attr x:webPr url URL   # s:ST_Xstring: a URL (C3)
+attr x:webPr post URL   # s:ST_Xstring: a URL (C3)
+attr x:webPr htmlTables KEEP_BOOL   # xsd:boolean
+attr x:webPr htmlFormat KEEP_ENUM sml.x.ST_HtmlFmt   # x:ST_HtmlFmt
+attr x:webPr editPage URL   # s:ST_Xstring: a URL (C3)
+
+# x:webPublishItem: x:CT_WebPublishItem
+element x:webPublishItem
+attr x:webPublishItem id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:webPublishItem divId TEXT   # s:ST_Xstring
+attr x:webPublishItem sourceType KEEP_ENUM sml.x.ST_WebSourceType   # x:ST_WebSourceType
+attr x:webPublishItem sourceRef KEEP_REF cell   # x:ST_Ref
+attr x:webPublishItem sourceObject TEXT   # s:ST_Xstring
+attr x:webPublishItem destinationFile PATH   # s:ST_Xstring: a file path (not built: exit 70)
+attr x:webPublishItem title TEXT   # s:ST_Xstring
+attr x:webPublishItem autoRepublish KEEP_BOOL   # xsd:boolean
+
+# x:webPublishItems: x:CT_WebPublishItems
+element x:webPublishItems
+attr x:webPublishItems count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:webPublishObject: x:CT_WebPublishObject
+element x:webPublishObject
+attr x:webPublishObject id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:webPublishObject divId TEXT   # s:ST_Xstring
+attr x:webPublishObject sourceObject TEXT   # s:ST_Xstring
+attr x:webPublishObject destinationFile PATH   # s:ST_Xstring: a file path (not built: exit 70)
+attr x:webPublishObject title TEXT   # s:ST_Xstring
+attr x:webPublishObject autoRepublish KEEP_BOOL   # xsd:boolean
+
+# x:webPublishObjects: x:CT_WebPublishObjects
+element x:webPublishObjects
+attr x:webPublishObjects count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:webPublishing: x:CT_WebPublishing
+element x:webPublishing
+attr x:webPublishing css KEEP_BOOL   # xsd:boolean
+attr x:webPublishing thicket KEEP_BOOL   # xsd:boolean
+attr x:webPublishing longFileNames KEEP_BOOL   # xsd:boolean
+attr x:webPublishing vml KEEP_BOOL   # xsd:boolean
+attr x:webPublishing allowPng KEEP_BOOL   # xsd:boolean
+attr x:webPublishing targetScreenSize KEEP_ENUM sml.x.ST_TargetScreenSize   # x:ST_TargetScreenSize
+attr x:webPublishing dpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:webPublishing codePage KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:webPublishing characterSet TEXT   # xsd:string
+
+# x:workbook: x:CT_Workbook
+element x:workbook
+attr x:workbook conformance KEEP_ENUM sml.s.ST_ConformanceClass   # s:ST_ConformanceClass
+
+# x:workbookPr: x:CT_WorkbookPr
+element x:workbookPr
+attr x:workbookPr date1904 KEEP_BOOL   # xsd:boolean
+attr x:workbookPr dateCompatibility KEEP_BOOL   # xsd:boolean: whether dates before 1900-03-01 follow the 1900 leap-year rule; CT_WorkbookPr of ISO/IEC 29500-1:2016 transitional (18.2.28), which LibreOffice writes (M4-4)
+attr x:workbookPr showObjects KEEP_ENUM sml.x.ST_Objects   # x:ST_Objects
+attr x:workbookPr showBorderUnselectedTables KEEP_BOOL   # xsd:boolean
+attr x:workbookPr filterPrivacy KEEP_BOOL   # xsd:boolean
+attr x:workbookPr promptedSolutions KEEP_BOOL   # xsd:boolean
+attr x:workbookPr showInkAnnotation KEEP_BOOL   # xsd:boolean
+attr x:workbookPr backupFile KEEP_BOOL   # xsd:boolean
+attr x:workbookPr saveExternalLinkValues KEEP_BOOL   # xsd:boolean
+attr x:workbookPr updateLinks KEEP_ENUM sml.x.ST_UpdateLinks   # x:ST_UpdateLinks
+attr x:workbookPr codeName TEXT   # xsd:string
+attr x:workbookPr hidePivotFieldList KEEP_BOOL   # xsd:boolean
+attr x:workbookPr showPivotChartFilter KEEP_BOOL   # xsd:boolean
+attr x:workbookPr allowRefreshQuery KEEP_BOOL   # xsd:boolean
+attr x:workbookPr publishItems KEEP_BOOL   # xsd:boolean
+attr x:workbookPr checkCompatibility KEEP_BOOL   # xsd:boolean
+attr x:workbookPr autoCompressPictures KEEP_BOOL   # xsd:boolean
+attr x:workbookPr refreshAllConnections KEEP_BOOL   # xsd:boolean
+attr x:workbookPr defaultThemeVersion KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:workbookProtection: x:CT_WorkbookProtection
+element x:workbookProtection
+attr x:workbookProtection workbookPassword IDENT hex   # x:ST_UnsignedShortHex
+attr x:workbookProtection workbookPasswordCharacterSet TEXT   # xsd:string
+attr x:workbookProtection revisionsPassword IDENT hex   # x:ST_UnsignedShortHex
+attr x:workbookProtection revisionsPasswordCharacterSet TEXT   # xsd:string
+attr x:workbookProtection lockStructure KEEP_BOOL   # xsd:boolean
+attr x:workbookProtection lockWindows KEEP_BOOL   # xsd:boolean
+attr x:workbookProtection lockRevision KEEP_BOOL   # xsd:boolean
+attr x:workbookProtection revisionsAlgorithmName KEEP_ENUM sml.hash-algorithm   # s:ST_Xstring: the hash algorithm of a password (Part 1, 18.2.29; the names that clause lists)
+attr x:workbookProtection revisionsHashValue BASE64   # xsd:base64Binary
+attr x:workbookProtection revisionsSaltValue BASE64   # xsd:base64Binary
+attr x:workbookProtection revisionsSpinCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:workbookProtection workbookAlgorithmName KEEP_ENUM sml.hash-algorithm   # s:ST_Xstring: the hash algorithm of a password (Part 1, 18.2.29; the names that clause lists)
+attr x:workbookProtection workbookHashValue BASE64   # xsd:base64Binary
+attr x:workbookProtection workbookSaltValue BASE64   # xsd:base64Binary
+attr x:workbookProtection workbookSpinCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:workbookView: x:CT_BookView
+element x:workbookView
+attr x:workbookView visibility KEEP_ENUM sml.x.ST_Visibility   # x:ST_Visibility
+attr x:workbookView minimized KEEP_BOOL   # xsd:boolean
+attr x:workbookView showHorizontalScroll KEEP_BOOL   # xsd:boolean
+attr x:workbookView showVerticalScroll KEEP_BOOL   # xsd:boolean
+attr x:workbookView showSheetTabs KEEP_BOOL   # xsd:boolean
+attr x:workbookView xWindow KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:workbookView yWindow KEEP_INT -2147483648..2147483647   # xsd:int
+attr x:workbookView windowWidth KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:workbookView windowHeight KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:workbookView tabRatio KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:workbookView firstSheet KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:workbookView activeTab KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:workbookView autoFilterDateGrouping KEEP_BOOL   # xsd:boolean
+
+# x:worksheet: x:CT_Worksheet
+element x:worksheet
+
+# x:worksheetSource: x:CT_WorksheetSource
+element x:worksheetSource
+attr x:worksheetSource ref KEEP_REF cell   # x:ST_Ref
+attr x:worksheetSource name FORMULA   # s:ST_Xstring: the defined name or table a pivot cache reads (Part 1, worksheetSource), mapped as a formula naming it does (M4-4)
+attr x:worksheetSource sheet NAME sheet   # s:ST_Xstring: the name of the sheet a pivot cache reads (Part 1, worksheetSource)
+attr x:worksheetSource r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# x:x: x:CT_Index, x:CT_X; the types differ by parent, so it is declared under each parent
+element x:reference/x:x   # x:CT_Index
+attr x:reference/x:x v KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x:i/x:x   # x:CT_X
+attr x:i/x:x v KEEP_INT -2147483648..2147483647   # xsd:int
+element x:s/x:x   # x:CT_X
+attr x:s/x:x v KEEP_INT -2147483648..2147483647   # xsd:int
+element x:e/x:x   # x:CT_X
+attr x:e/x:x v KEEP_INT -2147483648..2147483647   # xsd:int
+element x:n/x:x   # x:CT_X
+attr x:n/x:x v KEEP_INT -2147483648..2147483647   # xsd:int
+element x:m/x:x   # x:CT_X
+attr x:m/x:x v KEEP_INT -2147483648..2147483647   # xsd:int
+element x:d/x:x   # x:CT_X
+attr x:d/x:x v KEEP_INT -2147483648..2147483647   # xsd:int
+element x:b/x:x   # x:CT_X
+attr x:b/x:x v KEEP_INT -2147483648..2147483647   # xsd:int
+element x:r/x:x   # x:CT_Index
+attr x:r/x:x v KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x:discretePr/x:x   # x:CT_Index
+attr x:discretePr/x:x v KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x:tables/x:x   # x:CT_Index
+attr x:tables/x:x v KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# x:xf: x:CT_Xf
+element x:xf
+attr x:xf numFmtId KEEP_INT 0..4294967295   # x:ST_NumFmtId
+attr x:xf fontId KEEP_INT 0..4294967295   # x:ST_FontId
+attr x:xf fillId KEEP_INT 0..4294967295   # x:ST_FillId
+attr x:xf borderId KEEP_INT 0..4294967295   # x:ST_BorderId
+attr x:xf xfId KEEP_INT 0..4294967295   # x:ST_CellStyleXfId
+attr x:xf quotePrefix KEEP_BOOL   # xsd:boolean
+attr x:xf pivotButton KEEP_BOOL   # xsd:boolean
+attr x:xf applyNumberFormat KEEP_BOOL   # xsd:boolean
+attr x:xf applyFont KEEP_BOOL   # xsd:boolean
+attr x:xf applyFill KEEP_BOOL   # xsd:boolean
+attr x:xf applyBorder KEEP_BOOL   # xsd:boolean
+attr x:xf applyAlignment KEEP_BOOL   # xsd:boolean
+attr x:xf applyProtection KEEP_BOOL   # xsd:boolean
+
+# x:xmlCellPr: x:CT_XmlCellPr
+element x:xmlCellPr
+attr x:xmlCellPr id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:xmlCellPr uniqueName TEXT   # s:ST_Xstring
+
+# x:xmlColumnPr: x:CT_XmlColumnPr
+element x:xmlColumnPr
+attr x:xmlColumnPr mapId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:xmlColumnPr xpath XPATH   # s:ST_Xstring: an XPath into an XML map (Part 1, xmlColumnPr)
+attr x:xmlColumnPr denormalized KEEP_BOOL   # xsd:boolean
+attr x:xmlColumnPr xmlDataType TEXT   # x:ST_XmlDataType
+
+# x:xmlPr: x:CT_XmlPr
+element x:xmlPr
+attr x:xmlPr mapId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:xmlPr xpath XPATH   # s:ST_Xstring: an XPath into an XML map (Part 1, xmlPr)
+attr x:xmlPr xmlDataType TEXT   # x:ST_XmlDataType

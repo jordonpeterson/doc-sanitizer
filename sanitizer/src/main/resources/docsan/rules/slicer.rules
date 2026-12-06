@@ -1,0 +1,216 @@
+format 1
+# Slicer and timeline rules (PLAN.md 4 xlsx X27; work item M4-5): the slicer parts (x14:slicers), slicer cache parts
+# (x14:slicerCacheDefinition), timeline parts (x15:timelines) and timeline cache parts (x15:timelineCacheDefinition)
+# of an Excel 2010 or 2013 workbook, and the extension elements by which a workbook, a worksheet, the styles part and a
+# pivot cache name them (in x:extLst/x:ext). Loaded after sml.rules by docsan.ooxml.sml.SmlParts.
+#
+# Source: [MS-XLSX] 2.6 (the x14 elements of slicers and slicer caches, 2.6.54 CT_Slicer, 2.6.55 CT_SlicerCacheDefinition
+# and the types they use) and 2.6 (the x15 elements of timelines and table slicer caches), written from memory of those
+# schemas, not from schema files: they fail closed (an element or attribute not named here is exit 6; a value outside a
+# kind's check is scrambled as text). Every other x14 and x15 element (conditional formatting, data validation,
+# sparklines, the data model, ...) is still not covered (exit 6, H-1). Nothing here is taken from the gate's allowlist or
+# written for a fixture.
+#
+# What maps to what, so the parts still agree (work item M4-5):
+#   slicer names (x14:slicer/@name, sle:slicer/@name in the drawing, graphic.rules)      NAME slicer
+#   timeline names (x15:timeline/@name, tsle:timeslicer/@name in the drawing)            NAME timeline
+#   slicer and timeline cache names, where defined and where a slicer or timeline names
+#     its cache (Excel also defines a workbook name of each, whose definition is #N/A)  NAME defined-name: through the
+#                                                                                       workbook's formula rewriter, as
+#                                                                                       definedName/@name, so the cache
+#                                                                                       and its defined name still match
+#   the pivot tables a cache filters (x14:pivotTable/@name, x15:pivotTable/@name,
+#     x15:state/@filterPivotName)                                                       NAME pivot-table (as
+#                                                                                       pivotTableDefinition/@name)
+#   source field names (sourceName), captions, OLAP member names and captions          TEXT: the same text maps the
+#                                                                                       same, so a cache's source names
+#                                                                                       its pivot cache field
+#                                                                                       (cacheField/@name) and an OLAP
+#                                                                                       item its member as the pivot
+#                                                                                       cache writes them
+#   items of a tabular slicer cache (x14:i/@x)                                           KEEP_INT: indexes into the
+#                                                                                       pivot cache's shared items,
+#                                                                                       which keep their order
+#   slicer and timeline styles                                                          STYLE_ID table-style: kept when
+#                                                                                       predefined and not redefined
+#                                                                                       (StyleNames), else a name
+#   timeline selections and bounds, scroll positions                                    DATE (xsd:dateTime, shifted)
+#   relationship ids of the references                                                  KEEP_REF rel
+
+ns x http://schemas.openxmlformats.org/spreadsheetml/2006/main
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+ns x14 http://schemas.microsoft.com/office/spreadsheetml/2009/9/main
+ns x15 http://schemas.microsoft.com/office/spreadsheetml/2010/11/main
+
+# ---- vocabularies ([MS-XLSX], from memory) -----------------------------------------------------------------------
+# x14:ST_SlicerCacheSortOrder
+vocab slicer.sort natural ascending descending
+# x14:ST_SlicerCacheCrossFilter
+vocab slicer.cross-filter none showItemsWithDataAtTop showItemsWithNoData
+# x14:ST_SlicerStyleType
+vocab slicer.style-element unselectedItemWithData selectedItemWithData unselectedItemWithNoData selectedItemWithNoData hoveredUnselectedItemWithData hoveredSelectedItemWithData hoveredUnselectedItemWithNoData hoveredSelectedItemWithNoData
+# x15:ST_TimelineStyleType
+vocab slicer.timeline-style-element selectionLabel timeLevel periodLabel1 periodLabel2 selectedTimeBlock unselectedTimeBlock selectedTimeBlockSpace
+# x:ST_PivotFilterType (ECMA-376 Part 1, 18.18.58; the values sml.rules lists, repeated so this file loads alone)
+vocab slicer.pivot-filter unknown count percent sum captionEqual captionNotEqual captionBeginsWith captionNotBeginsWith captionEndsWith captionNotEndsWith captionContains captionNotContains captionGreaterThan captionGreaterThanOrEqual captionLessThan captionLessThanOrEqual captionBetween captionNotBetween valueEqual valueNotEqual valueGreaterThan valueGreaterThanOrEqual valueLessThan valueLessThanOrEqual valueBetween valueNotBetween dateEqual dateNotEqual dateOlderThan dateOlderThanOrEqual dateNewerThan dateNewerThanOrEqual dateBetween dateNotBetween tomorrow today yesterday nextWeek thisWeek lastWeek nextMonth thisMonth lastMonth nextQuarter thisQuarter lastQuarter nextYear thisYear lastYear yearToDate Q1 Q2 Q3 Q4 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12
+
+# ---- references from the workbook, the worksheets, the styles part and pivot caches (x:ext children) -------------
+# x14:CT_SlicerCaches, x15 table slicer caches (the same type): the workbook's slicer cache parts
+element x14:slicerCaches
+element x15:slicerCaches   # x15:CT_SlicerCaches
+element x14:slicerCaches/x14:slicerCache   # x14:CT_SlicerCache
+attr x14:slicerCaches/x14:slicerCache r:id KEEP_REF rel   # r:ST_RelationshipId
+element x15:slicerCaches/x14:slicerCache   # x14:CT_SlicerCache
+attr x15:slicerCaches/x14:slicerCache r:id KEEP_REF rel   # r:ST_RelationshipId
+# x15:CT_TimelineCacheRefs: the workbook's timeline cache parts
+element x15:timelineCacheRefs
+element x15:timelineCacheRef   # x15:CT_TimelineCacheRef
+attr x15:timelineCacheRef r:id KEEP_REF rel   # r:ST_RelationshipId
+# x14:CT_SlicerRefs: a worksheet's slicer parts
+element x14:slicerList
+element x14:slicerList/x14:slicer   # x14:CT_SlicerRef
+attr x14:slicerList/x14:slicer r:id KEEP_REF rel   # r:ST_RelationshipId
+# x15:CT_TimelineRefs: a worksheet's timeline parts
+element x15:timelineRefs
+element x15:timelineRef   # x15:CT_TimelineRef
+attr x15:timelineRef r:id KEEP_REF rel   # r:ST_RelationshipId
+# x14:CT_SlicerStyles (styles part): the default slicer style and the workbook's own slicer styles
+element x14:slicerStyles
+attr x14:slicerStyles defaultSlicerStyle STYLE_ID table-style   # xsd:string: a slicer style's name (StyleNames)
+element x14:slicerStyle   # x14:CT_SlicerStyle
+attr x14:slicerStyle name STYLE_ID table-style   # xsd:string: a slicer style's name, a table style of the workbook
+element x14:slicerStyleElements   # x14:CT_SlicerStyleElements
+element x14:slicerStyleElement   # x14:CT_SlicerStyleElement
+attr x14:slicerStyleElement type KEEP_ENUM slicer.style-element   # x14:ST_SlicerStyleType
+attr x14:slicerStyleElement dxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+# x14:CT_Dxfs: differential formats of slicer styles (x:dxf children)
+element x14:dxfs
+attr x14:dxfs count KEEP_INT 0..4294967295   # xsd:unsignedInt
+# x15:CT_TimelineStyles (styles part)
+element x15:timelineStyles
+attr x15:timelineStyles defaultTimelineStyle STYLE_ID table-style   # xsd:string: a timeline style's name (StyleNames)
+element x15:timelineStyle   # x15:CT_TimelineStyle
+attr x15:timelineStyle name STYLE_ID table-style   # xsd:string: a timeline style's name, a table style of the workbook
+element x15:timelineStyleElements   # x15:CT_TimelineStyleElements
+element x15:timelineStyleElement   # x15:CT_TimelineStyleElement
+attr x15:timelineStyleElement type KEEP_ENUM slicer.timeline-style-element   # x15:ST_TimelineStyleType
+attr x15:timelineStyleElement dxfId KEEP_INT 0..4294967295   # x:ST_DxfId
+# x14:CT_PivotCacheDefinition (a pivot cache's x14 extension): the id slicer caches name the cache by
+element x14:pivotCacheDefinition
+attr x14:pivotCacheDefinition slicerData KEEP_BOOL   # xsd:boolean
+attr x14:pivotCacheDefinition pivotCacheId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x14:pivotCacheDefinition supportSubqueryNonVisual KEEP_BOOL   # xsd:boolean
+attr x14:pivotCacheDefinition supportSubqueryCalcMem KEEP_BOOL   # xsd:boolean
+attr x14:pivotCacheDefinition supportAddCalcMems KEEP_BOOL   # xsd:boolean
+
+# ---- slicer parts (x14:CT_Slicers) -------------------------------------------------------------------------------
+element x14:slicers
+element x14:slicers/x14:slicer   # x14:CT_Slicer
+attr x14:slicers/x14:slicer name NAME slicer   # xsd:string: the slicer's name, unique in the workbook
+attr x14:slicers/x14:slicer cache NAME defined-name   # xsd:string: the name of the slicer's cache (slicerCacheDefinition/@name)
+attr x14:slicers/x14:slicer caption TEXT   # xsd:string: the slicer's caption
+attr x14:slicers/x14:slicer startItem KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x14:slicers/x14:slicer columnCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x14:slicers/x14:slicer showCaption KEEP_BOOL   # xsd:boolean
+attr x14:slicers/x14:slicer level KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x14:slicers/x14:slicer style STYLE_ID table-style   # xsd:string: a slicer style's name (StyleNames)
+attr x14:slicers/x14:slicer lockedPosition KEEP_BOOL   # xsd:boolean
+attr x14:slicers/x14:slicer rowHeight KEEP_INT 0..4294967295   # xsd:unsignedInt: a height in EMUs
+element x14:extLst   # x:CT_ExtensionList in the x14 namespace (x:ext children)
+
+# ---- slicer cache parts (x14:CT_SlicerCacheDefinition) -----------------------------------------------------------
+element x14:slicerCacheDefinition
+attr x14:slicerCacheDefinition name NAME defined-name   # xsd:string: the cache's name, also a defined name of the workbook
+attr x14:slicerCacheDefinition sourceName TEXT   # xsd:string: the name of the field the cache reads (a cache field's name)
+element x14:pivotTables   # x14:CT_SlicerCachePivotTables
+element x14:pivotTable   # x14:CT_SlicerCachePivotTable
+attr x14:pivotTable tabId KEEP_INT 0..4294967295   # xsd:unsignedInt: the sheet id of the pivot table's sheet
+attr x14:pivotTable name NAME pivot-table   # xsd:string: the pivot table's name (pivotTableDefinition/@name)
+element x14:data   # x14:CT_SlicerCacheData
+element x14:tabular   # x14:CT_TabularSlicerCache
+attr x14:tabular pivotCacheId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x14:tabular sortOrder KEEP_ENUM slicer.sort   # x14:ST_TabularSlicerCacheSortOrder
+attr x14:tabular customListSort KEEP_BOOL   # xsd:boolean
+attr x14:tabular showMissing KEEP_BOOL   # xsd:boolean
+attr x14:tabular crossFilter KEEP_ENUM slicer.cross-filter   # x14:ST_SlicerCacheCrossFilter
+element x14:items   # x14:CT_TabularSlicerCacheItems
+attr x14:items count KEEP_INT 0..4294967295   # xsd:unsignedInt
+# x14:i: x14:CT_TabularSlicerCacheItem (x, s, nd) and x14:CT_OlapSlicerCacheItem (n, c, nd)
+element x14:i
+attr x14:i x KEEP_INT 0..4294967295   # xsd:unsignedInt: an index into the pivot cache field's shared items
+attr x14:i s KEEP_BOOL   # xsd:boolean: selected
+attr x14:i nd KEEP_BOOL   # xsd:boolean: no data
+attr x14:i n TEXT   # s:ST_Xstring: an OLAP member's unique name
+attr x14:i c TEXT   # s:ST_Xstring: an OLAP member's caption
+element x14:olap   # x14:CT_OlapSlicerCache
+attr x14:olap pivotCacheId KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x14:levels   # x14:CT_OlapSlicerCacheLevelsData
+attr x14:levels count KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x14:level   # x14:CT_OlapSlicerCacheLevelData
+attr x14:level uniqueName TEXT   # s:ST_Xstring: an OLAP level's unique name
+attr x14:level sourceCaption TEXT   # s:ST_Xstring
+attr x14:level count KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x14:level sortOrder KEEP_ENUM slicer.sort   # x14:ST_OlapSlicerCacheSortOrder
+attr x14:level crossFilter KEEP_ENUM slicer.cross-filter   # x14:ST_SlicerCacheCrossFilter
+element x14:ranges   # x14:CT_OlapSlicerCacheRanges
+element x14:range   # x14:CT_OlapSlicerCacheRange
+attr x14:range startItem KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x14:p   # x14:CT_OlapSlicerCacheItemParent
+attr x14:p n TEXT   # s:ST_Xstring: an OLAP member's unique name
+element x14:selections   # x14:CT_OlapSlicerCacheSelections
+attr x14:selections count KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x14:selection   # x14:CT_OlapSlicerCacheSelection
+attr x14:selection n TEXT   # s:ST_Xstring: an OLAP member's unique name
+# x15:CT_TableSlicerCache (a slicer cache's x15 extension): a slicer on a table column
+element x15:tableSlicerCache
+attr x15:tableSlicerCache tableId KEEP_INT 0..4294967295   # xsd:unsignedInt: the table's id
+attr x15:tableSlicerCache column KEEP_INT 0..4294967295   # xsd:unsignedInt: the column's id
+attr x15:tableSlicerCache sortOrder KEEP_ENUM slicer.sort   # x14:ST_TabularSlicerCacheSortOrder
+attr x15:tableSlicerCache customListSort KEEP_BOOL   # xsd:boolean
+attr x15:tableSlicerCache crossFilter KEEP_ENUM slicer.cross-filter   # x14:ST_SlicerCacheCrossFilter
+# x15:CT_SlicerCacheHideNoData
+element x15:slicerCacheHideItemsWithNoData
+attr x15:slicerCacheHideItemsWithNoData count KEEP_INT 0..4294967295   # xsd:unsignedInt
+element x15:slicerCacheOlapLevelName   # x15:CT_SlicerCacheOlapLevelName
+attr x15:slicerCacheOlapLevelName uniqueName TEXT   # s:ST_Xstring
+attr x15:slicerCacheOlapLevelName count KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# ---- timeline parts (x15:CT_Timelines) ---------------------------------------------------------------------------
+element x15:timelines
+element x15:timeline   # x15:CT_Timeline
+attr x15:timeline name NAME timeline   # xsd:string: the timeline's name, unique in the workbook
+attr x15:timeline cache NAME defined-name   # xsd:string: the name of the timeline's cache
+attr x15:timeline caption TEXT   # xsd:string
+attr x15:timeline showHeader KEEP_BOOL   # xsd:boolean
+attr x15:timeline showSelectionLabel KEEP_BOOL   # xsd:boolean
+attr x15:timeline showTimeLevel KEEP_BOOL   # xsd:boolean
+attr x15:timeline showHorizontalScrollbar KEEP_BOOL   # xsd:boolean
+attr x15:timeline level KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:timeline selectionLevel KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:timeline scrollPosition DATE   # xsd:dateTime: the first date shown
+attr x15:timeline style STYLE_ID table-style   # xsd:string: a timeline style's name (StyleNames)
+element x15:extLst   # x:CT_ExtensionList in the x15 namespace (x:ext children)
+
+# ---- timeline cache parts (x15:CT_TimelineCacheDefinition) -------------------------------------------------------
+element x15:timelineCacheDefinition
+attr x15:timelineCacheDefinition name NAME defined-name   # xsd:string: the cache's name, also a defined name of the workbook
+attr x15:timelineCacheDefinition sourceName TEXT   # xsd:string: the name of the date field the cache reads
+element x15:pivotTables   # x15:CT_TimelineCachePivotTables
+element x15:pivotTable   # x15:CT_TimelineCachePivotTable
+attr x15:pivotTable tabId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:pivotTable name NAME pivot-table   # xsd:string: the pivot table's name
+element x15:state   # x15:CT_TimelineState
+attr x15:state singleRangeFilterState KEEP_BOOL   # xsd:boolean
+attr x15:state minimalRefreshVersion KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:state lastRefreshVersion KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:state pivotCacheId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:state filterType KEEP_ENUM slicer.pivot-filter   # x:ST_PivotFilterType
+attr x15:state filterId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:state filterTabId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x15:state filterPivotName NAME pivot-table   # xsd:string: the pivot table the filter belongs to
+element x15:selection   # x15:CT_TimelineRange
+attr x15:selection startDate DATE   # xsd:dateTime
+attr x15:selection endDate DATE   # xsd:dateTime
+element x15:bounds   # x15:CT_TimelineRange
+attr x15:bounds startDate DATE   # xsd:dateTime
+attr x15:bounds endDate DATE   # xsd:dateTime

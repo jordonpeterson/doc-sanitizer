@@ -185,3 +185,51 @@ Kept by the build manager. One entry per work item of `PLAN.md` section 5.
 ### M3 status
 
 M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` with M6-1 (decision D5). The milestone's pull request is opened now with 21 of 24 docx fixtures green.
+
+### M4-1 Workbook core — `edfa3fd`
+
+- Fixtures turned green: `xlsx/X01`–`X06`, `X21`, `docx/D14` (docx now 22/24), and early `xlsx/X16`, `X22`, `X23`, `X25`. Baseline expected 60, actual 56.
+- Check: PASS 8/8 (LibreOffice 8/8), also on fresh seeds; `make verify` passes; 602 unit tests. Document review: no leak (sheet names, shared strings incl. rich and phonetic text, hidden sheets, numbers, docProps, D14's embedded workbook and preview); same sheets, cell addresses, types, style indexes; dates sensible in both date systems.
+- Rule-file additions: `STYLE_ID cell-style|table-style`, `KEEP_MEASURE chars` (column widths 0–255, ≤10 decimals), `KEEP_ENUM … fragment`; new protected `RuleVisitor.rewrite` hook; new `leak/MarkupReading` (pass 3 only).
+- Review findings fixed (3 rounds): every openpyxl workbook ended with a false exit 7 (kept font names written as character references) — the self-check now decodes `;`-terminated references only in markup element text and attribute values, keeping the raw reading everywhere else (an intermediate fix had made pass 3 blind in txt, comments, CDATA and PIs; regression tests added); `_xHHHH_` escapes were corrupted; Excel column widths scrambled; embedded objects' ProgIDs scrambled so embeds no longer opened (Office/LibreOffice ProgID list, built-in shapetypes `_x0000_t0`–`t202` kept); an out-of-range shared-string index survived (now exit 5); two styles parts merged.
+- Assumed: built-in cell style names kept only when `builtinId` matches; predefined table/pivot style names kept unless redefined; newer Excel error values, built-in style names, `appName` values and the ProgID list from memory (fail closed); `renames.sheets` not in the report.
+- Not done: Excel 2010+ extension markup (x14ac, xr*, x15ac, xcalcf) and LibreOffice `loext` still exit 6 (H-1); `x15ac:absPath` needs the PATH kind (not built); custom number formats exit 70 until M4-3; sheet/workbook protection hashes are BASE64 → exit 70, and **no work item builds BASE64** (protected sheets stay refused — needs a decision).
+
+### M4-2 Formulas — `211a017`
+
+- Fixtures turned green: `xlsx/X07`, `X08`, `X09`, `X14`, and early `X11`, `X12`, `X28` (M4-3's). Baseline expected 56, actual 49.
+- Check: PASS 4/4 (LibreOffice 4/4), also on fresh seeds; `make verify` passes; 614 unit tests. Reviews: no leak in hostile formulas (literals, every number form, quoted/3D/external references with paths, structured references, array constants, LAMBDA/LET, UDFs, `N("…")`); names consistent across formulas, definitions, hyperlinks, data validation and VML `x:Fmla*`; no new `#NAME?`/`#REF!` on recalculation in the fixtures. The unit tests check S-06 (formula integrity) with an independent reader and re-sanitize the output (O3).
+- Interface additions: `ValueRewriter.name(scope, value, acceptable)`; `WorkbookIndex.recase` public; `SmlParts.workbook(plan)`.
+- Review finding fixed: R1C1-shaped words (`R1234567`, `R[-987654]C[123]`) and A1 rows with leading zeros were kept unbounded — now scrambled as names.
+- Decision: scrambled numbers inside index or position expressions (`INDEX(…,1+1,2)`, `FIND(…,1)`, `DATEDIF` with scrambled years) can error on recalculation; accepted as the cost of PLAN 3e treating numbers as data (recorded in 3e).
+- Assumed (fail closed): future-function list, Excel 365 error values, `_xlnm.` names beyond the spec's seven, selector/keyword arguments from memory; selectors kept only as whole-argument literals of ≤3 digits at listed positions; some Excel 4 macro functions missing (scrambled → `#NAME?`).
+- For M4-3: table names in formulas are not matched case-insensitively (a table part rewritten before the first formula draws its name without the shape check); `cfvo/@val` numbers scrambled with the same digit count can leave 0–100; a format code inside `TEXT(...)` is scrambled as a literal.
+
+### M4-3 Sheet features — `9c90b1d`
+
+- Fixtures turned green: `xlsx/X10`, `X13`, `X15`, `X26` (X11, X12, X16, X28 closed earlier). xlsx is 22/27; the rest are M4-4's. Baseline expected 48, actual 45.
+- Check: PASS 8/8 (LibreOffice 8/8), also on fresh seeds; `make verify` passes; 631 unit tests. Document review of six fixtures plus two hand-made workbooks: no leak; tables, structured references and number formats render the same kind of value.
+- Review findings fixed (1 round): number-format words made of date-code letters (`shed`, `Meg`) survived; author-chosen numbers in conditions, literal digit runs and long LCIDs survived; full-width digits made such workbooks exit 7; date validation bounds were scrambled instead of shifted.
+- `gate-issues/022`: all-nines and power-of-ten format conditions with 6+ digits are kept (Excel's phone/magnitude formats) and may trip L-01.
+- Accepted (PLAN 3e): partial-word criteria (`beginsWith`, wildcard filters) stop matching after per-unit scrambling, the same class as M4-2's `FIND`.
+- Assumed: threaded-comments schema and `providerId` (`None`, `AD` only — `Windows Live` gets scrambled) from memory of [MS-XLSX]; `&"font,style"` in headers keeps the font under D9 (a person's name used as a font survives there too); XML-mapped table columns (`xmlColumnPr/@xpath`) exit 70.
+- Note for M4-4/M4-5: VML shape ids (`_x0000_s1025`) are scrambled as TEXT; `control/@shapeId` and `oleObject/@shapeId` link to them and must map the same way.
+
+### M4-4 Caches, externals, removals — `d6f40ea`
+
+- Fixtures turned green: `xlsx/X17`, `X19`, `X20`, `X24`, `all.xlsx` (X22, X23, X25 closed in M4-1). xlsx 27/27 with an empty baseline, also on fresh seeds. Baseline expected 40, actual 40.
+- Check: `make verify` passes; 643 unit tests. Reviews (code and document): no leak in pivot caches/records/tables, external links, DDE/OLE links, connections, query tables, 20 file-path forms; removals clean; LibreOffice refreshes sanitized pivots to consistent totals.
+- Built here: the PATH kind (`url/FilePaths`: absolute paths → `https://example.invalid/…`, relative paths segment-scrambled); `PrinterSettings` (zero-filled, same size, for xlsx/docx/pptx); `KEEP_REF spid` (`rules/VmlShapeIds`); `ValueRewriter.Scope` gains an optional field.
+- Review findings fixed: DDE `ddeTopic` paths kept their shape (now PATH); `[1]'Sheet'!A1` lost its book index; calculated cache fields got inverted bounds; VML shape ids scrambled whole so Excel couldn't link controls/objects (now kept within bounds and `o:idmap`); every LibreOffice xlsx exited 6 on `workbookPr/@dateCompatibility`.
+- Assumed: connection strings and SQL scrambled whole (no keywords kept); printer settings zero-filled rather than removed (removal would dangle `pageSetup/@r:id`; Excel acceptance unverified, risk R9); four external-link-path relationship types from memory of [MS-XLSX]; `.odc` scrambled in paths.
+- Not done: Excel-written pivot tables, external links and query tables carry `xr`/`x14`/`xr16` extension markup → exit 6 (H-1); LibreOffice's `loext` extLst → exit 6 (H-1); under `--dates randomize` a cached ISO date and its serial cell shift by different offsets.
+
+### M4-5 Charts and slicers (no fixture) — `080d635`
+
+- Fixtures: none (X18, X27 show `----`). Baseline expected 40, actual 40.
+- Check: `gradlew test` 654/0; xlsx 27/27 and a fresh-seed run of xlsx/docx/txt/zip pass; `make verify` passes. Review on hand-made LibreOffice/openpyxl charts, slicers and timelines: no invented text leaked; 141 cached points match their sanitized cells; `c:f` formulas follow sheet renames in xlsx and in a docx's embedded workbook; LibreOffice opens every output with its charts.
+- Interface additions: `Xstrings` (public, moved from SmlVisitor); rule-file form `IDENT guid VOCAB`; `KEEP_MEASURE inches`; `graphic.rules` loaded with every drawing rule set; `slicer` rules in `SmlParts.RULES`.
+- Review findings fixed (1 round): author-typed axis bounds, units, crossing points, trendline/error values and histogram bins were kept verbatim (6+ digit values survived, date-axis bounds unshifted); filtered series (`c15:ser/c:order`) exited 6; timeline dates drifted by part of a day; chart data-label field types were scrambled; LibreOffice page margins were scrambled.
+- **Manager decision:** extension `@uri` values on a cited list (6 `a:ext`, 6 `c:ext`, 12 `x:ext`, from memory of [MS-ODRAWXML]/[MS-XLSX]) are kept, because they are fixed spec identifiers that Office needs to wire slicers, timelines and chart extensions; unlisted URIs are still regenerated (`cx:ext` has no list yet). Changes the M3-5 behaviour.
+- Assumed: extension tables (c14–c16r3, cs, cx, x14/x15 slicer/timeline, slicer style names) from memory and fail closed; page margins kept with up to 17 decimals (a gate-issues/020 kind of kept value).
+- Not done: map-chart geography, Excel 365 `xr10:uid` and other x14/x15 elements exit 6; Office-made embedded workbooks carry `x14ac` (H-1); LibreOffice caches dates as formatted text in `c:strCache` (scrambled as text); axis bounds and data are scrambled independently, so a chart may clip; pptx charts wait for M5.

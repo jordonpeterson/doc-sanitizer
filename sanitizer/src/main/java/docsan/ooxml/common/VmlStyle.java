@@ -61,7 +61,7 @@ public final class VmlStyle implements ValueRewriter.KindRewriter {
     public static final List<String> SYNTAXES = List.of("style", "numbers", "path", "formula");
 
     /** How the value of a style property is checked. */
-    private enum Value { MEASURE, KEYWORD, BOOL, FONTS, COLOR, CONTENT }
+    private enum Value { MEASURE, KEYWORD, BOOL, FONTS, COLOR, CONTENT, SHAPE_REF }
 
     private record Property(Value value, Set<String> words) {
     }
@@ -120,7 +120,8 @@ public final class VmlStyle implements ValueRewriter.KindRewriter {
         m.put("font-family", new Property(Value.FONTS, Set.of()));
         m.put("color", new Property(Value.COLOR, Set.of()));
         // a reference to another shape's id: scrambled as ids are, so it still names the same shape
-        m.put("mso-next-textbox", new Property(Value.CONTENT, Set.of()));
+        // the next text box of a chain: '#' and its shape's id; Office's generated id kept as the shape's own (M4-4)
+        m.put("mso-next-textbox", new Property(Value.SHAPE_REF, Set.of()));
         return Map.copyOf(m);
     }
 
@@ -196,7 +197,7 @@ public final class VmlStyle implements ValueRewriter.KindRewriter {
             return value;
         }
         return switch (s) {
-            case STYLE -> style(value);
+            case STYLE -> style(value, scope);
             case NUMBERS -> numberList(value);
             case PATH -> whole(path(value), value);
             case FORMULA -> whole(formula(value), value);
@@ -213,7 +214,7 @@ public final class VmlStyle implements ValueRewriter.KindRewriter {
 
     // ---- style ------------------------------------------------------------------------------------------------------
 
-    private String style(String value) throws SanitizeException {
+    private String style(String value, ValueRewriter.Scope scope) throws SanitizeException {
         StringBuilder out = new StringBuilder(value.length());
         int start = 0;
         char quote = 0;
@@ -226,14 +227,14 @@ public final class VmlStyle implements ValueRewriter.KindRewriter {
             } else if (c == '"' || c == '\'') {
                 quote = c;
             } else if (c == ';') {
-                out.append(declaration(value.substring(start, i))).append(';');
+                out.append(declaration(value.substring(start, i), scope)).append(';');
                 start = i + 1;
             }
         }
-        return out.append(declaration(value.substring(start))).toString();
+        return out.append(declaration(value.substring(start), scope)).toString();
     }
 
-    private String declaration(String d) throws SanitizeException {
+    private String declaration(String d, ValueRewriter.Scope scope) throws SanitizeException {
         if (d.isBlank()) {
             return d;
         }
@@ -253,14 +254,14 @@ public final class VmlStyle implements ValueRewriter.KindRewriter {
             return engine.text(d);
         }
         kept.keep(name, Kind.VML_STYLE.name());
-        if (valid(p, v.strip())) {
+        if (valid(p, v.strip(), scope)) {
             kept.keep(v, Kind.VML_STYLE.name());
             return d;
         }
         return name + ':' + engine.text(v);
     }
 
-    private static boolean valid(Property p, String v) {
+    private static boolean valid(Property p, String v, ValueRewriter.Scope scope) {
         if (v.isEmpty()) {
             return false;
         }
@@ -271,6 +272,8 @@ public final class VmlStyle implements ValueRewriter.KindRewriter {
             case COLOR -> Keep.color(v);
             case FONTS -> fonts(v);
             case CONTENT -> false;
+            case SHAPE_REF -> v.startsWith("#") && (scope == null ? Keep.vmlShapeId(v.substring(1))
+                    : scope.keepsShapeId(v.substring(1)));   // kept exactly when the shape's id is
         };
     }
 

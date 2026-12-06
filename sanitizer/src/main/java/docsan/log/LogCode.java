@@ -139,6 +139,12 @@ public enum LogCode {
      * zero. Numbers: the format ({@code docsan.image.ImageFormat} ordinal), and where the probe stopped.
      */
     IMAGE_CORRUPT(525),
+    /**
+     * A worksheet cell of type shared string whose value names no string of the workbook's shared-strings part: not
+     * a non-negative integer below their count (M4-1, review M4-1-a finding 3; CONTRACT 1.2: corrupt, no salvage).
+     * Number: the part's index in its package.
+     */
+    SML_SHARED_STRING_INDEX(526),
 
     // 6xx: policy violations, exit 6.
     /**

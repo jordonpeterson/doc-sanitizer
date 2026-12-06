@@ -122,7 +122,9 @@ public class RuleVisitor implements XmlVisitor {
             throws SanitizeException, IOException {
         RuleVisitor v = new RuleVisitor(rules, ValueRewriter.of(ctx, plan), ctx.kept(), policy(ctx),
                 id -> plan.relationshipId(part, id));
-        return Blob.of(XmlRewriter.rewrite(in.bytes(), v, ctx.budget()).bytes());
+        byte[] bytes = in.bytes();
+        v.shapeIdBlocks(bytes, ctx.budget());
+        return Blob.of(XmlRewriter.rewrite(bytes, v, ctx.budget()).bytes());
     }
 
     // ---- lookups handlers may refine --------------------------------------------------------------------------------
@@ -140,6 +142,15 @@ public class RuleVisitor implements XmlVisitor {
     /** The rule of a text node of the element {@code path} ends with; null when there is none. */
     protected Rule textRule(ElementPath path) {
         return rules.textRule(path.parent(), path.last());
+    }
+
+    /**
+     * The value {@code value} of an attribute or text node becomes under {@code r} (added in M4-1, review M4-1-a
+     * finding 2): the package's {@link ValueRewriter}. A format whose strings carry an escape syntax of their own
+     * (SpreadsheetML's {@code _xHHHH_}) decodes it here and writes it back.
+     */
+    protected String rewrite(Rule r, String value, ValueRewriter.Scope scope) throws SanitizeException {
+        return values.rewrite(r, value, scope);
     }
 
     // ---- the visitor ------------------------------------------------------------------------------------------------
@@ -183,7 +194,7 @@ public class RuleVisitor implements XmlVisitor {
                 }
             }
             keepName(a.rawName());
-            String v = values.rewrite(r, value, scope);
+            String v = rewrite(r, value, scope);
             if (!v.equals(a.value())) {
                 edit.replaceAttr(i, v);
             }
@@ -233,7 +244,20 @@ public class RuleVisitor implements XmlVisitor {
     }
 
     private ValueRewriter.Scope scope(ElementPath path) {
-        return new ValueRewriter.Scope(path.namespaces()::uri, relationships, rules::knowsName);
+        return new ValueRewriter.Scope(path.namespaces()::uri, relationships, rules::knowsName, shapeIds);
+    }
+
+    /** Which Office VML shape ids this part keeps beyond their form; null: the part has no {@code o:idmap}. */
+    private java.util.function.Predicate<String> shapeIds;
+
+    /**
+     * Added in M4-4 (review M4-4-c): reads the {@code o:idmap} blocks of the part {@code part} before it is rewritten
+     * ({@link VmlShapeIds#idmap}), so a shape id of Office's form is kept only when its block is listed there.
+     */
+    public RuleVisitor shapeIdBlocks(byte[] part, docsan.core.Budget budget) throws SanitizeException {
+        Set<Long> blocks = VmlShapeIds.idmap(part, budget);
+        shapeIds = blocks == null ? null : id -> VmlShapeIds.inBlocks(id, blocks);
+        return this;
     }
 
     @Override
@@ -246,7 +270,7 @@ public class RuleVisitor implements XmlVisitor {
             unknown(WarningCode.UNKNOWN_TEXT, TEXT);
             r = Rule.TEXT;
         }
-        String v = values.rewrite(r, t.value(), scope(path));
+        String v = rewrite(r, t.value(), scope(path));
         if (!v.equals(t.value())) {
             edit.replaceText(v);
         }

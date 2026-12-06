@@ -144,7 +144,8 @@ public class DrawingRulesTest {
                     previous = s;
                 }
             }
-            Check.isTrue(rules > 900, f + ": " + rules + " statements");
+            // graphic.rules (M4-5) is the short table of graphic objects by reference; the two generated tables are long
+            Check.isTrue(rules > (f.equals("graphic") ? 6 : 900), f + ": " + rules + " statements");
         }
     }
 
@@ -152,7 +153,7 @@ public class DrawingRulesTest {
     @Test
     public void everyRuleUsesAKindWithItsArguments() {
         RuleSet rules = DrawingRules.load();
-        Check.eq(List.of("xml", "mc", "dml", "vml"), rules.files(), "load order");
+        Check.eq(List.of("xml", "mc", "dml", "vml", "graphic"), rules.files(), "load order (graphic: M4-5)");
         int vml = 0;
         int guides = 0;
         for (Rule r : rules.rules()) {
@@ -202,7 +203,10 @@ public class DrawingRulesTest {
         Check.isFalse(r.knows(null, new QName(WP, "align")), "only under its parents");
         Check.eq(List.of("style"), r.attrRule(none, new QName(V, "shape"), new QName("", "style")).args(), "style");
         Check.eq(List.of("path"), r.attrRule(none, new QName(V, "shapetype"), new QName("", "path")).args(), "path");
-        Check.eq(Kind.TEXT, r.attrRule(none, new QName(V, "shape"), new QName("", "id")).kind(), "VML ids");
+        Check.eq(Kind.KEEP_REF, r.attrRule(none, new QName(V, "shape"), new QName("", "id")).kind(),
+                "VML shape ids: Office's generated form kept, any other scrambled as text (M4-4)");
+        Check.eq(List.of("spid"), r.attrRule(none, new QName(V, "shape"), new QName("", "id")).args(), "spid");
+        Check.eq(Kind.TEXT, r.attrRule(none, new QName(V, "fill"), new QName("", "id")).kind(), "other VML ids");
         Check.eq(Kind.KEEP_INT, r.textRule(none, new QName(X, "Row")).kind(), "x:Row");
         Check.eq(Kind.FORMULA, r.textRule(none, new QName(X, "FmlaLink")).kind(), "x:FmlaLink");
         Check.eq(Kind.KEEP_ENUM, r.attrRule(none, new QName(X, "ClientData"), new QName("", "ObjectType")).kind(),
@@ -237,7 +241,8 @@ public class DrawingRulesTest {
         Check.isTrue(anchorId.matches("[0-9A-F]{8}") && !anchorId.equals("3F2A19C4"), "Word's id regenerated");
         String creation = attr(o, "a16:creationId", "id");
         Check.isTrue(creation.matches("\\{[0-9A-F-]{36}}") && !creation.contains("0A1B2C3D"), "GUID regenerated");
-        Check.isFalse(o.contains("FF2B5EF4"), "extension GUID regenerated");
+        // review M4-5-a 4 (manager's decision): a listed extension URI, whose content the rules handle, is kept
+        Check.isTrue(o.contains("uri=\"{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}\""), "a16 extension URI kept");
         Check.isTrue(out.kept().count("KEEP_MEASURE") > 10 && out.kept().count("KEEP_REF") >= 2, "kept by kind");
     }
 
@@ -287,7 +292,8 @@ public class DrawingRulesTest {
         Check.eq("rId1", attr(o, "a:blip", "r:embed"), "picture reference mapped");
         Check.isTrue(o.indexOf(attr(o, "xdr:cNvPr", "name")) != o.lastIndexOf(attr(o, "xdr:cNvPr", "name")),
                 "a shape name used twice maps the same twice");
-        // a shape linked to a cell holds a spreadsheet formula: not built yet, never scrambled as text
+        // a shape linked to a cell holds a spreadsheet formula: outside a workbook (no formula plug, M4-2) exit 70,
+        // never scrambled as text
         SanitizeException x = refused(in.replace("textlink=\"\"", "textlink=\"$B$4\""));
         Check.eq(ExitCode.INTERNAL_ERROR, x.code(), "exit 70");
         Check.eq(LogCode.RULE_KIND_NOT_BUILT, x.reason(), "reason");
@@ -398,12 +404,14 @@ public class DrawingRulesTest {
         Check.eq("Note", attr(o, "x:ClientData", "ObjectType"), "object type kept");
         Check.eq("#" + attr(o, "v:shapetype", "id"), attr(o, "v:shape", "type"),
                 "an id and the reference to it are scrambled the same way");
-        Check.isFalse(attr(o, "v:shape", "id").equals("_x0000_s1025"), "ids scrambled");
+        // review M4-4-a: Office's generated shape ids are application numbers that controls, objects and o:idmap
+        // tie to; kept (Keep.vmlShapeId)
+        Check.eq("_x0000_s1025", attr(o, "v:shape", "id"), "an Office shape id kept");
         Check.isTrue(out.kept().count("VML_STYLE") > 10, "VML values recorded as kept");
 
         for (String bad : List.of("<x:FmlaLink>$A$1</x:FmlaLink>", "<x:FmlaMacro>[0]!Gorsemoor</x:FmlaMacro>")) {
             SanitizeException x = refused(in.replace("<x:Visible/>", bad));
-            Check.eq((long) Kind.FORMULA.ordinal(), x.numbers()[0], "spreadsheet formula: not built, exit 70");
+            Check.eq((long) Kind.FORMULA.ordinal(), x.numbers()[0], "spreadsheet formula outside a workbook: exit 70");
         }
         SanitizeException x = refused(in.replace("o:insetmode=\"auto\"", "o:gfxdata=\"UEsDBBQABgAIAAAAIQA=\""));
         Check.eq((long) Kind.BASE64.ordinal(), x.numbers()[0], "an embedded DrawingML package: BASE64, exit 70");
@@ -532,7 +540,49 @@ public class DrawingRulesTest {
                 instanceof DrawingParts.Vml, "vml");
         Check.isTrue(r.handlerFor("application/vnd.openxmlformats-officedocument.drawing+xml", List.of(), n)
                 instanceof DrawingParts.SpreadsheetDrawing, "worksheet drawing");
-        Check.eq(null, r.handlerFor("application/vnd.openxmlformats-officedocument.drawingml.chart+xml", List.of(),
-                n), "charts are not claimed yet");
+        Check.isTrue(r.handlerFor("application/vnd.openxmlformats-officedocument.drawingml.chart+xml", List.of(), n)
+                instanceof ChartParts, "charts (M4-5)");
+    }
+
+    /**
+     * Review M4-1-b finding 2: an OLE object's ProgID names the server that opens it (Excel.Sheet.12 makes the
+     * embedded workbook a spreadsheet again); the ProgIDs Office and LibreOffice register are kept, any other is
+     * scrambled. The built-in VML shape types (_x0000_t0 to _x0000_t202, such as the picture frame _x0000_t75) are
+     * kept in a shape's type and a shapetype's id alike, so the reference holds whether or not the part defines it.
+     */
+    @Test
+    public void oleProgIdsAndBuiltInShapeTypesAreKept() throws Exception {
+        String o = "urn:schemas-microsoft-com:office:office";
+        String v = "urn:schemas-microsoft-com:vml";
+        String w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        String x = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        KeptTokens kept = new KeptTokens();
+        ValueRewriter values = new ValueRewriter(new ScrambleEngine(RunKey.fromSeed(new byte[] {5}),
+                AvoidSet.ofText("Quorvath Server Excel Sheet")), kept);
+        QName none = null;
+        RuleSet vml = DrawingRules.load();
+        RuleSet wml = DrawingRules.load("math", "wml");
+        RuleSet sml = DrawingRules.load("sml");
+        List<Rule> progIds = List.of(vml.attrRule(none, new QName(o, "OLEObject"), new QName("", "ProgID")),
+                wml.attrRule(none, new QName(w, "objectEmbed"), new QName(w, "progId")),
+                wml.attrRule(none, new QName(w, "objectLink"), new QName(w, "progId")),
+                sml.attrRule(none, new QName(x, "oleObject"), new QName("", "progId")),
+                sml.attrRule(none, new QName(x, "oleLink"), new QName("", "progId")));
+        for (Rule r : progIds) {
+            Check.eq(progIds.get(0).vocabulary(), r.vocabulary(), "one ProgID list in every table");
+            for (String id : List.of("Excel.Sheet.12", "Excel.Sheet.8", "Excel.SheetMacroEnabled.12",
+                    "Word.Document.12", "PowerPoint.Show.12", "Package", "Equation.3")) {
+                Check.eq(id, values.rewrite(r, id, null), "kept: " + id);
+            }
+            Check.isFalse(values.rewrite(r, "Quorvath.Server.1", null).contains("Quorvath"), "any other scrambled");
+        }
+        Rule type = vml.attrRule(none, new QName(v, "shape"), new QName("", "type"));
+        Rule id = vml.attrRule(none, new QName(v, "shapetype"), new QName("", "id"));
+        Check.eq("#_x0000_t75", values.rewrite(type, "#_x0000_t75", null), "the picture frame");
+        Check.eq("#_x0000_t202", values.rewrite(type, "#_x0000_t202", null), "the text box");
+        Check.eq("_x0000_t75", values.rewrite(id, "_x0000_t75", null), "its definition");
+        Check.isFalse(values.rewrite(type, "#_x0000_t203", null).equals("#_x0000_t203"), "not a built-in type");
+        Check.eq(values.rewrite(type, "#Quorvath1", null).substring(1), values.rewrite(id, "Quorvath1", null),
+                "a custom shapetype and its use still map alike");
     }
 }

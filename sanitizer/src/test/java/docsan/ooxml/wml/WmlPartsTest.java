@@ -221,7 +221,7 @@ public class WmlPartsTest {
     @Test
     public void everyRuleUsesAKindWithItsArguments() {
         RuleSet rules = WmlParts.rules();
-        Check.eq(List.of("xml", "mc", "dml", "vml", "math", "wml"), rules.files(), "load order");
+        Check.eq(List.of("xml", "mc", "dml", "vml", "graphic", "math", "wml"), rules.files(), "load order");
         int styles = 0;
         for (Rule r : rules.rules()) {
             switch (r.kind()) {
