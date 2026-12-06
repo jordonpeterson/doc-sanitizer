@@ -264,7 +264,8 @@ public final class ValueRewriter {
                     : Keep.enumValue(value, rule.vocabulary(), rule.list());
             case KEEP_BOOL -> Keep.bool(value);
             case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
-                    : Keep.integer(value, rule.min(), rule.max());
+                    : Keep.integer(value, rule.min(), rule.max())
+                    || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
             case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value)
                     : rule.args().contains("inches") ? Keep.inches(value) : Keep.measure(value);
             case KEEP_COLOR -> Keep.color(value);

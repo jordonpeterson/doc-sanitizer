@@ -12,7 +12,7 @@ import java.util.Set;
  * a kind does not use are null. Immutable.
  *
  * @param kind       the kind
- * @param vocabulary {@code KEEP_ENUM}: the values kept
+ * @param vocabulary {@code KEEP_ENUM}: the values kept; {@code KEEP_INT} (added in M5-1): words kept beside the range
  * @param list       {@code KEEP_ENUM}: the value is a whitespace-separated list of vocabulary values
  * @param min        {@code KEEP_INT}: the smallest value kept, or null
  * @param max        {@code KEEP_INT}: the largest value kept, or null

@@ -64,9 +64,12 @@ import java.util.regex.Pattern;
  *                                          is regenerated in the shape
  * KEEP_ENUM VOCAB [list|fragment]         'list': a whitespace-separated list of values; 'fragment' (added in
  *                                          M4-1): '#' followed by a value (a vocabulary cannot hold '#')
- * KEEP_INT MIN..MAX [hex4]                 both bounds required: the range of the schema's type (review M3-3-a);
+ * KEEP_INT MIN..MAX [hex4|VOCAB]          both bounds required: the range of the schema's type (review M3-3-a);
  *                                          hex4 (added in M3-8): the value is written as exactly four hexadecimal
- *                                          digits (w:ST_ShortHexNumber), its number within the range
+ *                                          digits (w:ST_ShortHexNumber), its number within the range; VOCAB (added
+ *                                          in M5-1): a vocabulary of the words a union of an integer type and an
+ *                                          enumeration admits beside its numbers (p:ST_TLTime's 'indefinite'),
+ *                                          kept when the value is exactly one of them
  * KEEP_MEASURE [chars|inches]              chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
  *                                          to ten decimals (Keep.columnWidth); inches (added in review M4-5-a): a
  *                                          page margin in inches, below 100 with up to 17 decimals
@@ -394,7 +397,10 @@ public final class RuleLoader {
                 case KEEP_INT -> {
                     arity(file, no, args, 1, 2);
                     if (args.size() == 2 && !args.get(1).equals("hex4")) {
-                        throw new RuleFileException(file, no, "KEEP_INT MIN..MAX [hex4]");
+                        vocab = vocabs.get(args.get(1));   // added in M5-1: words a union type admits beside numbers
+                        if (vocab == null) {
+                            throw new RuleFileException(file, no, "KEEP_INT MIN..MAX [hex4|VOCAB]");
+                        }
                     }
                     var m = RANGE.matcher(args.get(0));
                     if (!m.matches() || m.group(1) == null || m.group(2) == null) {

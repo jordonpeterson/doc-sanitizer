@@ -182,6 +182,26 @@ public class ValueRewriterTest {
         Check.isFalse(kept.test("quillborne"), "a scrambled value's token is not");
     }
 
+    /** Added in M5-1: KEEP_INT with a vocabulary keeps the range and the vocabulary's words, nothing else. */
+    @Test
+    public void keepIntWithAVocabularyKeepsItsWords() throws Exception {
+        ScrambleEngine e = engine("int-vocab", "Quillborne");
+        KeptTokens kept = new KeptTokens();
+        ValueRewriter v = new ValueRewriter(e, kept);
+        Rule r = rule("KEEP_INT 0..100 v");
+        Check.eq(List.of("v"), r.args().subList(1, 2), "the vocabulary is the second argument");
+        Check.eq("24", v.rewrite(r, "24", NONE), "a number in range is kept");
+        Check.eq("center", v.rewrite(r, "center", NONE), "a word of the vocabulary is kept");
+        Check.eq(2L, kept.count("KEEP_INT"), "both recorded");
+        for (String bad : List.of("240", "Center", "centre", "Quillborne", "center left")) {
+            String out = v.rewrite(r, bad, NONE);
+            Check.isFalse(out.equals(bad), "scrambled: " + bad);
+            Check.isTrue(sameShape(out, bad), "as text: " + bad);
+        }
+        Check.eq(2L, kept.count("KEEP_INT"), "nothing else recorded");
+        Check.isTrue(rule("KEEP_INT 0..100").vocabulary() == null, "no vocabulary without the argument");
+    }
+
     @Test
     public void denyListBeatsKeepRules() throws Exception {
         UserLists lists = UserLists.parse(null, "Garamond\n".getBytes(StandardCharsets.UTF_8));

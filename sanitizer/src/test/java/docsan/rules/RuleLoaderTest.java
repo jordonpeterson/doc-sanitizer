@@ -131,6 +131,8 @@ public class RuleLoaderTest {
                 head + "element w:p\nattr w:p w:val KEEP_INT\n",      // the range is mandatory
                 head + "element w:p\nattr w:p w:val KEEP_INT 0..\n",
                 head + "element w:p\nattr w:p w:val KEEP_INT ..5\n",
+                head + "element w:p\nattr w:p w:val KEEP_INT 0..5 nope\n",   // M5-1: a vocabulary must exist
+                head + "vocab v x\nelement w:p\nattr w:p w:val KEEP_INT 0..5 v hex4\n",
                 head + "element w:p\nattr w:p w:val KEEP_REF row\n",
                 head + "element w:p\nattr w:p w:val KEEP_NS urls\n",
                 head + "element w:p\nattr w:p w:val DATE serial2000\n",

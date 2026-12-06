@@ -1,0 +1,1209 @@
+format 1
+# PresentationML rules (PLAN.md 3i, 4 "pptx", work item M5-1): the PresentationML main namespace, for every part of a
+# PowerPoint package written in it: the presentation (and its template, slide-show and macro-enabled forms), slides,
+# slide layouts, slide masters, notes slides, the notes master, the handout master, presentation and view properties
+# and slide synchronization data (M5-1); comment authors, comments and tags use the same table when M5-2 claims them.
+# Loaded on top of the shared DrawingML and VML tables (dml.rules, vml.rules, graphic.rules) by
+# docsan.ooxml.pml.PmlParts: shapes, text bodies (a:t, a:fld), tables (a:tbl), pictures and group transforms are
+# DrawingML and have their rules there.
+#
+# Source. Elements, attributes and value types are those of the transitional schema file of ISO/IEC 29500-4:2016
+# (ECMA-376 Part 4, 5th edition): pml.xsd, with dml-main.xsd, shared-commonSimpleTypes.xsd and
+# shared-relationshipReference.xsd for the types it imports. Every element declared in the PresentationML namespace,
+# and every attribute of its type, has a rule, generated from the schema file and reviewed by hand; the comment after
+# each rule names the schema type that justifies it, and for a rule the specification's text decides, the element of
+# ECMA-376 Part 1 whose clause gives the value its meaning. xml:space and the markup-compatibility attributes come
+# from xml.rules and mc.rules. The extension namespaces PowerPoint 2010 and later write (p14, p15, p159, p188, ...)
+# are not covered yet (exit 6, H-1), but for p14:dur on p:transition (at the end). Nothing here is taken from the
+# gate's allowlist or written for a fixture.
+#
+# How a schema type becomes a kind:
+#   xsd:boolean                                       KEEP_BOOL
+#   an enumeration                                    KEEP_ENUM over exactly its values (vocab pml.<prefix>.<type>;
+#                                                     ST_PitchFamily also without the leading zero, as dml.rules)
+#   an integer type with bounds (xsd:unsignedInt, xsd:int, xsd:byte, slide, master and layout ids, slide size
+#     coordinates, a:ST_Angle, a:ST_PositiveCoordinate32)
+#                                                     KEEP_INT over the type's range
+#   p:ST_TLTime (xsd:unsignedInt or 'indefinite'), p:ST_TLTimeAnimateValueTime (a percentage in thousandths, 0 to
+#     100000, or 'indefinite')                        KEEP_INT over the integer range, with the vocabulary
+#                                                     pml.tl-indefinite for the one word the union admits
+#   a coordinate or percentage (a:ST_Coordinate, a:ST_Percentage, ...), xsd:float
+#                                                     KEEP_MEASURE
+#   r:ST_RelationshipId                               KEEP_REF rel (mapped through the package plan's new ids)
+#   a:ST_DrawingElementId, a:ST_StyleMatrixColumnIndex KEEP_REF index (ids and indexes the application assigns)
+#   s:ST_Panose                                       IDENT hex: regenerated in shape
+#   a:ST_TextTypeface                                 KEEP_FONT (decision 8, D9)
+#   xsd:dateTime                                      DATE (shifted by the run's offset)
+#   xsd:base64Binary (write-protection hashes and salts)
+#                                                     BASE64 (not built: exit 70)
+#   xsd:string, xsd:token, p:ST_Name and other strings
+#                                                     TEXT, unless the clause gives the value a meaning: shape names
+#                                                     (NAME dml-shape, the scope of a:cNvPr's), comment authors (NAME
+#                                                     author), custom-show names (NAME custom-show), OLE ProgIDs
+#                                                     (KEEP_ENUM pml.progid), the VML shape ids of OLE
+#                                                     objects and controls (KEEP_REF spid), shape ids held as tokens
+#                                                     (KEEP_REF index), extension URIs (IDENT guid), the HTML publish
+#                                                     target (PATH), a language (KEEP_LANG), and the closed lists of
+#                                                     animation words below (KEEP_ENUM). Each such rule says why in
+#                                                     its comment.
+# A value that fails its kind's check is scrambled as text, never kept (PLAN.md 2.7). Visibility is never consulted:
+# hidden slides (sld/@show="0"), hidden shapes and white or tiny text are rewritten like any other (C8).
+#
+# Slide, layout and master names (cSld/@name, sldLayout/@matchingName) are TEXT: they are typed by an author or by the
+# template's author ('Title Slide' is PowerPoint's default, but nothing marks a name as the default), and D9 keeps no
+# layout name. The same name maps to the same output everywhere, so a layout and the matchingName that names it agree.
+#
+# Animation strings. The schema types most strings of the timing tree as xsd:string. The ones the specification gives
+# a closed list of values for are KEEP_ENUM over that list (attrName, animEffect/@filter, strVal/@val for visibility,
+# cBhvr/@rctx, cTn/@evtFilter; written from ECMA-376 Part 1, 19.5, from memory, so they fail closed: a value missing
+# here is scrambled, never kept). Animation formulas and values (tav/@fmla, anim and cBhvr by/from/to), motion paths
+# and point types, time filters, effect property lists and media commands (cmd/@cmd) are TEXT: they have grammars of
+# their own that no kind builds yet, so an animation that uses them may not play as it did (fidelity only).
+#
+# Elements are declared by name, with the union of the attributes of the types that name has; no PresentationML name
+# has types that disagree.
+
+ns p http://schemas.openxmlformats.org/presentationml/2006/main
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+
+# ---- vocabularies ----------------------------------------------------------------------------------------------------
+
+# the one word p:ST_TLTime and p:ST_TLTimeAnimateValueTime admit beside their numbers (p:ST_TLTimeIndefinite)
+vocab pml.tl-indefinite indefinite
+# the hash algorithms a write-protection password hash may name (ECMA-376 Part 1, 19.2.1.19 modifyVerifier:
+# algorithmName, the names its clause lists, as for SpreadsheetML's protection elements); any other value is scrambled
+vocab pml.hash-algorithm MD2 MD4 MD5 RIPEMD-128 RIPEMD-160 SHA-1 SHA-256 SHA-384 SHA-512 WHIRLPOOL
+# cBhvr rctx (ECMA-376 Part 1, 19.5.22): the runtime context a behaviour applies in
+vocab pml.runtime-context PPT IE
+# cTn evtFilter (ECMA-376 Part 1, 19.5.33): the event filter PowerPoint writes on interactive sequences
+vocab pml.event-filter cancelBubble
+# strVal val (ECMA-376 Part 1, 19.5.82) where an animation sets style.visibility: the two values of that attribute
+vocab pml.anim-string visible hidden
+# attrName (ECMA-376 Part 1, 19.5.9): the attribute names its clause lists for animation targets
+vocab pml.anim-attr style.opacity style.rotation style.visibility style.color style.fontSize style.fontWeight
+vocab pml.anim-attr style.fontStyle style.fontFamily style.textEffectEmboss style.textShadow style.textTransform
+vocab pml.anim-attr style.textDecorationUnderline style.textEffectOutline style.textDecorationLineThrough style.sRotation
+vocab pml.anim-attr imageData.cropTop imageData.cropBottom imageData.cropLeft imageData.cropRight imageData.gain
+vocab pml.anim-attr imageData.blacklevel imageData.gamma imageData.grayscale imageData.chromakey
+vocab pml.anim-attr fill.on fill.type fill.color fill.opacity fill.color2 fill.method fill.opacity2 fill.angle fill.focus
+vocab pml.anim-attr fill.focusposition fill.focussize fill.radialfocus fillcolor
+vocab pml.anim-attr stroke.on stroke.color stroke.weight stroke.opacity stroke.linestyle stroke.dashstyle stroke.filltype
+vocab pml.anim-attr stroke.src stroke.color2 stroke.imagesize stroke.startArrow stroke.endArrow stroke.startArrowWidth
+vocab pml.anim-attr stroke.startArrowLength stroke.endArrowWidth stroke.endArrowLength
+vocab pml.anim-attr shadow.on shadow.type shadow.color shadow.color2 shadow.opacity shadow.offset shadow.offset2
+vocab pml.anim-attr shadow.origin shadow.matrix
+vocab pml.anim-attr r ppt_x ppt_y ppt_w ppt_h ppt_r ScaleX ScaleY xshear yshear
+# animEffect filter (ECMA-376 Part 1, 19.5.3): the transition filters and their parameters
+vocab pml.anim-filter fade dissolve image wedge circle diamond
+vocab pml.anim-filter blinds(horizontal) blinds(vertical) box(in) box(out) checkerboard(across) checkerboard(down)
+vocab pml.anim-filter circle(in) circle(out) diamond(in) diamond(out) plus(in) plus(out)
+vocab pml.anim-filter barn(inVertical) barn(inHorizontal) barn(outVertical) barn(outHorizontal)
+vocab pml.anim-filter randombar(horizontal) randombar(vertical)
+vocab pml.anim-filter slide(fromTop) slide(fromBottom) slide(fromLeft) slide(fromRight)
+vocab pml.anim-filter strips(downLeft) strips(upLeft) strips(downRight) strips(upRight)
+vocab pml.anim-filter wheel(1) wheel(2) wheel(3) wheel(4) wheel(8)
+vocab pml.anim-filter wipe(right) wipe(left) wipe(down) wipe(up)
+
+# p:ST_TLAnimateBehaviorCalcMode
+vocab pml.p.ST_TLAnimateBehaviorCalcMode discrete lin fmla
+# p:ST_TLAnimateBehaviorValueType
+vocab pml.p.ST_TLAnimateBehaviorValueType str num clr
+# p:ST_TLAnimateColorSpace
+vocab pml.p.ST_TLAnimateColorSpace rgb hsl
+# p:ST_TLAnimateColorDirection
+vocab pml.p.ST_TLAnimateColorDirection cw ccw
+# p:ST_TLAnimateEffectTransition
+vocab pml.p.ST_TLAnimateEffectTransition in out none
+# p:ST_TLAnimateMotionBehaviorOrigin
+vocab pml.p.ST_TLAnimateMotionBehaviorOrigin parent layout
+# p:ST_TLAnimateMotionPathEditMode
+vocab pml.p.ST_TLAnimateMotionPathEditMode relative fixed
+# a:ST_BlackWhiteMode
+vocab pml.a.ST_BlackWhiteMode clr auto gray ltGray invGray grayWhite blackGray blackWhite black white hidden
+# p:ST_TLDiagramBuildType
+vocab pml.p.ST_TLDiagramBuildType whole depthByNode depthByBranch breadthByNode breadthByLvl cw cwIn cwOut ccw ccwIn ccwOut inByRing outByRing up down allAtOnce cust
+# p:ST_TLOleChartBuildType
+vocab pml.p.ST_TLOleChartBuildType allAtOnce series category seriesEl categoryEl
+# p:ST_TLParaBuildType
+vocab pml.p.ST_TLParaBuildType allAtOnce p cust whole
+# p:ST_Direction
+vocab pml.p.ST_Direction horz vert
+# p:ST_TLBehaviorAdditiveType
+vocab pml.p.ST_TLBehaviorAdditiveType base sum repl mult none
+# p:ST_TLBehaviorAccumulateType
+vocab pml.p.ST_TLBehaviorAccumulateType none always
+# p:ST_TLBehaviorTransformType
+vocab pml.p.ST_TLBehaviorTransformType pt img
+# p:ST_TLBehaviorOverrideType
+vocab pml.p.ST_TLBehaviorOverrideType normal childStyle
+# p:ST_TLTimeNodePresetClassType
+vocab pml.p.ST_TLTimeNodePresetClassType entr exit emph path verb mediacall
+# p:ST_TLTimeNodeRestartType
+vocab pml.p.ST_TLTimeNodeRestartType always whenNotActive never
+# p:ST_TLTimeNodeFillType
+vocab pml.p.ST_TLTimeNodeFillType remove freeze hold transition
+# p:ST_TLTimeNodeSyncType
+vocab pml.p.ST_TLTimeNodeSyncType canSlip locked
+# p:ST_TLTimeNodeMasterRelation
+vocab pml.p.ST_TLTimeNodeMasterRelation sameClick lastClick nextClick
+# p:ST_TLTimeNodeType
+vocab pml.p.ST_TLTimeNodeType clickEffect withEffect afterEffect mainSeq interactiveSeq clickPar withGroup afterGroup tmRoot
+# a:ST_ColorSchemeIndex
+vocab pml.a.ST_ColorSchemeIndex dk1 lt1 dk2 lt2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink
+# p:ST_TLCommandType
+vocab pml.p.ST_TLCommandType evt call verb
+# p:ST_TLTriggerEvent
+vocab pml.p.ST_TLTriggerEvent onBegin onEnd begin end onClick onDblClick onMouseOver onMouseOut onNext onPrev onStopAudio
+# p:ST_TransitionEightDirectionType
+vocab pml.p.ST_TransitionEightDirectionType l u r d lu ru ld rd
+# p:ST_OleObjectFollowColorScheme
+vocab pml.p.ST_OleObjectFollowColorScheme none full textAndBackground
+# a:ST_PitchFamily; with the same values without a leading zero, as Office writes them (pitchFamily="2"), as dml.rules has it
+vocab pml.a.ST_PitchFamily 00 01 02 16 17 18 32 33 34 48 49 50 64 65 66 80 81 82 0 1 2
+# p:ST_IterateType
+vocab pml.p.ST_IterateType el wd lt
+# s:ST_CryptProv
+vocab pml.s.ST_CryptProv rsaAES rsaFull custom
+# s:ST_AlgClass
+vocab pml.s.ST_AlgClass hash custom
+# s:ST_AlgType
+vocab pml.s.ST_AlgType typeAny custom
+# p:ST_SplitterBarState
+vocab pml.p.ST_SplitterBarState minimized restored maximized
+# p:ST_TLChartSubelementType
+vocab pml.p.ST_TLChartSubelementType gridLegend series category ptInSeries ptInCategory
+# p:ST_PlaceholderType
+vocab pml.p.ST_PlaceholderType title body ctrTitle subTitle dt sldNum ftr hdr obj chart tbl clipArt dgm media sldImg pic
+# p:ST_PlaceholderSize
+vocab pml.p.ST_PlaceholderSize full half quarter
+# p:ST_PhotoAlbumLayout
+vocab pml.p.ST_PhotoAlbumLayout fitToSlide 1pic 2pic 4pic 1picTitle 2picTitle 4picTitle
+# p:ST_PhotoAlbumFrameShape
+vocab pml.p.ST_PhotoAlbumFrameShape frameStyle1 frameStyle2 frameStyle3 frameStyle4 frameStyle5 frameStyle6 frameStyle7
+# s:ST_ConformanceClass
+vocab pml.s.ST_ConformanceClass strict transitional
+# p:ST_PrintWhat
+vocab pml.p.ST_PrintWhat slides handouts1 handouts2 handouts3 handouts4 handouts6 handouts9 notes outline
+# p:ST_PrintColorMode
+vocab pml.p.ST_PrintColorMode bw gray clr
+# p:ST_TransitionSideDirectionType
+vocab pml.p.ST_TransitionSideDirectionType l u r d
+# p:ST_TLTriggerRuntimeNode
+vocab pml.p.ST_TLTriggerRuntimeNode first last all
+# p:ST_TLPreviousActionType
+vocab pml.p.ST_TLPreviousActionType none skipTimed
+# p:ST_TLNextActionType
+vocab pml.p.ST_TLNextActionType none seek
+# p:ST_SlideLayoutType
+vocab pml.p.ST_SlideLayoutType title tx twoColTx tbl txAndChart chartAndTx dgm chart txAndClipArt clipArtAndTx titleOnly blank txAndObj objAndTx objOnly obj txAndMedia mediaAndTx objOverTx txOverObj txAndTwoObj twoObjAndTx twoObjOverTx fourObj vertTx clipArtAndVertTx vertTitleAndTx vertTitleAndTxOverChart twoObj objAndTwoObj twoObjAndObj cust secHead twoTxTwoObj objTx picTx
+# p:ST_SlideSizeType
+vocab pml.p.ST_SlideSizeType screen4x3 letter A4 35mm overhead banner custom ledger A3 B4ISO B5ISO B4JIS B5JIS hagakiCard screen16x9 screen16x10
+# p:ST_TransitionInOutDirectionType
+vocab pml.p.ST_TransitionInOutDirectionType out in
+# p:ST_TransitionCornerDirectionType
+vocab pml.p.ST_TransitionCornerDirectionType lu ru ld rd
+# p:ST_TransitionSpeed
+vocab pml.p.ST_TransitionSpeed slow med fast
+# p:ST_ViewType
+vocab pml.p.ST_ViewType sldView sldMasterView notesView handoutView notesMasterView outlineView sldSorterView sldThumbnailView
+# p:ST_WebScreenSize
+vocab pml.p.ST_WebScreenSize 544x376 640x480 720x512 800x600 1024x768 1152x882 1152x900 1280x1024 1600x1200 1800x1400 1920x1200
+# p:ST_WebColorType
+vocab pml.p.ST_WebColorType none browser presentationText presentationAccent whiteTextOnBlack blackTextOnWhite
+# OLE ProgIDs: the same list, with the same sources, as ole.progid in vml.rules (a vocabulary is visible only to
+# files loaded after its own, and this table also loads alone); a test keeps them equal
+vocab pml.progid Excel.Sheet.5 Excel.Sheet.8 Excel.Sheet.12 Excel.SheetMacroEnabled.12 Excel.SheetBinaryMacroEnabled.12 Excel.Chart.8 Excel.Chart.12 Excel.Template Excel.TemplateMacroEnabled Word.Document.6 Word.Document.8 Word.Document.12 Word.DocumentMacroEnabled.12 Word.Template.8 Word.Template.12 Word.TemplateMacroEnabled.12 Word.Picture.8 PowerPoint.Show.8 PowerPoint.Show.12 PowerPoint.ShowMacroEnabled.12 PowerPoint.Slide.8 PowerPoint.Slide.12 PowerPoint.SlideMacroEnabled.12 Visio.Drawing.11 Visio.Drawing.15 MSGraph.Chart.8 Package Equation.3 Paint.Picture LibreOffice.WriterDocument.1 LibreOffice.CalcDocument.1 LibreOffice.ImpressDocument.1 LibreOffice.DrawDocument.1 LibreOffice.MathDocument.1
+
+# ---- elements --------------------------------------------------------------------------------------------------------
+
+# p:anim: p:CT_TLAnimateBehavior
+element p:anim
+attr p:anim by TEXT   # xsd:string
+attr p:anim from TEXT   # xsd:string
+attr p:anim to TEXT   # xsd:string
+attr p:anim calcmode KEEP_ENUM pml.p.ST_TLAnimateBehaviorCalcMode   # p:ST_TLAnimateBehaviorCalcMode
+attr p:anim valueType KEEP_ENUM pml.p.ST_TLAnimateBehaviorValueType   # p:ST_TLAnimateBehaviorValueType
+
+# p:animClr: p:CT_TLAnimateColorBehavior
+element p:animClr
+attr p:animClr clrSpc KEEP_ENUM pml.p.ST_TLAnimateColorSpace   # p:ST_TLAnimateColorSpace
+attr p:animClr dir KEEP_ENUM pml.p.ST_TLAnimateColorDirection   # p:ST_TLAnimateColorDirection
+
+# p:animEffect: p:CT_TLAnimateEffectBehavior
+element p:animEffect
+attr p:animEffect transition KEEP_ENUM pml.p.ST_TLAnimateEffectTransition   # p:ST_TLAnimateEffectTransition
+attr p:animEffect filter KEEP_ENUM pml.anim-filter   # xsd:string: a transition filter (Part 1, 19.5.3 animEffect: the filters and their parameters listed above)
+attr p:animEffect prLst TEXT   # xsd:string
+
+# p:animMotion: p:CT_TLAnimateMotionBehavior
+element p:animMotion
+attr p:animMotion origin KEEP_ENUM pml.p.ST_TLAnimateMotionBehaviorOrigin   # p:ST_TLAnimateMotionBehaviorOrigin
+attr p:animMotion path TEXT   # xsd:string
+attr p:animMotion pathEditMode KEEP_ENUM pml.p.ST_TLAnimateMotionPathEditMode   # p:ST_TLAnimateMotionPathEditMode
+attr p:animMotion rAng KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr p:animMotion ptsTypes TEXT   # xsd:string
+
+# p:animRot: p:CT_TLAnimateRotationBehavior
+element p:animRot
+attr p:animRot by KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr p:animRot from KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr p:animRot to KEEP_INT -2147483648..2147483647   # a:ST_Angle
+
+# p:animScale: p:CT_TLAnimateScaleBehavior
+element p:animScale
+attr p:animScale zoomContents KEEP_BOOL   # xsd:boolean
+
+# p:attrName: xsd:string
+element p:attrName KEEP_ENUM pml.anim-attr   # xsd:string: the name of the attribute an animation changes (Part 1, 19.5.9 attrName: the names listed above)
+
+# p:attrNameLst: p:CT_TLBehaviorAttributeNameList
+element p:attrNameLst
+
+# p:audio: p:CT_TLMediaNodeAudio
+element p:audio
+attr p:audio isNarration KEEP_BOOL   # xsd:boolean
+
+# p:bg: p:CT_Background, p:CT_Empty
+element p:bg
+attr p:bg bwMode KEEP_ENUM pml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# p:bgPr: p:CT_BackgroundProperties
+element p:bgPr
+attr p:bgPr shadeToTitle KEEP_BOOL   # xsd:boolean
+
+# p:bgRef: a:CT_StyleMatrixReference
+element p:bgRef
+attr p:bgRef idx KEEP_REF index   # a:ST_StyleMatrixColumnIndex
+
+# p:bldAsOne: p:CT_Empty
+element p:bldAsOne
+
+# p:bldDgm: p:CT_TLBuildDiagram
+element p:bldDgm
+attr p:bldDgm spid KEEP_REF index   # a:ST_DrawingElementId
+attr p:bldDgm grpId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:bldDgm uiExpand KEEP_BOOL   # xsd:boolean
+attr p:bldDgm bld KEEP_ENUM pml.p.ST_TLDiagramBuildType   # p:ST_TLDiagramBuildType
+
+# p:bldGraphic: p:CT_TLGraphicalObjectBuild
+element p:bldGraphic
+attr p:bldGraphic spid KEEP_REF index   # a:ST_DrawingElementId
+attr p:bldGraphic grpId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:bldGraphic uiExpand KEEP_BOOL   # xsd:boolean
+
+# p:bldLst: p:CT_BuildList
+element p:bldLst
+
+# p:bldOleChart: p:CT_TLOleBuildChart
+element p:bldOleChart
+attr p:bldOleChart spid KEEP_REF index   # a:ST_DrawingElementId
+attr p:bldOleChart grpId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:bldOleChart uiExpand KEEP_BOOL   # xsd:boolean
+attr p:bldOleChart bld KEEP_ENUM pml.p.ST_TLOleChartBuildType   # p:ST_TLOleChartBuildType
+attr p:bldOleChart animBg KEEP_BOOL   # xsd:boolean
+
+# p:bldP: p:CT_TLBuildParagraph
+element p:bldP
+attr p:bldP spid KEEP_REF index   # a:ST_DrawingElementId
+attr p:bldP grpId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:bldP uiExpand KEEP_BOOL   # xsd:boolean
+attr p:bldP build KEEP_ENUM pml.p.ST_TLParaBuildType   # p:ST_TLParaBuildType
+attr p:bldP bldLvl KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:bldP animBg KEEP_BOOL   # xsd:boolean
+attr p:bldP autoUpdateAnimBg KEEP_BOOL   # xsd:boolean
+attr p:bldP rev KEEP_BOOL   # xsd:boolean
+attr p:bldP advAuto KEEP_INT 0..4294967295 pml.tl-indefinite   # p:ST_TLTime
+
+# p:bldSub: a:CT_AnimationGraphicalObjectBuildProperties
+element p:bldSub
+
+# p:blinds: p:CT_OrientationTransition
+element p:blinds
+attr p:blinds dir KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+
+# p:blipFill: a:CT_BlipFillProperties
+element p:blipFill
+attr p:blipFill dpi KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:blipFill rotWithShape KEEP_BOOL   # xsd:boolean
+
+# p:bodyStyle: a:CT_TextListStyle
+element p:bodyStyle
+
+# p:bold: p:CT_EmbeddedFontDataId
+element p:bold
+attr p:bold r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:boldItalic: p:CT_EmbeddedFontDataId
+element p:boldItalic
+attr p:boldItalic r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:boolVal: p:CT_TLAnimVariantBooleanVal
+element p:boolVal
+attr p:boolVal val KEEP_BOOL   # xsd:boolean
+
+# p:browse: p:CT_ShowInfoBrowse
+element p:browse
+attr p:browse showScrollbar KEEP_BOOL   # xsd:boolean
+
+# p:by: p:CT_TLByAnimateColorTransform, p:CT_TLPoint
+element p:by
+attr p:by x KEEP_MEASURE   # a:ST_Percentage
+attr p:by y KEEP_MEASURE   # a:ST_Percentage
+
+# p:cBhvr: p:CT_TLCommonBehaviorData
+element p:cBhvr
+attr p:cBhvr additive KEEP_ENUM pml.p.ST_TLBehaviorAdditiveType   # p:ST_TLBehaviorAdditiveType
+attr p:cBhvr accumulate KEEP_ENUM pml.p.ST_TLBehaviorAccumulateType   # p:ST_TLBehaviorAccumulateType
+attr p:cBhvr xfrmType KEEP_ENUM pml.p.ST_TLBehaviorTransformType   # p:ST_TLBehaviorTransformType
+attr p:cBhvr from TEXT   # xsd:string
+attr p:cBhvr to TEXT   # xsd:string
+attr p:cBhvr by TEXT   # xsd:string
+attr p:cBhvr rctx KEEP_ENUM pml.runtime-context   # xsd:string: the runtime context of a behaviour (Part 1, 19.5.22 cBhvr: the values listed above)
+attr p:cBhvr override KEEP_ENUM pml.p.ST_TLBehaviorOverrideType   # p:ST_TLBehaviorOverrideType
+
+# p:cMediaNode: p:CT_TLCommonMediaNodeData
+element p:cMediaNode
+attr p:cMediaNode vol KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr p:cMediaNode mute KEEP_BOOL   # xsd:boolean
+attr p:cMediaNode numSld KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cMediaNode showWhenStopped KEEP_BOOL   # xsd:boolean
+
+# p:cNvCxnSpPr: a:CT_NonVisualConnectorProperties
+element p:cNvCxnSpPr
+
+# p:cNvGraphicFramePr: a:CT_NonVisualGraphicFrameProperties
+element p:cNvGraphicFramePr
+
+# p:cNvGrpSpPr: a:CT_NonVisualGroupDrawingShapeProps
+element p:cNvGrpSpPr
+
+# p:cNvPicPr: a:CT_NonVisualPictureProperties
+element p:cNvPicPr
+attr p:cNvPicPr preferRelativeResize KEEP_BOOL   # xsd:boolean
+
+# p:cNvPr: a:CT_NonVisualDrawingProps
+element p:cNvPr
+attr p:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr p:cNvPr name NAME dml-shape   # xsd:string: the name an author gives a drawing object (Selection pane, alt-text dialog); names are kept distinct, in the scope of a:cNvPr's
+attr p:cNvPr descr TEXT   # xsd:string: alternative text
+attr p:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr p:cNvPr title TEXT   # xsd:string: title (alternative text)
+
+# p:cNvSpPr: a:CT_NonVisualDrawingShapeProps
+element p:cNvSpPr
+attr p:cNvSpPr txBox KEEP_BOOL   # xsd:boolean
+
+# p:cSld: p:CT_CommonSlideData
+element p:cSld
+attr p:cSld name TEXT   # xsd:string: the name of a slide, layout or master (Part 1, 19.3.1.16 cSld): typed by its author or the template's, so content (D9 keeps no layout name)
+
+# p:cSldViewPr: p:CT_CommonSlideViewProperties
+element p:cSldViewPr
+attr p:cSldViewPr snapToGrid KEEP_BOOL   # xsd:boolean
+attr p:cSldViewPr snapToObjects KEEP_BOOL   # xsd:boolean
+attr p:cSldViewPr showGuides KEEP_BOOL   # xsd:boolean
+
+# p:cTn: p:CT_TLCommonTimeNodeData
+element p:cTn
+attr p:cTn id KEEP_INT 0..4294967295   # p:ST_TLTimeNodeID
+attr p:cTn presetID KEEP_INT -2147483648..2147483647   # xsd:int
+attr p:cTn presetClass KEEP_ENUM pml.p.ST_TLTimeNodePresetClassType   # p:ST_TLTimeNodePresetClassType
+attr p:cTn presetSubtype KEEP_INT -2147483648..2147483647   # xsd:int
+attr p:cTn dur KEEP_INT 0..4294967295 pml.tl-indefinite   # p:ST_TLTime
+attr p:cTn repeatCount KEEP_INT 0..4294967295 pml.tl-indefinite   # p:ST_TLTime
+attr p:cTn repeatDur KEEP_INT 0..4294967295 pml.tl-indefinite   # p:ST_TLTime
+attr p:cTn spd KEEP_MEASURE   # a:ST_Percentage
+attr p:cTn accel KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr p:cTn decel KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr p:cTn autoRev KEEP_BOOL   # xsd:boolean
+attr p:cTn restart KEEP_ENUM pml.p.ST_TLTimeNodeRestartType   # p:ST_TLTimeNodeRestartType
+attr p:cTn fill KEEP_ENUM pml.p.ST_TLTimeNodeFillType   # p:ST_TLTimeNodeFillType
+attr p:cTn syncBehavior KEEP_ENUM pml.p.ST_TLTimeNodeSyncType   # p:ST_TLTimeNodeSyncType
+attr p:cTn tmFilter TEXT   # xsd:string
+attr p:cTn evtFilter KEEP_ENUM pml.event-filter   # xsd:string: an event filter (Part 1, 19.5.33 cTn: the value listed above)
+attr p:cTn display KEEP_BOOL   # xsd:boolean
+attr p:cTn masterRel KEEP_ENUM pml.p.ST_TLTimeNodeMasterRelation   # p:ST_TLTimeNodeMasterRelation
+attr p:cTn bldLvl KEEP_INT -2147483648..2147483647   # xsd:int
+attr p:cTn grpId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cTn afterEffect KEEP_BOOL   # xsd:boolean
+attr p:cTn nodeType KEEP_ENUM pml.p.ST_TLTimeNodeType   # p:ST_TLTimeNodeType
+attr p:cTn nodePh KEEP_BOOL   # xsd:boolean
+
+# p:cViewPr: p:CT_CommonViewProperties
+element p:cViewPr
+attr p:cViewPr varScale KEEP_BOOL   # xsd:boolean
+
+# p:charRg: p:CT_IndexRange
+element p:charRg
+attr p:charRg st KEEP_INT 0..4294967295   # p:ST_Index
+attr p:charRg end KEEP_INT 0..4294967295   # p:ST_Index
+
+# p:checker: p:CT_OrientationTransition
+element p:checker
+attr p:checker dir KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+
+# p:childTnLst: p:CT_TimeNodeList
+element p:childTnLst
+
+# p:circle: p:CT_Empty
+element p:circle
+
+# p:clrMap: a:CT_ColorMapping
+element p:clrMap
+attr p:clrMap bg1 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap tx1 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap bg2 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap tx2 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap accent1 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap accent2 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap accent3 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap accent4 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap accent5 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap accent6 KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap hlink KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+attr p:clrMap folHlink KEEP_ENUM pml.a.ST_ColorSchemeIndex   # a:ST_ColorSchemeIndex
+
+# p:clrMapOvr: a:CT_ColorMappingOverride
+element p:clrMapOvr
+
+# p:clrMru: a:CT_ColorMRU
+element p:clrMru
+
+# p:clrVal: a:CT_Color
+element p:clrVal
+
+# p:cm: p:CT_Comment
+element p:cm
+attr p:cm authorId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cm dt DATE   # xsd:dateTime
+attr p:cm idx KEEP_INT 0..4294967295   # p:ST_Index
+
+# p:cmAuthor: p:CT_CommentAuthor
+element p:cmAuthor
+attr p:cmAuthor id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cmAuthor name NAME author   # p:ST_Name: a comment author's name (C9); one person maps to one name everywhere in the document
+attr p:cmAuthor initials TEXT   # p:ST_Name: a comment author's initials
+attr p:cmAuthor lastIdx KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cmAuthor clrIdx KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# p:cmAuthorLst: p:CT_CommentAuthorList
+element p:cmAuthorLst
+
+# p:cmLst: p:CT_CommentList
+element p:cmLst
+
+# p:cmd: p:CT_TLCommandBehavior
+element p:cmd
+attr p:cmd type KEEP_ENUM pml.p.ST_TLCommandType   # p:ST_TLCommandType
+attr p:cmd cmd TEXT   # xsd:string
+
+# p:comb: p:CT_OrientationTransition
+element p:comb
+attr p:comb dir KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+
+# p:cond: p:CT_TLTimeCondition
+element p:cond
+attr p:cond evt KEEP_ENUM pml.p.ST_TLTriggerEvent   # p:ST_TLTriggerEvent
+attr p:cond delay KEEP_INT 0..4294967295 pml.tl-indefinite   # p:ST_TLTime
+
+# p:contentPart: p:CT_Rel
+element p:contentPart
+attr p:contentPart r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:control: p:CT_Control
+element p:control
+attr p:control spid KEEP_REF spid   # a:ST_ShapeID: the id of the control's VML shape in the slide's VML drawing part, in Office's _x0000_s form (as o:spid, KEEP_REF spid); any other value is scrambled
+attr p:control name TEXT   # xsd:string: the control's name
+attr p:control showAsIcon KEEP_BOOL   # xsd:boolean
+attr p:control r:id KEEP_REF rel   # r:ST_RelationshipId
+attr p:control imgW KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+attr p:control imgH KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+
+# p:controls: p:CT_ControlList
+element p:controls
+
+# p:cover: p:CT_EightDirectionTransition
+element p:cover
+attr p:cover dir KEEP_ENUM pml.p.ST_TransitionEightDirectionType   # p:ST_TransitionEightDirectionType
+
+# p:custData: p:CT_CustomerData
+element p:custData
+attr p:custData r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:custDataLst: p:CT_CustomerDataList
+element p:custDataLst
+
+# p:custShow: p:CT_CustomShow, p:CT_CustomShowId
+element p:custShow
+attr p:custShow id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:custShow name NAME custom-show   # p:ST_Name: a custom show's name (Part 1, 19.2.1.6 custShow); custom shows are named distinctly
+
+# p:custShowLst: p:CT_CustomShowList
+element p:custShowLst
+
+# p:cut: p:CT_OptionalBlackTransition
+element p:cut
+attr p:cut thruBlk KEEP_BOOL   # xsd:boolean
+
+# p:cxnSp: p:CT_Connector
+element p:cxnSp
+
+# p:defaultTextStyle: a:CT_TextListStyle
+element p:defaultTextStyle
+
+# p:diamond: p:CT_Empty
+element p:diamond
+
+# p:dissolve: p:CT_Empty
+element p:dissolve
+
+# p:embed: p:CT_OleObjectEmbed
+element p:embed
+attr p:embed followColorScheme KEEP_ENUM pml.p.ST_OleObjectFollowColorScheme   # p:ST_OleObjectFollowColorScheme
+
+# p:embeddedFont: p:CT_EmbeddedFontListEntry
+element p:embeddedFont
+
+# p:embeddedFontLst: p:CT_EmbeddedFontList
+element p:embeddedFontLst
+
+# p:endCondLst: p:CT_TLTimeConditionList
+element p:endCondLst
+
+# p:endSnd: p:CT_Empty
+element p:endSnd
+
+# p:endSync: p:CT_TLTimeCondition
+element p:endSync
+attr p:endSync evt KEEP_ENUM pml.p.ST_TLTriggerEvent   # p:ST_TLTriggerEvent
+attr p:endSync delay KEEP_INT 0..4294967295 pml.tl-indefinite   # p:ST_TLTime
+
+# p:excl: p:CT_TLTimeNodeExclusive
+element p:excl
+
+# p:ext: p:CT_Extension
+element p:ext
+attr p:ext uri IDENT guid   # xsd:token: the GUID that names an extension; regenerated in shape (as a:ext in dml.rules; no PresentationML extension's content is covered yet, so no URI is listed)
+
+# p:extLst: p:CT_ExtensionList, p:CT_ExtensionListModify
+element p:extLst
+attr p:extLst mod KEEP_BOOL   # xsd:boolean
+
+# p:fade: p:CT_OptionalBlackTransition
+element p:fade
+attr p:fade thruBlk KEEP_BOOL   # xsd:boolean
+
+# p:fltVal: p:CT_TLAnimVariantFloatVal
+element p:fltVal
+attr p:fltVal val KEEP_MEASURE   # xsd:float
+
+# p:font: a:CT_TextFont
+element p:font
+attr p:font typeface KEEP_FONT   # a:ST_TextTypeface
+attr p:font panose IDENT hex   # s:ST_Panose
+attr p:font pitchFamily KEEP_ENUM pml.a.ST_PitchFamily   # a:ST_PitchFamily
+attr p:font charset KEEP_INT -128..127   # xsd:byte
+
+# p:from: a:CT_Color, p:CT_TLPoint
+element p:from
+attr p:from x KEEP_MEASURE   # a:ST_Percentage
+attr p:from y KEEP_MEASURE   # a:ST_Percentage
+
+# p:graphicEl: a:CT_AnimationElementChoice
+element p:graphicEl
+
+# p:graphicFrame: p:CT_GraphicalObjectFrame
+element p:graphicFrame
+attr p:graphicFrame bwMode KEEP_ENUM pml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# p:gridSpacing: a:CT_PositiveSize2D
+element p:gridSpacing
+attr p:gridSpacing cx KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr p:gridSpacing cy KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# p:grpSp: p:CT_GroupShape
+element p:grpSp
+
+# p:grpSpPr: a:CT_GroupShapeProperties
+element p:grpSpPr
+attr p:grpSpPr bwMode KEEP_ENUM pml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# p:guide: p:CT_Guide
+element p:guide
+attr p:guide orient KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+attr p:guide pos KEEP_MEASURE   # a:ST_Coordinate32
+
+# p:guideLst: p:CT_GuideList
+element p:guideLst
+
+# p:handoutMaster: p:CT_HandoutMaster
+element p:handoutMaster
+
+# p:handoutMasterId: p:CT_HandoutMasterIdListEntry
+element p:handoutMasterId
+attr p:handoutMasterId r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:handoutMasterIdLst: p:CT_HandoutMasterIdList
+element p:handoutMasterIdLst
+
+# p:hf: p:CT_HeaderFooter
+element p:hf
+attr p:hf sldNum KEEP_BOOL   # xsd:boolean
+attr p:hf hdr KEEP_BOOL   # xsd:boolean
+attr p:hf ftr KEEP_BOOL   # xsd:boolean
+attr p:hf dt KEEP_BOOL   # xsd:boolean
+
+# p:hsl: p:CT_TLByHslColorTransform
+element p:hsl
+attr p:hsl h KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr p:hsl s KEEP_MEASURE   # a:ST_FixedPercentage
+attr p:hsl l KEEP_MEASURE   # a:ST_FixedPercentage
+
+# p:htmlPubPr: p:CT_HtmlPublishProperties
+element p:htmlPubPr
+attr p:htmlPubPr showSpeakerNotes KEEP_BOOL   # xsd:boolean
+attr p:htmlPubPr target PATH   # xsd:string: the file the presentation is published to as HTML (Part 1, 19.2.1.11 htmlPubPr)
+attr p:htmlPubPr title TEXT   # xsd:string
+attr p:htmlPubPr r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:inkTgt: p:CT_TLSubShapeId
+element p:inkTgt
+attr p:inkTgt spid KEEP_REF index   # a:ST_ShapeID: the id of the ink shape (Part 1, 19.5.43 inkTgt), a shape's cNvPr/@id; anything but a canonical integer is scrambled
+
+# p:intVal: p:CT_TLAnimVariantIntegerVal
+element p:intVal
+attr p:intVal val KEEP_INT -2147483648..2147483647   # xsd:int
+
+# p:italic: p:CT_EmbeddedFontDataId
+element p:italic
+attr p:italic r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:iterate: p:CT_TLIterateData
+element p:iterate
+attr p:iterate type KEEP_ENUM pml.p.ST_IterateType   # p:ST_IterateType
+attr p:iterate backwards KEEP_BOOL   # xsd:boolean
+
+# p:kinsoku: p:CT_Kinsoku
+element p:kinsoku
+attr p:kinsoku lang KEEP_LANG   # xsd:string: the language the line-breaking rules are for (Part 1, 19.2.1.14 kinsoku)
+attr p:kinsoku invalStChars TEXT   # xsd:string
+attr p:kinsoku invalEndChars TEXT   # xsd:string
+
+# p:kiosk: p:CT_ShowInfoKiosk
+element p:kiosk
+attr p:kiosk restart KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# p:link: p:CT_OleObjectLink
+element p:link
+attr p:link updateAutomatic KEEP_BOOL   # xsd:boolean
+
+# p:modifyVerifier: p:CT_ModifyVerifier
+element p:modifyVerifier
+attr p:modifyVerifier algorithmName KEEP_ENUM pml.hash-algorithm   # xsd:string: the hash algorithm of the write-protection password (Part 1, 19.2.1.19 modifyVerifier; the names listed above)
+attr p:modifyVerifier hashValue BASE64   # xsd:base64Binary
+attr p:modifyVerifier saltValue BASE64   # xsd:base64Binary
+attr p:modifyVerifier spinValue KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier cryptProviderType KEEP_ENUM pml.s.ST_CryptProv   # s:ST_CryptProv
+attr p:modifyVerifier cryptAlgorithmClass KEEP_ENUM pml.s.ST_AlgClass   # s:ST_AlgClass
+attr p:modifyVerifier cryptAlgorithmType KEEP_ENUM pml.s.ST_AlgType   # s:ST_AlgType
+attr p:modifyVerifier cryptAlgorithmSid KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier spinCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier saltData BASE64   # xsd:base64Binary
+attr p:modifyVerifier hashData BASE64   # xsd:base64Binary
+attr p:modifyVerifier cryptProvider TEXT   # xsd:string
+attr p:modifyVerifier algIdExt KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier algIdExtSource TEXT   # xsd:string
+attr p:modifyVerifier cryptProviderTypeExt KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier cryptProviderTypeExtSource TEXT   # xsd:string
+
+# p:newsflash: p:CT_Empty
+element p:newsflash
+
+# p:nextCondLst: p:CT_TLTimeConditionList
+element p:nextCondLst
+
+# p:normalViewPr: p:CT_NormalViewProperties
+element p:normalViewPr
+attr p:normalViewPr showOutlineIcons KEEP_BOOL   # xsd:boolean
+attr p:normalViewPr snapVertSplitter KEEP_BOOL   # xsd:boolean
+attr p:normalViewPr vertBarState KEEP_ENUM pml.p.ST_SplitterBarState   # p:ST_SplitterBarState
+attr p:normalViewPr horzBarState KEEP_ENUM pml.p.ST_SplitterBarState   # p:ST_SplitterBarState
+attr p:normalViewPr preferSingleView KEEP_BOOL   # xsd:boolean
+
+# p:notes: p:CT_NotesSlide
+element p:notes
+attr p:notes showMasterSp KEEP_BOOL   # xsd:boolean
+attr p:notes showMasterPhAnim KEEP_BOOL   # xsd:boolean
+
+# p:notesMaster: p:CT_NotesMaster
+element p:notesMaster
+
+# p:notesMasterId: p:CT_NotesMasterIdListEntry
+element p:notesMasterId
+attr p:notesMasterId r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:notesMasterIdLst: p:CT_NotesMasterIdList
+element p:notesMasterIdLst
+
+# p:notesStyle: a:CT_TextListStyle
+element p:notesStyle
+
+# p:notesSz: a:CT_PositiveSize2D
+element p:notesSz
+attr p:notesSz cx KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr p:notesSz cy KEEP_MEASURE   # a:ST_PositiveCoordinate
+
+# p:notesTextViewPr: p:CT_NotesTextViewProperties
+element p:notesTextViewPr
+
+# p:notesViewPr: p:CT_NotesViewProperties
+element p:notesViewPr
+
+# p:nvCxnSpPr: p:CT_ConnectorNonVisual
+element p:nvCxnSpPr
+
+# p:nvGraphicFramePr: p:CT_GraphicalObjectFrameNonVisual
+element p:nvGraphicFramePr
+
+# p:nvGrpSpPr: p:CT_GroupShapeNonVisual
+element p:nvGrpSpPr
+
+# p:nvPicPr: p:CT_PictureNonVisual
+element p:nvPicPr
+
+# p:nvPr: p:CT_ApplicationNonVisualDrawingProps
+element p:nvPr
+attr p:nvPr isPhoto KEEP_BOOL   # xsd:boolean
+attr p:nvPr userDrawn KEEP_BOOL   # xsd:boolean
+
+# p:nvSpPr: p:CT_ShapeNonVisual
+element p:nvSpPr
+
+# p:oleChartEl: p:CT_TLOleChartTargetElement
+element p:oleChartEl
+attr p:oleChartEl type KEEP_ENUM pml.p.ST_TLChartSubelementType   # p:ST_TLChartSubelementType
+attr p:oleChartEl lvl KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# p:oleObj: p:CT_OleObject
+element p:oleObj
+attr p:oleObj spid KEEP_REF spid   # a:ST_ShapeID: the id of the object's VML shape in the slide's VML drawing part, in Office's _x0000_s form (as o:spid, KEEP_REF spid); any other value is scrambled
+attr p:oleObj name TEXT   # xsd:string: the object's name, as its author or the embedding application gave it
+attr p:oleObj showAsIcon KEEP_BOOL   # xsd:boolean
+attr p:oleObj r:id KEEP_REF rel   # r:ST_RelationshipId
+attr p:oleObj imgW KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+attr p:oleObj imgH KEEP_INT 0..2147483647   # a:ST_PositiveCoordinate32
+attr p:oleObj progId KEEP_ENUM pml.progid   # xsd:string: an OLE ProgID (the list above, as ole.progid in vml.rules); any other value is scrambled
+
+# p:origin: a:CT_Point2D
+element p:origin
+attr p:origin x KEEP_MEASURE   # a:ST_Coordinate
+attr p:origin y KEEP_MEASURE   # a:ST_Coordinate
+
+# p:otherStyle: a:CT_TextListStyle
+element p:otherStyle
+
+# p:outlineViewPr: p:CT_OutlineViewProperties
+element p:outlineViewPr
+
+# p:pRg: p:CT_IndexRange
+element p:pRg
+attr p:pRg st KEEP_INT 0..4294967295   # p:ST_Index
+attr p:pRg end KEEP_INT 0..4294967295   # p:ST_Index
+
+# p:par: p:CT_TLTimeNodeParallel
+element p:par
+
+# p:penClr: a:CT_Color
+element p:penClr
+
+# p:ph: p:CT_Placeholder
+element p:ph
+attr p:ph type KEEP_ENUM pml.p.ST_PlaceholderType   # p:ST_PlaceholderType
+attr p:ph orient KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+attr p:ph sz KEEP_ENUM pml.p.ST_PlaceholderSize   # p:ST_PlaceholderSize
+attr p:ph idx KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:ph hasCustomPrompt KEEP_BOOL   # xsd:boolean
+
+# p:photoAlbum: p:CT_PhotoAlbum
+element p:photoAlbum
+attr p:photoAlbum bw KEEP_BOOL   # xsd:boolean
+attr p:photoAlbum showCaptions KEEP_BOOL   # xsd:boolean
+attr p:photoAlbum layout KEEP_ENUM pml.p.ST_PhotoAlbumLayout   # p:ST_PhotoAlbumLayout
+attr p:photoAlbum frame KEEP_ENUM pml.p.ST_PhotoAlbumFrameShape   # p:ST_PhotoAlbumFrameShape
+
+# p:pic: p:CT_Picture
+element p:pic
+
+# p:plus: p:CT_Empty
+element p:plus
+
+# p:pos: a:CT_Point2D
+element p:pos
+attr p:pos x KEEP_MEASURE   # a:ST_Coordinate
+attr p:pos y KEEP_MEASURE   # a:ST_Coordinate
+
+# p:present: p:CT_Empty
+element p:present
+
+# p:presentation: p:CT_Presentation
+element p:presentation
+attr p:presentation serverZoom KEEP_MEASURE   # a:ST_Percentage
+attr p:presentation firstSlideNum KEEP_INT -2147483648..2147483647   # xsd:int
+attr p:presentation showSpecialPlsOnTitleSld KEEP_BOOL   # xsd:boolean
+attr p:presentation rtl KEEP_BOOL   # xsd:boolean
+attr p:presentation removePersonalInfoOnSave KEEP_BOOL   # xsd:boolean
+attr p:presentation compatMode KEEP_BOOL   # xsd:boolean
+attr p:presentation strictFirstAndLastChars KEEP_BOOL   # xsd:boolean
+attr p:presentation embedTrueTypeFonts KEEP_BOOL   # xsd:boolean
+attr p:presentation saveSubsetFonts KEEP_BOOL   # xsd:boolean
+attr p:presentation autoCompressPictures KEEP_BOOL   # xsd:boolean
+attr p:presentation bookmarkIdSeed KEEP_INT 1..2147483647   # p:ST_BookmarkIdSeed
+attr p:presentation conformance KEEP_ENUM pml.s.ST_ConformanceClass   # s:ST_ConformanceClass
+
+# p:presentationPr: p:CT_PresentationProperties
+element p:presentationPr
+
+# p:prevCondLst: p:CT_TLTimeConditionList
+element p:prevCondLst
+
+# p:prnPr: p:CT_PrintProperties
+element p:prnPr
+attr p:prnPr prnWhat KEEP_ENUM pml.p.ST_PrintWhat   # p:ST_PrintWhat
+attr p:prnPr clrMode KEEP_ENUM pml.p.ST_PrintColorMode   # p:ST_PrintColorMode
+attr p:prnPr hiddenSlides KEEP_BOOL   # xsd:boolean
+attr p:prnPr scaleToFitPaper KEEP_BOOL   # xsd:boolean
+attr p:prnPr frameSlides KEEP_BOOL   # xsd:boolean
+
+# p:progress: p:CT_TLAnimVariant
+element p:progress
+
+# p:pull: p:CT_EightDirectionTransition
+element p:pull
+attr p:pull dir KEEP_ENUM pml.p.ST_TransitionEightDirectionType   # p:ST_TransitionEightDirectionType
+
+# p:push: p:CT_SideDirectionTransition
+element p:push
+attr p:push dir KEEP_ENUM pml.p.ST_TransitionSideDirectionType   # p:ST_TransitionSideDirectionType
+
+# p:rCtr: p:CT_TLPoint
+element p:rCtr
+attr p:rCtr x KEEP_MEASURE   # a:ST_Percentage
+attr p:rCtr y KEEP_MEASURE   # a:ST_Percentage
+
+# p:random: p:CT_Empty
+element p:random
+
+# p:randomBar: p:CT_OrientationTransition
+element p:randomBar
+attr p:randomBar dir KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+
+# p:regular: p:CT_EmbeddedFontDataId
+element p:regular
+attr p:regular r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:restoredLeft: p:CT_NormalViewPortion
+element p:restoredLeft
+attr p:restoredLeft sz KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr p:restoredLeft autoAdjust KEEP_BOOL   # xsd:boolean
+
+# p:restoredTop: p:CT_NormalViewPortion
+element p:restoredTop
+attr p:restoredTop sz KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr p:restoredTop autoAdjust KEEP_BOOL   # xsd:boolean
+
+# p:rgb: p:CT_TLByRgbColorTransform
+element p:rgb
+attr p:rgb r KEEP_MEASURE   # a:ST_FixedPercentage
+attr p:rgb g KEEP_MEASURE   # a:ST_FixedPercentage
+attr p:rgb b KEEP_MEASURE   # a:ST_FixedPercentage
+
+# p:rtn: p:CT_TLTriggerRuntimeNode
+element p:rtn
+attr p:rtn val KEEP_ENUM pml.p.ST_TLTriggerRuntimeNode   # p:ST_TLTriggerRuntimeNode
+
+# p:scale: a:CT_Scale2D
+element p:scale
+
+# p:seq: p:CT_TLTimeNodeSequence
+element p:seq
+attr p:seq concurrent KEEP_BOOL   # xsd:boolean
+attr p:seq prevAc KEEP_ENUM pml.p.ST_TLPreviousActionType   # p:ST_TLPreviousActionType
+attr p:seq nextAc KEEP_ENUM pml.p.ST_TLNextActionType   # p:ST_TLNextActionType
+
+# p:set: p:CT_TLSetBehavior
+element p:set
+
+# p:showPr: p:CT_ShowProperties
+element p:showPr
+attr p:showPr loop KEEP_BOOL   # xsd:boolean
+attr p:showPr showNarration KEEP_BOOL   # xsd:boolean
+attr p:showPr showAnimation KEEP_BOOL   # xsd:boolean
+attr p:showPr useTimings KEEP_BOOL   # xsd:boolean
+
+# p:sld: p:CT_OutlineViewSlideEntry, p:CT_Slide, p:CT_SlideRelationshipListEntry
+element p:sld
+attr p:sld r:id KEEP_REF rel   # r:ST_RelationshipId
+attr p:sld collapse KEEP_BOOL   # xsd:boolean
+attr p:sld showMasterSp KEEP_BOOL   # xsd:boolean
+attr p:sld showMasterPhAnim KEEP_BOOL   # xsd:boolean
+attr p:sld show KEEP_BOOL   # xsd:boolean
+
+# p:sldAll: p:CT_Empty
+element p:sldAll
+
+# p:sldId: p:CT_SlideIdListEntry
+element p:sldId
+attr p:sldId id KEEP_INT 256..2147483647   # p:ST_SlideId
+attr p:sldId r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:sldIdLst: p:CT_SlideIdList
+element p:sldIdLst
+
+# p:sldLayout: p:CT_SlideLayout
+element p:sldLayout
+attr p:sldLayout showMasterSp KEEP_BOOL   # xsd:boolean
+attr p:sldLayout showMasterPhAnim KEEP_BOOL   # xsd:boolean
+attr p:sldLayout matchingName TEXT   # xsd:string: the layout name used to match layouts across masters (Part 1, 19.3.1.39 sldLayout): a layout's name, scrambled as cSld/@name is, so equal names stay equal
+attr p:sldLayout type KEEP_ENUM pml.p.ST_SlideLayoutType   # p:ST_SlideLayoutType
+attr p:sldLayout preserve KEEP_BOOL   # xsd:boolean
+attr p:sldLayout userDrawn KEEP_BOOL   # xsd:boolean
+
+# p:sldLayoutId: p:CT_SlideLayoutIdListEntry
+element p:sldLayoutId
+attr p:sldLayoutId id KEEP_INT 2147483648..4294967295   # p:ST_SlideLayoutId
+attr p:sldLayoutId r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:sldLayoutIdLst: p:CT_SlideLayoutIdList
+element p:sldLayoutIdLst
+
+# p:sldLst: p:CT_OutlineViewSlideList, p:CT_SlideRelationshipList
+element p:sldLst
+
+# p:sldMaster: p:CT_SlideMaster
+element p:sldMaster
+attr p:sldMaster preserve KEEP_BOOL   # xsd:boolean
+
+# p:sldMasterId: p:CT_SlideMasterIdListEntry
+element p:sldMasterId
+attr p:sldMasterId id KEEP_INT 2147483648..4294967295   # p:ST_SlideMasterId
+attr p:sldMasterId r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:sldMasterIdLst: p:CT_SlideMasterIdList
+element p:sldMasterIdLst
+
+# p:sldRg: p:CT_IndexRange
+element p:sldRg
+attr p:sldRg st KEEP_INT 0..4294967295   # p:ST_Index
+attr p:sldRg end KEEP_INT 0..4294967295   # p:ST_Index
+
+# p:sldSyncPr: p:CT_SlideSyncProperties
+element p:sldSyncPr
+attr p:sldSyncPr serverSldId TEXT   # xsd:string
+attr p:sldSyncPr serverSldModifiedTime DATE   # xsd:dateTime
+attr p:sldSyncPr clientInsertedTime DATE   # xsd:dateTime
+
+# p:sldSz: p:CT_SlideSize
+element p:sldSz
+attr p:sldSz cx KEEP_INT 914400..51206400   # p:ST_SlideSizeCoordinate
+attr p:sldSz cy KEEP_INT 914400..51206400   # p:ST_SlideSizeCoordinate
+attr p:sldSz type KEEP_ENUM pml.p.ST_SlideSizeType   # p:ST_SlideSizeType
+
+# p:sldTgt: p:CT_Empty
+element p:sldTgt
+
+# p:slideViewPr: p:CT_SlideViewProperties
+element p:slideViewPr
+
+# p:smartTags: p:CT_SmartTags
+element p:smartTags
+attr p:smartTags r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:snd: a:CT_EmbeddedWAVAudioFile
+element p:snd
+attr p:snd r:embed KEEP_REF rel   # r:ST_RelationshipId
+attr p:snd name TEXT   # xsd:string
+
+# p:sndAc: p:CT_TransitionSoundAction
+element p:sndAc
+
+# p:sndTgt: a:CT_EmbeddedWAVAudioFile
+element p:sndTgt
+attr p:sndTgt r:embed KEEP_REF rel   # r:ST_RelationshipId
+attr p:sndTgt name TEXT   # xsd:string
+
+# p:sorterViewPr: p:CT_SlideSorterViewProperties
+element p:sorterViewPr
+attr p:sorterViewPr showFormatting KEEP_BOOL   # xsd:boolean
+
+# p:sp: p:CT_Shape
+element p:sp
+attr p:sp useBgFill KEEP_BOOL   # xsd:boolean
+
+# p:spPr: a:CT_ShapeProperties
+element p:spPr
+attr p:spPr bwMode KEEP_ENUM pml.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# p:spTgt: p:CT_TLShapeTargetElement
+element p:spTgt
+attr p:spTgt spid KEEP_REF index   # a:ST_DrawingElementId
+
+# p:spTree: p:CT_GroupShape
+element p:spTree
+
+# p:split: p:CT_SplitTransition
+element p:split
+attr p:split orient KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+attr p:split dir KEEP_ENUM pml.p.ST_TransitionInOutDirectionType   # p:ST_TransitionInOutDirectionType
+
+# p:stCondLst: p:CT_TLTimeConditionList
+element p:stCondLst
+
+# p:stSnd: p:CT_TransitionStartSoundAction
+element p:stSnd
+attr p:stSnd loop KEEP_BOOL   # xsd:boolean
+
+# p:strVal: p:CT_TLAnimVariantStringVal
+element p:strVal
+attr p:strVal val KEEP_ENUM pml.anim-string   # xsd:string: a string an animation sets (Part 1, 19.5.82 strVal): the visibility values listed above are kept; any other string is scrambled
+
+# p:strips: p:CT_CornerDirectionTransition
+element p:strips
+attr p:strips dir KEEP_ENUM pml.p.ST_TransitionCornerDirectionType   # p:ST_TransitionCornerDirectionType
+
+# p:style: a:CT_ShapeStyle
+element p:style
+
+# p:subSp: p:CT_TLSubShapeId
+element p:subSp
+attr p:subSp spid KEEP_REF index   # a:ST_ShapeID: the id of a sub-shape of a graphic (Part 1, 19.5.82 subSp); anything but a canonical integer is scrambled
+
+# p:subTnLst: p:CT_TimeNodeList
+element p:subTnLst
+
+# p:tag: p:CT_StringTag
+element p:tag
+attr p:tag name TEXT   # xsd:string
+attr p:tag val TEXT   # xsd:string
+
+# p:tagLst: p:CT_TagList
+element p:tagLst
+
+# p:tags: p:CT_TagsData
+element p:tags
+attr p:tags r:id KEEP_REF rel   # r:ST_RelationshipId
+
+# p:tav: p:CT_TLTimeAnimateValue
+element p:tav
+attr p:tav tm KEEP_INT 0..100000 pml.tl-indefinite   # p:ST_TLTimeAnimateValueTime
+attr p:tav fmla TEXT   # xsd:string
+
+# p:tavLst: p:CT_TLTimeAnimateValueList
+element p:tavLst
+
+# p:text: xsd:string
+element p:text TEXT   # xsd:string: a comment's text
+
+# p:tgtEl: p:CT_TLTimeTargetElement
+element p:tgtEl
+
+# p:timing: p:CT_SlideTiming
+element p:timing
+
+# p:titleStyle: a:CT_TextListStyle
+element p:titleStyle
+
+# p:tmAbs: p:CT_TLIterateIntervalTime
+element p:tmAbs
+attr p:tmAbs val KEEP_INT 0..4294967295 pml.tl-indefinite   # p:ST_TLTime
+
+# p:tmPct: p:CT_TLIterateIntervalPercentage
+element p:tmPct
+attr p:tmPct val KEEP_MEASURE   # a:ST_PositivePercentage
+
+# p:tmpl: p:CT_TLTemplate
+element p:tmpl
+attr p:tmpl lvl KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# p:tmplLst: p:CT_TLTemplateList
+element p:tmplLst
+
+# p:tn: p:CT_TLTriggerTimeNodeID
+element p:tn
+attr p:tn val KEEP_INT 0..4294967295   # p:ST_TLTimeNodeID
+
+# p:tnLst: p:CT_TimeNodeList
+element p:tnLst
+
+# p:to: a:CT_Color, p:CT_TLAnimVariant, p:CT_TLPoint
+element p:to
+attr p:to x KEEP_MEASURE   # a:ST_Percentage
+attr p:to y KEEP_MEASURE   # a:ST_Percentage
+
+# p:transition: p:CT_SlideTransition
+element p:transition
+attr p:transition spd KEEP_ENUM pml.p.ST_TransitionSpeed   # p:ST_TransitionSpeed
+attr p:transition advClick KEEP_BOOL   # xsd:boolean
+attr p:transition advTm KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# p:txBody: a:CT_TextBody
+element p:txBody
+
+# p:txEl: p:CT_TLTextTargetElement
+element p:txEl
+
+# p:txStyles: p:CT_SlideMasterTextStyles
+element p:txStyles
+
+# p:val: p:CT_TLAnimVariant
+element p:val
+
+# p:video: p:CT_TLMediaNodeVideo
+element p:video
+attr p:video fullScrn KEEP_BOOL   # xsd:boolean
+
+# p:viewPr: p:CT_ViewProperties
+element p:viewPr
+attr p:viewPr lastView KEEP_ENUM pml.p.ST_ViewType   # p:ST_ViewType
+attr p:viewPr showComments KEEP_BOOL   # xsd:boolean
+
+# p:webPr: p:CT_WebProperties
+element p:webPr
+attr p:webPr showAnimation KEEP_BOOL   # xsd:boolean
+attr p:webPr resizeGraphics KEEP_BOOL   # xsd:boolean
+attr p:webPr allowPng KEEP_BOOL   # xsd:boolean
+attr p:webPr relyOnVml KEEP_BOOL   # xsd:boolean
+attr p:webPr organizeInFolders KEEP_BOOL   # xsd:boolean
+attr p:webPr useLongFilenames KEEP_BOOL   # xsd:boolean
+attr p:webPr imgSz KEEP_ENUM pml.p.ST_WebScreenSize   # p:ST_WebScreenSize
+attr p:webPr encoding TEXT   # p:ST_WebEncoding
+attr p:webPr clr KEEP_ENUM pml.p.ST_WebColorType   # p:ST_WebColorType
+
+# p:wedge: p:CT_Empty
+element p:wedge
+
+# p:wheel: p:CT_WheelTransition
+element p:wheel
+attr p:wheel spokes KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# p:wipe: p:CT_SideDirectionTransition
+element p:wipe
+attr p:wipe dir KEEP_ENUM pml.p.ST_TransitionSideDirectionType   # p:ST_TransitionSideDirectionType
+
+# p:xfrm: a:CT_Transform2D
+element p:xfrm
+attr p:xfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr p:xfrm flipH KEEP_BOOL   # xsd:boolean
+attr p:xfrm flipV KEEP_BOOL   # xsd:boolean
+
+# p:zoom: p:CT_InOutTransition
+element p:zoom
+attr p:zoom dir KEEP_ENUM pml.p.ST_TransitionInOutDirectionType   # p:ST_TransitionInOutDirectionType
+
+# ---- PowerPoint 2010 extension on the slide transition ----------------------------------------------------------------
+# The one extension attribute every slide LibreOffice Impress writes carries, inside the Choice branch of a
+# markup-compatibility block whose Fallback holds the same transition without it (ECMA-376 Part 3; P15's 'both
+# branches of mc:AlternateContent'): p14:dur on p:transition, the transition's duration in milliseconds ([MS-PPTX], the
+# PowerPoint 2010 transition extensions; an unsigned 32-bit integer, from memory, so any other value is scrambled).
+# Nothing else of the p14, p15 or later PowerPoint extension namespaces is covered yet (exit 6, H-1).
+ns p14 http://schemas.microsoft.com/office/powerpoint/2010/main
+attr p:transition p14:dur KEEP_INT 0..4294967295   # [MS-PPTX] p14:dur: xsd:unsignedInt, milliseconds
