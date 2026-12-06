@@ -233,3 +233,13 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - **Manager decision:** extension `@uri` values on a cited list (6 `a:ext`, 6 `c:ext`, 12 `x:ext`, from memory of [MS-ODRAWXML]/[MS-XLSX]) are kept, because they are fixed spec identifiers that Office needs to wire slicers, timelines and chart extensions; unlisted URIs are still regenerated (`cx:ext` has no list yet). Changes the M3-5 behaviour.
 - Assumed: extension tables (c14–c16r3, cs, cx, x14/x15 slicer/timeline, slicer style names) from memory and fail closed; page margins kept with up to 17 decimals (a gate-issues/020 kind of kept value).
 - Not done: map-chart geography, Excel 365 `xr10:uid` and other x14/x15 elements exit 6; Office-made embedded workbooks carry `x14ac` (H-1); LibreOffice caches dates as formatted text in `c:strCache` (scrambled as text); axis bounds and data are scrambled independently, so a chart may clip; pptx charts wait for M5.
+
+### M5-1 Slides, layouts, masters, notes — `3a25732`
+
+- Fixtures turned green: `pptx/P01`, `P02`, `P03`, `P07`, `P11`, `P15`, and early `P10`, `P12`, `P13`, `P14` (M5-2 rows). pptx 10/14. Baseline expected ≤34, actual 30.
+- Check: `gradlew test` 667/0; `make verify` passes. Reviews (leak and structure): no finding. 63 invented words in every claimed place and ~35 kept-vocabulary slots came out scrambled; 22 broken variants exit 6 with no output; same-seed outputs identical; LibreOffice counts unchanged.
+- Built here: `pml.rules` (generated from transitional `pml.xsd`, 213 elements, 345 attribute rules); `PmlParts` (16 main/part content types); rule-file form `KEEP_INT MIN..MAX VOCAB` (superset; no frozen signature changed); `pml.progid` kept equal to `ole.progid` by a test.
+- Decisions applied: `cSld/@name` and `matchingName` scrambled as text; `cNvPr/@name` is `NAME dml-shape` (consistent across master/layout/slide); `oleObj`/`control` `@spid` `KEEP_REF spid`; `p:ext/@uri` regenerated (no pml keep list).
+- Assumed: animation closed lists (`attrName`, `filter`, `strVal`, `rctx`, `evtFilter`) and the `p14:dur` type from memory, fail closed; animation formulas, values, motion paths and media commands scrambled (animations may not replay); built-in table-style GUIDs regenerated (a table can lose its built-in look).
+- **Manager decision:** `p14:dur` admitted ahead of H-1, because LibreOffice writes it on every transition and P15 needs both AlternateContent branches.
+- Not done: PowerPoint 2010+ and python-pptx decks exit 6 on `p14:creationId`, `defaultImageDpi`, `discardImageEditData` (H-1); `htmlPubSaveAs` relationship unlisted → exit 6; slideshow and macro template/show main types are claimed but detection refuses them (exit 3).
