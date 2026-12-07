@@ -263,3 +263,12 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - Extension markup admitted: `dsp:dataModelExt` only at `dgm:dataModel/dgm:extLst/a:ext` under the 2008 diagram URI, once.
 - Assumed: `dsp:` drawing-part element names from memory of [MS-ODRAWXML] (fail closed); `presId` treated as text.
 - Not done: real PowerPoint and LibreOffice SmartArt slides still exit 6 on `p14:modId` on the graphic frame (H-1; would need `p:ext/p14:modId` as `IDENT uint32`); `dgm14:cNvPr` and `dsp:grpSp` exit 6; no rule checks a part's root element (same as M5-2).
+
+### M6-1 HTML tokenizer, text, references, encodings — `1d88176`
+
+- Fixtures turned green: `html/H01`, `H05`, `H14`, `H15` (3 variants), `docx/D21`, `docx/all.docx`, and `zip/Z01`. docx 24/24. Baseline expected 17, actual 17. The html scoreboard shows H01/H05/H14 as "none" only because `all.html` (M6-4) shares them.
+- Check: `gradlew test` 772/0; `make verify` passes. Reviews: two leaks found and fixed in 1 round: an XML declaration's `encoding` value kept as typed (now kept only if a known label); a valid UTF-8 page declared as a single-byte encoding was decoded as that encoding and left continuation bytes (now exit 3, E0316). Also fixed: `lang`/`xml:lang` (and Word's 3-digit region), `aria-*` names, 5-digit numbers; text-first pages with a character reference exited 7; quadratic `&` scan (8 MB page 73 s → 2 s).
+- Built here: `docsan/html` (`HtmlTokenizer`, `CharRefs`, `HtmlEncoding`, `Conditional`, `AttrPolicy` + `attrs.rules`, `HtmlRewriter`, `HtmlHandler`, `HtmlPart`); `Keep.bcp47` with ISO 639 and region lists; log codes E0316 and E7016. Four test premises changed because HTML is now built (tightenings).
+- Behaviour: unknown element/attribute exit 6; tag-like markup inside raw-text elements exit 6; unbuilt kinds (URL, name/class/id, style, `on*`, `srcdoc`, `xmlns`, non-blank script/style bodies) exit 70; encoding conflicts exit 3; output skeleton hash checked before writing.
+- Assumed: 16 MiB ceiling for HTML as for text; the `office` element list (admitted only inside conditional comments) and the conditional-comment condition words from Word's documented output, not a spec; the `[MS-OE376]` citation unverified offline; doctype public ids from the W3C/IETF lists.
+- Not done: Word's own 4-hex-digit language ids (`cafe`) still survive in docx because ST_Lang allows that form; a stray odd byte in a UTF-16 file is kept; a page declared windows-1252 that holds UTF-8 bytes without multi-byte sequences is read as windows-1252.
