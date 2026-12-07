@@ -9,6 +9,7 @@ import docsan.opc.PackagePlan;
 import docsan.scramble.Idents;
 import docsan.scramble.ScrambleEngine;
 import docsan.text.Uni;
+import docsan.url.PpAction;
 import docsan.url.UrlRewriter;
 
 import java.util.EnumMap;
@@ -32,9 +33,12 @@ import java.util.regex.Pattern;
  *   <li>{@code IDENT}: a value the rule lists (review M4-5-a: extension URIs) is kept; a value of the rule's shape
  *       is regenerated in it (C9; {@code hex31} and {@code int32}, added
  *       in M3-6, keep the result within 1..0x7FFFFFFF and the signed 32-bit range); a value that is not of the shape
- *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.</li>
+ *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.
+ *       {@code IDENT SHAPE list} (added in M5-2): each whitespace-separated item so, the whitespace kept.
+ *       {@code IDENT uint32} (added in M5-2): a leading {@code +} is dropped first, so {@code +N} maps as N.</li>
  *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
- *       host; a relative one stays relative with every name scrambled ({@link UrlRewriter}).</li>
+ *       host; a relative one stays relative with every name scrambled ({@link UrlRewriter}). {@code URL ppaction}
+ *       (added in M5-2): a PresentationML hyperlink action ({@link PpAction}).</li>
  *   <li>{@code KEEP_*}: kept as it is, and its tokens recorded in {@link KeptTokens} with the kind, when the value
  *       has the shape of the kind ({@link Keep}) and holds no deny-list entry; otherwise scrambled as text, never
  *       kept. {@code KEEP_REF rel} is mapped through the package plan's relationship ids instead of kept.</li>
@@ -153,9 +157,9 @@ public final class ValueRewriter {
             case NUMBER_DATA -> keptIfSame(NUMBER.matcher(value).matches() ? engine.number(value)
                     : engine.text(value), value, k);
             case DATE -> keptIfSame(engine.dateTime(value, rule.form()), value, k);
-            case IDENT -> listed(rule, value) ? kept(true, value, Kind.IDENT)
-                    : shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
+            case IDENT -> rule.list() ? identList(rule, value) : ident(rule, value);
             case URL -> value.isBlank() ? value
+                    : rule.args().contains("ppaction") ? PpAction.rewrite(value, engine, kept)
                     : UrlRewriter.absolute(value) ? urls.external(value) : urls.relative(value);
             case KEEP_REF -> ref(rule, value, scope);
             default -> keep(rule, value, scope);
@@ -205,6 +209,44 @@ public final class ValueRewriter {
         return out;
     }
 
+    private String ident(Rule rule, String value) {
+        if (rule.shape() == Idents.Shape.UINT32 && value.length() > 1 && value.charAt(0) == '+') {
+            value = value.substring(1);   // review M5-2-a: '+N' is the number N; the sign is not written back
+        }
+        return listed(rule, value) ? kept(true, value, Kind.IDENT)
+                : shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
+    }
+
+    /**
+     * {@code IDENT SHAPE list} (added in M5-2): each item of a list separated by XML whitespace is rewritten as an
+     * {@code IDENT} of the shape on its own (so an item maps as the same identifier does anywhere else); the
+     * whitespace is kept.
+     */
+    private String identList(Rule rule, String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        int i = 0;
+        while (i < value.length()) {
+            int j = i;
+            while (j < value.length() && isXmlSpace(value.charAt(j))) {
+                j++;
+            }
+            out.append(value, i, j);
+            int k = j;
+            while (k < value.length() && !isXmlSpace(value.charAt(k))) {
+                k++;
+            }
+            if (k > j) {
+                out.append(ident(rule, value.substring(j, k)));
+            }
+            i = k;
+        }
+        return out.toString();
+    }
+
+    private static boolean isXmlSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+    }
+
     private String keptIfSame(String out, String value, Kind k) {
         if (out.equals(value)) {
             kept.keep(value, k.name());
@@ -234,7 +276,7 @@ public final class ValueRewriter {
             case GUID -> GUID.matcher(v).matches();
             case DECIMAL -> DECIMAL.matcher(v).matches();
             case ALNUM -> true;
-            case HEX31, INT32 -> Idents.form(shape, v);
+            case HEX31, INT32, UINT32 -> Idents.form(shape, v);
         };
     }
 
@@ -264,7 +306,8 @@ public final class ValueRewriter {
                     : Keep.enumValue(value, rule.vocabulary(), rule.list());
             case KEEP_BOOL -> Keep.bool(value);
             case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
-                    : Keep.integer(value, rule.min(), rule.max());
+                    : Keep.integer(value, rule.min(), rule.max())
+                    || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
             case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value)
                     : rule.args().contains("inches") ? Keep.inches(value) : Keep.measure(value);
             case KEEP_COLOR -> Keep.color(value);

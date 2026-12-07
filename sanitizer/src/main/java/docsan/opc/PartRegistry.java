@@ -6,6 +6,7 @@ import docsan.ooxml.common.DrawingParts;
 import docsan.ooxml.common.EmbeddedFonts;
 import docsan.ooxml.common.ImagePart;
 import docsan.ooxml.common.PrinterSettings;
+import docsan.ooxml.pml.PmlParts;
 import docsan.ooxml.sml.SmlParts;
 import docsan.ooxml.wml.WmlParts;
 
@@ -31,14 +32,15 @@ public final class PartRegistry {
      * embedded fonts (M3-7); the SpreadsheetML workbook, worksheets, shared strings, styles and calculation chain
      * (M4-1); comments, tables, threaded comments and persons (M4-3); printer settings, pivot caches and tables,
      * external links, connections and query tables (M4-4); chart parts (chart, user shapes, chart style and colour
-     * style, chartex), chartsheets, slicers, slicer caches, timelines and timeline caches (M4-5). Every other part is
-     * unclaimed (exit 6).
+     * style, chartex), chartsheets, slicers, slicer caches, timelines and timeline caches (M4-5); the PresentationML presentation, slides,
+     * layouts, masters, notes slides and masters, handout master, presentation and view properties, table styles and
+     * slide synchronization data (M5-1). Every other part is unclaimed (exit 6).
      */
     public static PartRegistry standard() {
         return new PartRegistry(List.of(new RemovalHandler(), new EmbeddedFonts(), new NestedPackageHandler(),
                 new ImagePart(), new PrinterSettings(), new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom(),
                 new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing(), new ChartParts(),
-                new WmlParts(), new SmlParts()));
+                new WmlParts(), new SmlParts(), new PmlParts()));
     }
 
     /**

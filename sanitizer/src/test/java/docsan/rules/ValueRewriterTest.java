@@ -182,6 +182,26 @@ public class ValueRewriterTest {
         Check.isFalse(kept.test("quillborne"), "a scrambled value's token is not");
     }
 
+    /** Added in M5-1: KEEP_INT with a vocabulary keeps the range and the vocabulary's words, nothing else. */
+    @Test
+    public void keepIntWithAVocabularyKeepsItsWords() throws Exception {
+        ScrambleEngine e = engine("int-vocab", "Quillborne");
+        KeptTokens kept = new KeptTokens();
+        ValueRewriter v = new ValueRewriter(e, kept);
+        Rule r = rule("KEEP_INT 0..100 v");
+        Check.eq(List.of("v"), r.args().subList(1, 2), "the vocabulary is the second argument");
+        Check.eq("24", v.rewrite(r, "24", NONE), "a number in range is kept");
+        Check.eq("center", v.rewrite(r, "center", NONE), "a word of the vocabulary is kept");
+        Check.eq(2L, kept.count("KEEP_INT"), "both recorded");
+        for (String bad : List.of("240", "Center", "centre", "Quillborne", "center left")) {
+            String out = v.rewrite(r, bad, NONE);
+            Check.isFalse(out.equals(bad), "scrambled: " + bad);
+            Check.isTrue(sameShape(out, bad), "as text: " + bad);
+        }
+        Check.eq(2L, kept.count("KEEP_INT"), "nothing else recorded");
+        Check.isTrue(rule("KEEP_INT 0..100").vocabulary() == null, "no vocabulary without the argument");
+    }
+
     @Test
     public void denyListBeatsKeepRules() throws Exception {
         UserLists lists = UserLists.parse(null, "Garamond\n".getBytes(StandardCharsets.UTF_8));
@@ -264,6 +284,57 @@ public class ValueRewriterTest {
         // the shapes the rule file names are the engine's
         for (Idents.Shape s : Idents.Shape.values()) {
             Check.eq(s, rule("IDENT " + s.name().toLowerCase(java.util.Locale.ROOT)).shape(), "shape " + s);
+        }
+    }
+
+    /** {@code IDENT SHAPE list} (M5-2): each item regenerated as the same identifier is anywhere, whitespace kept. */
+    @Test
+    public void identifierLists() throws Exception {
+        ScrambleEngine e = engine("ids", "");
+        ValueRewriter v = new ValueRewriter(e, new KeptTokens());
+        String a = "{7D1C2A3B-4E5F-4A6B-9C7D-8E9F0A1B2C3D}";
+        String b = "{2B3C4D5E-6F70-4182-93A4-B5C6D7E8F901}";
+        Rule list = rule("IDENT guid list");
+        Check.isTrue(list.list() && list.vocabulary() == null, "the word list, not a vocabulary");
+        String one = v.rewrite(rule("IDENT guid"), a, NONE);
+        String two = v.rewrite(rule("IDENT guid"), b, NONE);
+        Check.eq(two + "  " + one + "\t", v.rewrite(list, b + "  " + a + "\t", NONE), "item by item, whitespace kept");
+        Check.eq(one, v.rewrite(list, a, NONE), "a list of one");
+        String odd = v.rewrite(list, a + " Quillborne", NONE);
+        Check.isTrue(odd.startsWith(one + " ") && !odd.endsWith("Quillborne"), "an item not of the shape: text");
+        Check.fails(RuleLoader.RuleFileException.class, () -> rule("IDENT guid lists"), "an unknown word or vocabulary");
+    }
+
+    /** {@code URL ppaction} (M5-2): the rule form; the rewriting is {@code PpActionTest}'s. */
+    @Test
+    public void hyperlinkActionRules() throws Exception {
+        ScrambleEngine e = engine("act", "Quillborne");
+        KeptTokens kept = new KeptTokens();
+        ValueRewriter v = new ValueRewriter(e, kept);
+        Check.eq("ppaction://hlinkshowjump?jump=nextslide", v.rewrite(rule("URL ppaction"),
+                "ppaction://hlinkshowjump?jump=nextslide", NONE), "a reserved action kept");
+        Check.isTrue(kept.count("URL") > 0, "recorded as kept");
+        Check.isTrue(v.rewrite(rule("URL"), "ppaction://hlinkfile", NONE).startsWith("https://example.invalid/"),
+                "without the argument it is an ordinary URL");
+        Check.fails(RuleLoader.RuleFileException.class, () -> rule("URL mailto"), "URL [ppaction] only");
+    }
+
+    /** {@code IDENT uint32} (M5-2, review M5-2-a): random unsigned ids regenerated in range, a '+' dropped. */
+    @Test
+    public void unsignedRandomIds() throws Exception {
+        ScrambleEngine e = engine("u32", "");
+        ValueRewriter v = new ValueRewriter(e, new KeptTokens());
+        Rule r = rule("IDENT uint32");
+        for (String id : List.of("4294967295", "3999999999", "2633453893", "1840937265", "739218465", "7")) {
+            String out = v.rewrite(r, id, NONE);
+            Check.isTrue(out.matches("\\d{" + id.length() + "}") && !out.equals(id)
+                    && Long.parseLong(out) <= 4294967295L && out.charAt(0) != '0', id + " -> " + out);
+            Check.eq(out, v.rewrite(r, "+" + id, NONE), "'+" + id + "' is the same number, written without its sign");
+        }
+        Check.eq("0", v.rewrite(r, "0", NONE), "a lone zero has no other form");
+        for (String bad : List.of("4294967296", "-12", "12a", "12345678901")) {
+            String out = v.rewrite(r, bad, NONE);
+            Check.isFalse(out.equals(bad), "not of the shape, scrambled as text: " + bad);
         }
     }
 }

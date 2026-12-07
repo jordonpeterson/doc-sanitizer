@@ -567,7 +567,10 @@ public class DrawingRulesTest {
                 wml.attrRule(none, new QName(w, "objectEmbed"), new QName(w, "progId")),
                 wml.attrRule(none, new QName(w, "objectLink"), new QName(w, "progId")),
                 sml.attrRule(none, new QName(x, "oleObject"), new QName("", "progId")),
-                sml.attrRule(none, new QName(x, "oleLink"), new QName("", "progId")));
+                sml.attrRule(none, new QName(x, "oleLink"), new QName("", "progId")),
+                // M5-1: PresentationML's OLE objects
+                DrawingRules.load("pml").attrRule(none, new QName(
+                        "http://schemas.openxmlformats.org/presentationml/2006/main", "oleObj"), new QName("", "progId")));
         for (Rule r : progIds) {
             Check.eq(progIds.get(0).vocabulary(), r.vocabulary(), "one ProgID list in every table");
             for (String id : List.of("Excel.Sheet.12", "Excel.Sheet.8", "Excel.SheetMacroEnabled.12",

@@ -107,6 +107,10 @@ http://schemas.microsoft.com/office/spreadsheetml/2016/pivotdefaultlayout xpdl
 http://schemas.microsoft.com/office/excel/2006/main xm
 http://schemas.microsoft.com/office/powerpoint/2015/09/main p159
 http://schemas.microsoft.com/office/powerpoint/2018/8/main p188
+# [MS-PPTX] 5 (Appendix A, the namespace table) and [MS-ODRAWXML] 5.27: the moniker namespaces modern comments anchor
+# by (work item M5-2).
+http://schemas.microsoft.com/office/powerpoint/2013/main/command pc
+http://schemas.microsoft.com/office/drawing/2013/main/command ac
 http://schemas.microsoft.com/office/drawing/2012/main a15
 http://schemas.microsoft.com/office/drawing/2014/main a16
 http://schemas.microsoft.com/office/drawing/2016/11/main a1611
