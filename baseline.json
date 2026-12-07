@@ -4,21 +4,6 @@
  "entries": [
   {
    "check": "*",
-   "fixture": "docx/D21-altchunk.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "docx/all.docx",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H01-text-nodes.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "html/H02-title-meta.html",
    "location": "*"
   },
@@ -30,11 +15,6 @@
   {
    "check": "*",
    "fixture": "html/H04-url-attributes.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H05-comments.html",
    "location": "*"
   },
   {
@@ -79,26 +59,6 @@
   },
   {
    "check": "*",
-   "fixture": "html/H14-char-refs.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H15-utf16le-bom.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H15-utf8-bom.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H15-windows-1252.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "html/H17-head-links.html",
    "location": "*"
   },
@@ -120,11 +80,6 @@
   {
    "check": "*",
    "fixture": "html/all.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "zip/Z01-member-names.zip",
    "location": "*"
   },
   {

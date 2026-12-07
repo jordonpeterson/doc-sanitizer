@@ -68,6 +68,12 @@ public enum LogCode {
     XML_ENCODING_UNSUPPORTED(314),
     /** An XML part whose declaration names a version other than 1.0 (XML 1.1 has other characters and line ends). */
     XML_VERSION_UNSUPPORTED(315),
+    /**
+     * An HTML document whose encodings disagree (M6-1, PLAN.md 3f): its byte-order mark names one encoding and a
+     * {@code charset} declaration or the XML declaration names another, so any reading could hide text in bytes that
+     * are read in the other (D13 reading of CONTRACT 1.2: no salvage).
+     */
+    TYPE_HTML_ENCODING_CONFLICT(316),
 
     // 4xx: encrypted or protected, exit 4.
     /** OLE compound file holding an encrypted OOXML package. */
@@ -324,11 +330,18 @@ public enum LogCode {
     XML_OUTPUT_CHECK(7013),
     /**
      * A value of a rule kind that is not built yet (PLAN.md 2.2: never mapped to TEXT as a stopgap). Number: the
-     * kind's ordinal in {@code docsan.rules.Kind}.
+     * kind's ordinal in {@code docsan.rules.Kind}; for HTML (M6-1) 100 plus the ordinal of the class in
+     * {@code docsan.html.AttrPolicy.Cls} (a class of a later item, or a {@code script} or {@code style} body).
      */
     RULE_KIND_NOT_BUILT(7014),
     /** The JDK's image writer failed on a placeholder, or wrote one that does not probe as asked (M3-4). */
-    IMAGE_WRITE_FAILED(7015);
+    IMAGE_WRITE_FAILED(7015),
+    /**
+     * The rewritten HTML does not decode to the text that was written, or its markup is not the input's markup
+     * (the output check of M6-1, the HTML counterpart of {@link #XML_OUTPUT_CHECK}). Number: which check (1 decoding,
+     * 2 markup).
+     */
+    HTML_OUTPUT_CHECK(7016);
 
     private final int number;
 

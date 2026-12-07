@@ -269,9 +269,49 @@ public final class Keep {
         if (m.group(2) != null && !script(m.group(2))) {
             return false;
         }
-        return m.group(3) == null || Character.isDigit(m.group(3).charAt(0))
-                || REGIONS.contains(m.group(3).toUpperCase(Locale.ROOT));
+        return m.group(3) == null || REGIONS.contains(m.group(3).toUpperCase(Locale.ROOT))
+                || AREAS.contains(m.group(3));
     }
+
+    /**
+     * An HTML {@code lang}: a well-formed BCP 47 tag (RFC 5646) of a registered ISO 639-1 or 639-2 language, an
+     * optional ISO 15924 script and an optional ISO 3166-1 alpha-2 region or UN M.49 area, from the lists in
+     * {@code docsan/lang/} (review M6-1 F3). No LCID form, no variant, extension or private use: HTML takes BCP 47 only,
+     * and every other subtag could carry typed text.
+     */
+    public static boolean bcp47(String v) {
+        Matcher m = TAG.matcher(v);
+        if (!m.matches() || !ISO639.contains(m.group(1).toLowerCase(Locale.ROOT))) {
+            return false;
+        }
+        if (m.group(2) != null && !script(m.group(2))) {
+            return false;
+        }
+        return m.group(3) == null || ISO3166.contains(m.group(3).toLowerCase(Locale.ROOT));
+    }
+
+    private static Set<String> list(String name) {
+        try (java.io.InputStream in = Keep.class.getResourceAsStream("/docsan/lang/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("missing resource docsan/lang/" + name);
+            }
+            Set<String> out = new HashSet<>();
+            for (String l : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII).split("\n")) {
+                if (!l.isBlank() && !l.startsWith("#")) {
+                    out.add(l.trim());
+                }
+            }
+            return Set.copyOf(out);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static final Set<String> ISO639 = list("iso639.txt");
+    private static final Set<String> ISO3166 = list("regions.txt");
+    /** UN M.49 area codes BCP 47 allows as a region (the numeric entries of regions.txt). */
+    private static final Set<String> AREAS = Set.copyOf(ISO3166.stream().filter(x -> Character.isDigit(x.charAt(0)))
+            .toList());
 
     private static boolean script(String s) {
         if (SCRIPT_EXTRAS.contains(s.toLowerCase(Locale.ROOT))) {

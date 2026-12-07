@@ -52,7 +52,7 @@ final class Pipeline implements RunController.Stages {
             // A single file's own bytes are its uncompressed bytes; an archive's count as its members inflate.
             budget.decoded(run.input().length());
         }
-        if (run.type() == DetectedType.TXT) {
+        if (run.type() == DetectedType.TXT || run.type() == DetectedType.HTML) {
             TxtHandler.checkSize(run.input().length());
         }
         UserLists lists = run.lists();

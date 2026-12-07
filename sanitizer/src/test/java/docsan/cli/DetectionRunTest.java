@@ -113,12 +113,12 @@ public class DetectionRunTest {
 
     /**
      * Text succeeds (M1-5); a package reaches the package handler (M3-2), whose part handlers sanitize a minimal
-     * document (M3-6); the other supported types stop at step 6 until their handlers exist.
+     * document (M3-6); HTML text succeeds (M6-1); a type without a handler stops at step 6.
      */
     @Test
     public void supportedTypesReachTheirHandler() throws Exception {
         String[][] cases = {{"a.docx", null, "0"}, {"a.txt", "plain words\n", "0"},
-            {"a.html", "<!doctype html><p>x", "70"}, {"a", "no extension at all\n", "0"}, {"empty.txt", "", "0"}};
+            {"a.html", "<!doctype html><p>x", "0"}, {"a", "no extension at all\n", "0"}, {"empty.txt", "", "0"}};
         for (String[] c : cases) {
             byte[] bytes = c[1] == null ? docx() : c[1].getBytes(StandardCharsets.UTF_8);
             try (Sandbox s = new Sandbox(c[0], bytes)) {

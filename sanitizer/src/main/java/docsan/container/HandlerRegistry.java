@@ -41,6 +41,8 @@ public final class HandlerRegistry {
     public static HandlerRegistry standard() {
         Map<DetectedType, Handler> m = new EnumMap<>(DetectedType.class);
         m.put(DetectedType.TXT, new TxtHandler());
+        // M6-1: a whole HTML document; a package part (altChunk) is claimed by docsan.html.HtmlPart.
+        m.put(DetectedType.HTML, new docsan.html.HtmlHandler());
         m.put(DetectedType.ZIP, new ArchiveHandler());
         // M3-4: an image member of an archive gets a placeholder (D3).
         m.put(DetectedType.IMAGE, new ImageHandler());
