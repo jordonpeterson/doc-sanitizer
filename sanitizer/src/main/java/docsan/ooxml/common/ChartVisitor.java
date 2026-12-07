@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
  *       the cache's ({@code c:formatCode}) shows a date or a time ({@link NumberFormats#dateCode}), a serial date
  *       shifted as the workbook's date cells are: in the workbook's date system in a workbook, else in the chart's
  *       ({@code c:date1904}, 21.2.2.38); a whole-day serial written with a fraction of zeros ({@code 45352.0}, as
- *       python-pptx writes a date cell's {@code 45352}) moves by whole days and keeps its zeros (M5-3), so it still
- *       equals the cell. A chartex point of a numeric dimension ({@code cx:numDim/cx:lvl/cx:pt}) the
+ *       python-pptx writes a date cell's {@code 45352}) moves by whole days and is written back with {@code .0} (M5-3, review
+ *       M5-3-a F2), so it still equals the cell. A chartex point of a numeric dimension ({@code cx:numDim/cx:lvl/cx:pt}) the
  *       same, by its level's format code. A numeric point that is an error value a cell keeps
  *       ({@code FormulaRewriter.ERRORS}, as {@code #N/A}) is kept, as the error cell it copies is. Every other cached
  *       point is text, as the string cell it copies;</li>
@@ -349,9 +349,10 @@ final class ChartVisitor extends RuleVisitor {
         }
         if ((r == DATE_1900 || r == DATE_1904) && WHOLE_DAY.matcher(value).matches()) {
             // M5-3: a whole-day serial written with a zero fraction ("45352.0", as python-pptx and python-docx cache a
-            // date cell's "45352") moves by whole days, as the cell it copies does, and keeps its zeros
+            // date cell's "45352") moves by whole days, as the cell it copies does; the zeros are written as ".0", so a
+            // long run of them is never copied (review M5-3-a F2: seven zeros are a number token)
             int dot = value.indexOf('.');
-            return super.rewrite(r, value.substring(0, dot), scope) + value.substring(dot);
+            return super.rewrite(r, value.substring(0, dot), scope) + ".0";
         }
         if (r.args().isEmpty()) {
             switch (r.kind()) {

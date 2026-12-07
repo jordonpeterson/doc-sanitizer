@@ -366,8 +366,10 @@ public class DiagramPartsTest {
                 "layout", resource("layout").replace("<dgm:param type=\"off\" val=\"ctr\"/></dgm:alg></dgm:if>",
                         "<dgm:param type=\"off\" val=\"Wexmoor\"/></dgm:alg></dgm:if>")
                         .replace("fact=\"0.6\"", "fact=\"882341.75\""),
-                "data", resource("data").replace("http://schemas.microsoft.com/office/drawing/2008/diagram\">",
-                        "{9F3C2A1B-4D5E-4F60-8A7B-1C2D3E4F5A6B}\">")));
+                // an extension with a URI the table does not list (dsp:dataModelExt is admitted under its own URI only:
+                // dataModelExtIsAdmittedOnlyWhereTheSpecificationPutsIt)
+                "data", resource("data").replaceAll("<dgm:extLst>.*</dgm:extLst>",
+                        "<dgm:extLst><a:ext uri=\"{9F3C2A1B-4D5E-4F60-8A7B-1C2D3E4F5A6B}\"/></dgm:extLst>")));
         ChartPartsTest.Run r = ChartPartsTest.run(presentation(in, null), "pptx");
         Check.isTrue(r.check().passed(), "pass 3 passes");
         String layout = r.part("ppt/diagrams/layout1.xml");
@@ -375,6 +377,120 @@ public class DiagramPartsTest {
         Check.isFalse(layout.toLowerCase(Locale.ROOT).contains("wexmoor"), "a string the union admits is scrambled");
         Check.isFalse(layout.contains("882341.75"), "a decimal beyond a measure's digits is scrambled");
         Check.isFalse(r.part("ppt/diagrams/data1.xml").contains("9F3C2A1B"), "an unlisted extension URI regenerated");
+    }
+
+    /** The layout part of {@code resource("layout")} with {@code n} in every slot that keeps a number (review M5-3-a F1). */
+    private static String layoutWith(String n, String list) throws IOException {
+        return resource("layout")
+                .replace("<dgm:cat type=\"Wexmoor\" pri=\"400\"/>", "<dgm:cat type=\"Wexmoor\" pri=\"" + n + "\"/>")
+                .replace("fact=\"0.6\"", "fact=\"" + n + "\"")
+                .replace("op=\"equ\" val=\"65\"", "op=\"equ\" val=\"" + n + "\"")
+                .replace("<dgm:rule type=\"primFontSz\" val=\"5\" fact=\"NaN\" max=\"NaN\"/>",
+                        "<dgm:rule type=\"primFontSz\" val=\"" + n + "\" fact=\"" + n + "\" max=\"" + n + "\"/>")
+                .replace("ptType=\"sibTrans\" cnt=\"1\">", "ptType=\"sibTrans\" cnt=\"" + list + "\" st=\"" + list
+                        + "\" step=\"" + list + "\">")
+                .replace("type=\"rect\" r:blip=\"\"", "type=\"rect\" rot=\"" + n + "\" zOrderOff=\"" + n + "\" r:blip=\"\"")
+                .replace("<dgm:presOf axis=\"desOrSelf\" ptType=\"node\"/>", "<dgm:presOf axis=\"desOrSelf\" ptType=\"node\""
+                        + " cnt=\"" + list + "\" st=\"" + list + "\" step=\"" + list + "\"/>")
+                .replace("<dgm:param type=\"off\" val=\"ctr\"/>", "<dgm:param type=\"off\" val=\"" + n + "\"/>");
+    }
+
+    private static String dataWith(String n) throws IOException {
+        return resource("data").replaceFirst("srcOrd=\"1\"", "srcOrd=\"" + n + "\"")
+                .replace("destOrd=\"0\"", "destOrd=\"" + n + "\"")
+                .replace("presStyleCnt=\"3\"", "presStyleCnt=\"" + n + "\"")
+                .replace("presStyleIdx=\"1\"", "presStyleIdx=\"" + n + "\"");
+    }
+
+    private static String items(int count) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 1; i <= count; i++) {
+            b.append(i == 1 ? "" : " ").append(i);
+        }
+        return b.toString();
+    }
+
+    /**
+     * Review M5-3-a F1: the numbers a diagram keeps are those a real diagram holds. A nine-digit value in any slot is
+     * scrambled (never kept, never refused); a five-digit value, and a list of 64 of them, is kept; a list of 100 is
+     * scrambled. The layout numbers of unbounded types keep at most six significant digits.
+     */
+    @Test
+    public void nineDigitNumbersAreScrambledAndShortOnesKept() throws Exception {
+        for (String n : List.of("12345", "99999")) {
+            Map<String, String> in = diagram(Map.of("layout", layoutWith(n, "7 8 9"), "data", dataWith(n)));
+            ChartPartsTest.Run r = ChartPartsTest.run(presentation(in, null), "pptx");
+            Check.isTrue(r.check().passed(), "pass 3 passes");
+            String layout = r.part("ppt/diagrams/layout1.xml");
+            Check.eq(count(in.get("layout"), n), count(layout, n), "short numbers kept in the layout: " + n);
+            Check.eq(count(in.get("data"), n), count(r.part("ppt/diagrams/data1.xml"), n), "and in the data: " + n);
+            Check.eq(6, count(layout, "\"7 8 9\""), "short lists kept");
+        }
+        String nine = "482917365";
+        Map<String, String> in = diagram(Map.of("layout", layoutWith(nine, nine + " -" + nine), "data", dataWith(nine)));
+        ChartPartsTest.Run r = ChartPartsTest.run(presentation(in, null), "pptx");
+        Check.isTrue(r.check().passed(), "pass 3 passes");
+        for (String part : List.of("layout", "data")) {
+            String out = r.part("ppt/diagrams/" + (part.equals("data") ? "data1" : "layout1") + ".xml");
+            Check.isFalse(out.contains("482917365"), "a nine-digit number in the " + part + " part is scrambled");
+        }
+        // six significant digits, however written; more is scrambled
+        for (String kept : List.of("123456", "0.123456", "1234.56", "100000", "-654321", "0.001234")) {
+            Check.eq(1, count(factOut(kept), kept), "kept: " + kept);
+        }
+        for (String lost : List.of("1234567", "123456.5", "123456.78", "0.1234567", "12345678901", "1e3", "4.8e8")) {
+            Check.eq(0, count(factOut(lost), "\"" + lost + "\""), "scrambled: " + lost);
+        }
+        // lists: 64 items kept, 100 scrambled
+        in = diagram(Map.of("layout", layoutWith("5", items(64))));
+        r = ChartPartsTest.run(presentation(in, null), "pptx");
+        Check.eq(6, count(r.part("ppt/diagrams/layout1.xml"), "\"" + items(64) + "\""), "a list of 64 kept");
+        in = diagram(Map.of("layout", layoutWith("5", items(100))));
+        r = ChartPartsTest.run(presentation(in, null), "pptx");
+        Check.isTrue(r.check().passed(), "pass 3 passes");
+        Check.eq(0, count(r.part("ppt/diagrams/layout1.xml"), items(100)), "a list of 100 is scrambled, not kept");
+    }
+
+    /** The layout part of a run whose input has {@code n} as the factor of a constraint. */
+    private static String factOut(String n) throws Exception {
+        Map<String, String> in = diagram(Map.of("layout", resource("layout").replace("fact=\"0.6\"",
+                "fact=\"" + n + "\"")));
+        return ChartPartsTest.run(presentation(in, null), "pptx").part("ppt/diagrams/layout1.xml");
+    }
+
+    private static int count(String s, String of) {
+        int n = 0;
+        for (int i = s.indexOf(of); i >= 0; i = s.indexOf(of, i + of.length())) {
+            n++;
+        }
+        return n;
+    }
+
+    /** Review M5-3-b note 1: dsp:dataModelExt is admitted in the data part, once, under the 2008 diagram URI only. */
+    @Test
+    public void dataModelExtIsAdmittedOnlyWhereTheSpecificationPutsIt() throws Exception {
+        String data = resource("data");
+        int at = data.indexOf("<dgm:extLst>");
+        String ext = data.substring(at, data.indexOf("</dgm:extLst>") + "</dgm:extLst>".length());
+        String inner = ext.substring(ext.indexOf("<dsp:dataModelExt"), ext.indexOf("</a:ext>"));
+        List<Map<String, String>> bad = List.of(
+                Map.of("data", data.replace(ext, ext.replace("</a:ext>", "</a:ext><a:ext uri=\"{C62137D5-CB1D-491B-B009-"
+                        + "E17868A290BF}\">" + inner + "</a:ext>"))),
+                Map.of("data", data.replace(ext, ext.replace("uri=\"http://schemas.microsoft.com/office/drawing/2008/"
+                        + "diagram\"", "uri=\"{C62137D5-CB1D-491B-B009-E17868A290BF}\""))),
+                Map.of("data", data.replace(ext, ext.replace("</a:ext>", inner + "</a:ext>"))),
+                Map.of("layout", resource("layout").replace("<dgm:ruleLst/>", "<dgm:ruleLst/>" + ext)),
+                Map.of("layout", resource("layout").replaceFirst("</dgm:layoutDef>\\s*$", ext + "</dgm:layoutDef>")),
+                Map.of("data", data.replace(ext, "<dgm:extLst><a:ext uri=\"http://schemas.microsoft.com/office/drawing/"
+                        + "2008/diagram\"><a:ext>" + inner + "</a:ext></a:ext></dgm:extLst>")));
+        for (Map<String, String> b : bad) {
+            SanitizeException x = Check.fails(SanitizeException.class,
+                    () -> ChartPartsTest.run(presentation(diagram(b), null), "pptx"), "refused: " + b.keySet());
+            Check.eq(ExitCode.POLICY_VIOLATION, x.code(), "exit 6");
+            Check.eq(LogCode.MARKUP_FOREIGN_NAME, x.reason(), "markup no rule admits there");
+        }
+        Check.isTrue(ChartPartsTest.run(presentation(diagram(Map.of()), null), "pptx").check().passed(),
+                "in its place it is admitted");
     }
 
     @Test
@@ -448,7 +564,11 @@ public class DiagramPartsTest {
         Check.isTrue(val.kind() == Kind.KEEP_MEASURE && val.vocabulary().containsAll(Set.of("tL", "sameDir", "true",
                 "NaN", "fromL", "bCtrDes", "radial")), "dgm:ST_ParameterVal: its enumerations' words and numbers");
         Rule st = r.attrRule(none, dgm("forEach"), at("st"));
-        Check.isTrue(st.kind() == Kind.KEEP_INT && st.list() && st.min() == Integer.MIN_VALUE, "dgm:ST_Ints");
+        Check.isTrue(st.kind() == Kind.KEEP_INT && st.list() && st.min() == -99999 && st.max() == 99999,
+                "dgm:ST_Ints, narrowed to what a diagram holds (review M5-3-a F1)");
+        Check.isTrue(val.args().contains("short"), "a parameter's number keeps at most 6 significant digits");
+        Rule ord = r.attrRule(none, dgm("cxn"), at("srcOrd"));
+        Check.isTrue(ord.min() == 0 && ord.max() == 99999, "an ordinal: 0..99999");
         Check.isTrue(r.attrRule(none, dgm("forEach"), at("axis")).list(), "dgm:ST_AxisTypes: a list");
         Rule fv = r.attrRule(none, dgm("if"), at("val"));
         Check.isTrue(fv.kind() == Kind.KEEP_INT && fv.vocabulary().containsAll(Set.of("norm", "true", "exact")),

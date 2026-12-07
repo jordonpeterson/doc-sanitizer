@@ -158,6 +158,30 @@ public class PresentationGraphicsTest {
     /** A line chart over dates whose cache writes each whole-day serial with a ".0", as python-pptx does. */
     @Test
     public void wholeDayDatesWithAZeroFractionMatchTheirCells() throws Exception {
+        ChartPartsTest.Run r = wholeDayRun("45352.0", "45444.0");
+        String out = r.part("ppt/charts/chart1.xml");
+        String sheet = wholeDaySheet(r);
+        Check.isFalse(cell(sheet, "A2").equals("45352"), "the date cell shifted");
+        Check.eq(List.of(cell(sheet, "A2") + ".0", cell(sheet, "A3") + ".0", cell(sheet, "B2") + ".0",
+                cell(sheet, "B3") + ".0"), all(out, "<c:v>([^<]*)</c:v>"), "each cache is its cell, as \".0\"");
+    }
+
+    /** Review M5-3-a F2: a cache with a long run of zeros is not copied (seven zeros are a number token). */
+    @Test
+    public void aWholeDayDateWithALongZeroFractionIsWrittenAsDotZero() throws Exception {
+        ChartPartsTest.Run r = wholeDayRun("45352.000000000000", "45444.0000000");
+        String out = r.part("ppt/charts/chart1.xml");
+        String sheet = wholeDaySheet(r);
+        Check.eq(List.of(cell(sheet, "A2") + ".0", cell(sheet, "A3") + ".0", cell(sheet, "B2") + ".0",
+                cell(sheet, "B3") + ".0"), all(out, "<c:v>([^<]*)</c:v>"), "each cache is its cell, as \".0\"");
+    }
+
+    private static String wholeDaySheet(ChartPartsTest.Run r) throws Exception {
+        String target = one(r.part("ppt/charts/_rels/chart1.xml.rels"), "Target=\"\\.\\./(embeddings/[^\"]*)\"");
+        return str(members(r.members().get("ppt/" + target)).get("xl/worksheets/sheet1.xml"));
+    }
+
+    private static ChartPartsTest.Run wholeDayRun(String d1, String d2) throws Exception {
         String x = ChartPartsTest.X;
         String sml = ChartPartsTest.SML;
         ZipMaker w = new ZipMaker();
@@ -183,7 +207,7 @@ public class PresentationGraphicsTest {
         String chart = "<c:chartSpace xmlns:c=\"" + C + "\" xmlns:a=\"" + A + "\" xmlns:r=\"" + R + "\">"
                 + "<c:date1904 val=\"0\"/><c:chart><c:plotArea><c:lineChart><c:grouping val=\"standard\"/><c:ser>"
                 + "<c:idx val=\"0\"/><c:order val=\"0\"/><c:cat>"
-                + numCache("Sheet1!$A$2:$A$3", "yyyy\\-mm\\-dd", "45352.0", "45444.0") + "</c:cat><c:val>"
+                + numCache("Sheet1!$A$2:$A$3", "yyyy\\-mm\\-dd", d1, d2) + "</c:cat><c:val>"
                 + numCache("Sheet1!$B$2:$B$3", "General", "31415.0", "27182.0") + "</c:val></c:ser>"
                 + "<c:axId val=\"1\"/><c:axId val=\"2\"/></c:lineChart><c:dateAx><c:axId val=\"1\"/><c:scaling>"
                 + "<c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/>"
@@ -199,12 +223,7 @@ public class PresentationGraphicsTest {
                         "ppt/embeddings/Microsoft_Excel_Sheet1.xlsx", w.bytes()));
         ChartPartsTest.Run r = ChartPartsTest.run(deck, "pptx");
         Check.isTrue(r.check().passed(), "pass 3 passes");
-        String out = r.part("ppt/charts/chart1.xml");
-        String target = one(r.part("ppt/charts/_rels/chart1.xml.rels"), "Target=\"\\.\\./(embeddings/[^\"]*)\"");
-        String sheet = str(members(r.members().get("ppt/" + target)).get("xl/worksheets/sheet1.xml"));
-        Check.isFalse(cell(sheet, "A2").equals("45352"), "the date cell shifted");
-        Check.eq(List.of(cell(sheet, "A2") + ".0", cell(sheet, "A3") + ".0", cell(sheet, "B2") + ".0",
-                cell(sheet, "B3") + ".0"), all(out, "<c:v>([^<]*)</c:v>"), "each cache is its cell, the zeros kept");
+        return r;
     }
 
     // ---- embedded fonts (P16) and media: D4 -------------------------------------------------------------------------

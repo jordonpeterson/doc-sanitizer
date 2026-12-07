@@ -135,11 +135,23 @@ public final class DiagramParts implements PartHandler {
         };
     }
 
-    /** The rule visitor, with {@code dsp:dataModelExt/@relId} mapped through the holders' relationships. */
+    /**
+     * The rule visitor, with {@code dsp:dataModelExt/@relId} mapped through the holders' relationships. The element is
+     * admitted in the one place [MS-ODRAWXML] gives it, {@code dgm:dataModel/dgm:extLst/a:ext} with the 2008 diagram
+     * drawing URI, and once (review M5-3-b note 1): anywhere else, in another part or under another URI, it is
+     * markup with no rule (exit 6), which the one-level parent of a rule line could not say.
+     */
     static final class Visitor extends RuleVisitor {
         private static final QName DATA_MODEL_EXT = new QName(DSP, "dataModelExt");
+        private static final String DGM_NS = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
+        private static final String A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main";
+        private static final List<QName> HOME = List.of(new QName(DGM_NS, "dataModel"), new QName(DGM_NS, "extLst"),
+                new QName(A_NS, "ext"));
         private final UnaryOperator<String> holders;
         private boolean dataModelExt;
+        private boolean seen;
+        /** The original {@code uri} of the {@code a:ext} just opened under {@code dgm:dataModel/dgm:extLst}. */
+        private String extUri;
 
         Visitor(RuleSet rules, ValueRewriter values, HandlerContext ctx, UnaryOperator<String> relationships,
                 UnaryOperator<String> holders) {
@@ -150,6 +162,21 @@ public final class DiagramParts implements PartHandler {
         @Override
         public void start(XmlToken.Start e, ElementPath path, XmlEdit edit) throws SanitizeException {
             dataModelExt = e.name().equals(DATA_MODEL_EXT);
+            if (dataModelExt) {
+                List<QName> at = path.snapshot();
+                if (seen || at.size() != 4 || !at.subList(0, 3).equals(HOME) || !DSP.equals(extUri)) {
+                    throw misplaced();
+                }
+                seen = true;
+            } else if (path.depth() == 3 && e.name().equals(HOME.get(2)) && path.parent().equals(HOME.get(1))
+                    && path.get(0).equals(HOME.get(0))) {
+                extUri = null;
+                for (XmlToken.Attr a : e.attributes()) {
+                    if (!a.declaration() && a.name().getNamespaceURI().isEmpty() && a.name().getLocalPart().equals("uri")) {
+                        extUri = a.value();
+                    }
+                }
+            }
             try {
                 super.start(e, path, edit);
             } finally {

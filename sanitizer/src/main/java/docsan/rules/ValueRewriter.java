@@ -315,7 +315,8 @@ public final class ValueRewriter {
                     || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
             case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value)
                     : rule.args().contains("inches") ? Keep.inches(value)
-                    : Keep.measure(value) || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
+                    : (rule.args().contains("short") ? Keep.shortNumber(value) : Keep.measure(value))
+                    || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
             case KEEP_COLOR -> Keep.color(value);
             case KEEP_LANG -> Keep.lang(value);
             case KEEP_FONT -> Keep.font(value);

@@ -85,7 +85,10 @@ import java.util.regex.Pattern;
  *                                          (Keep.inches; LibreOffice writes 14); VOCAB (added in M5-3): words a
  *                                          union of a number type and an enumeration admits beside its numbers
  *                                          (dgm:ST_ParameterVal; xsd:double's NaN, INF, -INF), kept when the value
- *                                          is exactly one of them
+ *                                          is exactly one of them; short (added in M5-3, review M5-3-a F1), before a
+ *                                          VOCAB or alone: only a short number (Keep.shortNumber: at most 6 integer,
+ *                                          6 fraction and 6 significant digits), for a layout number of an
+ *                                          unbounded type; a longer one is scrambled
  * KEEP_BOOL, KEEP_COLOR,                   none
  * KEEP_LANG, KEEP_FONT
  * KEEP_REF rel|cell|cells|index|spid    spid (added in M4-4): a VML shape id in Office's form (Keep.vmlShapeId)
@@ -363,11 +366,25 @@ public final class RuleLoader {
                     }
                 }
                 case KEEP_MEASURE -> {
-                    arity(file, no, args, 0, 1);
-                    if (args.size() == 1 && !args.get(0).equals("chars") && !args.get(0).equals("inches")) {
-                        vocab = vocabs.get(args.get(0));   // added in M5-3: words a union type admits beside numbers
-                        if (vocab == null) {
-                            throw new RuleFileException(file, no, "KEEP_MEASURE [chars|inches|VOCAB]");
+                    arity(file, no, args, 0, 2);
+                    // added in M5-3 (review M5-3-a F1): 'short' first keeps only short numbers
+                    boolean isShort = !args.isEmpty() && args.get(0).equals("short");
+                    int rest = isShort ? 1 : 0;
+                    String usage = "KEEP_MEASURE [chars|inches|[short] [VOCAB]]";
+                    if (args.size() - rest > 1) {
+                        throw new RuleFileException(file, no, usage);
+                    }
+                    if (args.size() - rest == 1) {
+                        String a = args.get(rest);
+                        if (a.equals("chars") || a.equals("inches")) {
+                            if (isShort) {
+                                throw new RuleFileException(file, no, usage);
+                            }
+                        } else {
+                            vocab = vocabs.get(a);   // added in M5-3: words a union type admits beside numbers
+                            if (vocab == null) {
+                                throw new RuleFileException(file, no, usage);
+                            }
                         }
                     }
                 }

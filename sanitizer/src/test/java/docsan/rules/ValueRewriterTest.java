@@ -366,6 +366,19 @@ public class ValueRewriterTest {
             Check.isFalse(bad.equals(v.rewrite(measure, bad, NONE)), "anything else scrambled: " + bad);
         }
         Check.isFalse("left".equals(v.rewrite(rule("KEEP_MEASURE"), "left", NONE)), "no vocabulary, no word");
+        Rule shortOnes = rule("KEEP_MEASURE short v");   // review M5-3-a F1
+        for (String ok : List.of("left", "0.25", "-3", "123456", "65")) {
+            Check.eq(ok, v.rewrite(shortOnes, ok, NONE), "a word, or a number of at most 6 significant digits: " + ok);
+        }
+        for (String bad : List.of("482917365", "-482917365", "1234567", "482917365.5")) {
+            String out = v.rewrite(shortOnes, bad, NONE);
+            Check.isFalse(bad.equals(out), "a longer number is scrambled: " + bad);
+            Check.eq(bad.length(), out.length(), "digit by digit: " + bad);
+        }
+        Check.eq(1L, v.rewrite(rule("KEEP_INT 0..99999 list"), "1 2", NONE).length() > 0 ? 1L : 0L, "a list");
+        for (String bad : List.of("482917365", "1 2 482917365", "-1")) {
+            Check.isFalse(bad.equals(v.rewrite(rule("KEEP_INT 0..99999 list"), bad, NONE)), "scrambled: " + bad);
+        }
         Rule model = rule("IDENT model");
         String guid = "{6F9619FF-8B86-4011-B42D-00C04FC964FF}";
         String g = v.rewrite(model, guid, NONE);

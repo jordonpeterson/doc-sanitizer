@@ -21,9 +21,13 @@ format 1
 # (phldrT). Each is xsd:string or xsd:anyURI in the schema, so none has a vocabulary to keep; all are scrambled by the
 # run's engine, so a name and each reference to it still match. Kept: only what the schema gives a closed vocabulary
 # (algorithm, parameter, constraint, rule, function, operator, axis, element, variable and shape types; directions,
-# alignments and the other enumerations), booleans, integers in their type's range, and layout numbers (xsd:double:
-# constraint and rule values, factors, rotations, adjust values; dgm:ST_PrSetCustVal) as KEEP_MEASURE, with the three
-# special xsd:double values; a parameter value (dgm:ST_ParameterVal, whose union includes xsd:string) is kept when it is
+# alignments and the other enumerations), booleans, and numbers narrowed to what a real diagram holds (review M5-3-a
+# F1): ordinals, indices, counts, steps, priorities, revisions, resIds and the items of the list types (at most 64 of
+# them) are KEEP_INT within -99999..99999 (0..99999 where the type is unsigned), angles and customised sizes within the
+# 8 digits a degree measure and an EMU size need; the layout numbers of unbounded types (xsd:double: constraint and rule
+# values, factors, rotations, adjust values; dgm:ST_PrSetCustVal) are KEEP_MEASURE short, at most 6 significant digits,
+# with the three special xsd:double values. A value outside its range is scrambled digit by digit, never refused and
+# never kept; a parameter value (dgm:ST_ParameterVal, whose union includes xsd:string) is kept when it is
 # one of its member enumerations' words, a boolean or a number, and scrambled otherwise; a function value
 # (dgm:ST_FunctionValue) likewise. Model ids (dgm:ST_ModelId: xsd:int or s:ST_Guid; modelId, cxnId, srcId, destId,
 # parTransId, sibTransId, presAssocID, and dsp:sp/@modelId) are IDENT model: a GUID regenerated as a GUID, an int as a
@@ -96,8 +100,8 @@ vocab diagram.double-special NaN INF -INF
 
 # dgm:adj: dgm:CT_Adj
 element dgm:adj
-attr dgm:adj idx KEEP_INT 1..4294967295   # dgm:ST_Index1
-attr dgm:adj val KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:adj idx KEEP_INT 1..99999   # dgm:ST_Index1
+attr dgm:adj val KEEP_MEASURE short diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
 
 # dgm:adjLst: dgm:CT_AdjLst
 element dgm:adjLst
@@ -105,7 +109,7 @@ element dgm:adjLst
 # dgm:alg: dgm:CT_Algorithm
 element dgm:alg
 attr dgm:alg type KEEP_ENUM diagram.dgm.ST_AlgorithmType   # dgm:ST_AlgorithmType
-attr dgm:alg rev KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr dgm:alg rev KEEP_INT 0..99999   # xsd:unsignedInt
 
 # dgm:animLvl: dgm:CT_AnimLvl
 element dgm:animLvl
@@ -125,14 +129,14 @@ attr dgm:bulletEnabled val KEEP_BOOL   # xsd:boolean
 # dgm:cat: dgm:CT_CTCategory, dgm:CT_Category, dgm:CT_SDCategory
 element dgm:cat
 attr dgm:cat type TEXT   # xsd:anyURI: the name of a category the definition is listed in (Part 1, 21.4, the cat element); author-visible, so text (loCatId, qsCatId, csCatId map alike)
-attr dgm:cat pri KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr dgm:cat pri KEEP_INT 0..99999   # xsd:unsignedInt
 
 # dgm:catLst: dgm:CT_CTCategories, dgm:CT_Categories, dgm:CT_SDCategories
 element dgm:catLst
 
 # dgm:chMax: dgm:CT_ChildMax
 element dgm:chMax
-attr dgm:chMax val KEEP_INT -1..2147483647   # dgm:ST_NodeCount
+attr dgm:chMax val KEEP_INT -1..99999   # dgm:ST_NodeCount
 
 # dgm:choose: dgm:CT_Choose
 element dgm:choose
@@ -140,7 +144,7 @@ attr dgm:choose name TEXT   # xsd:string: a name the definition's author gives a
 
 # dgm:chPref: dgm:CT_ChildPref
 element dgm:chPref
-attr dgm:chPref val KEEP_INT -1..2147483647   # dgm:ST_NodeCount
+attr dgm:chPref val KEEP_INT -1..99999   # dgm:ST_NodeCount
 
 # dgm:clrData: dgm:CT_SampleData
 element dgm:clrData
@@ -155,7 +159,7 @@ attr dgm:colorsDef minVer KEEP_NS uri   # xsd:string: the minimum version, writt
 element dgm:colorsDefHdr
 attr dgm:colorsDefHdr uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
 attr dgm:colorsDefHdr minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
-attr dgm:colorsDefHdr resId KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:colorsDefHdr resId KEEP_INT -99999..99999   # xsd:int
 
 # dgm:colorsDefHdrLst: dgm:CT_ColorTransformHeaderLst
 element dgm:colorsDefHdrLst
@@ -171,8 +175,8 @@ attr dgm:constr refFor KEEP_ENUM diagram.dgm.ST_ConstraintRelationship   # dgm:S
 attr dgm:constr refForName TEXT   # xsd:string: the name of a layout node (maps as layoutNode/@name)
 attr dgm:constr refPtType KEEP_ENUM diagram.dgm.ST_ElementType   # dgm:ST_ElementType
 attr dgm:constr op KEEP_ENUM diagram.dgm.ST_BoolOperator   # dgm:ST_BoolOperator
-attr dgm:constr val KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
-attr dgm:constr fact KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:constr val KEEP_MEASURE short diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:constr fact KEEP_MEASURE short diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
 
 # dgm:constrLst: dgm:CT_Constraints
 element dgm:constrLst
@@ -183,8 +187,8 @@ attr dgm:cxn modelId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a mo
 attr dgm:cxn type KEEP_ENUM diagram.dgm.ST_CxnType   # dgm:ST_CxnType
 attr dgm:cxn srcId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
 attr dgm:cxn destId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
-attr dgm:cxn srcOrd KEEP_INT 0..4294967295   # xsd:unsignedInt
-attr dgm:cxn destOrd KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr dgm:cxn srcOrd KEEP_INT 0..99999   # xsd:unsignedInt
+attr dgm:cxn destOrd KEEP_INT 0..99999   # xsd:unsignedInt
 attr dgm:cxn parTransId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
 attr dgm:cxn sibTransId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
 attr dgm:cxn presId TEXT   # xsd:string: the uniqueId of the layout definition a presentation connection belongs to (maps as uniqueId)
@@ -228,9 +232,9 @@ attr dgm:forEach ref TEXT   # xsd:string: the name of a forEach (maps as forEach
 attr dgm:forEach axis KEEP_ENUM diagram.dgm.ST_AxisType list   # dgm:ST_AxisTypes (a list of dgm:ST_AxisType)
 attr dgm:forEach ptType KEEP_ENUM diagram.dgm.ST_ElementType list   # dgm:ST_ElementTypes (a list of dgm:ST_ElementType)
 attr dgm:forEach hideLastTrans KEEP_ENUM diagram.boolean list   # dgm:ST_Booleans (a list of xsd:boolean)
-attr dgm:forEach st KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
-attr dgm:forEach cnt KEEP_INT 0..4294967295 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
-attr dgm:forEach step KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:forEach st KEEP_INT -99999..99999 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:forEach cnt KEEP_INT 0..99999 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
+attr dgm:forEach step KEEP_INT -99999..99999 list   # dgm:ST_Ints (a list of xsd:int)
 
 # dgm:hierBranch: dgm:CT_HierBranchStyle
 element dgm:hierBranch
@@ -242,13 +246,13 @@ attr dgm:if name TEXT   # xsd:string: a name the definition's author gives a lay
 attr dgm:if axis KEEP_ENUM diagram.dgm.ST_AxisType list   # dgm:ST_AxisTypes (a list of dgm:ST_AxisType)
 attr dgm:if ptType KEEP_ENUM diagram.dgm.ST_ElementType list   # dgm:ST_ElementTypes (a list of dgm:ST_ElementType)
 attr dgm:if hideLastTrans KEEP_ENUM diagram.boolean list   # dgm:ST_Booleans (a list of xsd:boolean)
-attr dgm:if st KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
-attr dgm:if cnt KEEP_INT 0..4294967295 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
-attr dgm:if step KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:if st KEEP_INT -99999..99999 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:if cnt KEEP_INT 0..99999 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
+attr dgm:if step KEEP_INT -99999..99999 list   # dgm:ST_Ints (a list of xsd:int)
 attr dgm:if func KEEP_ENUM diagram.dgm.ST_FunctionType   # dgm:ST_FunctionType
 attr dgm:if arg KEEP_ENUM diagram.dgm.ST_VariableType   # dgm:ST_FunctionArgument (dgm:ST_VariableType)
 attr dgm:if op KEEP_ENUM diagram.dgm.ST_FunctionOperator   # dgm:ST_FunctionOperator
-attr dgm:if val KEEP_INT -2147483648..2147483647 diagram.dgm.ST_FunctionValue   # dgm:ST_FunctionValue (xsd:int, xsd:boolean or one of the variable value enumerations)
+attr dgm:if val KEEP_INT -99999..99999 diagram.dgm.ST_FunctionValue   # dgm:ST_FunctionValue (xsd:int, xsd:boolean or one of the variable value enumerations)
 
 # dgm:layoutDef: dgm:CT_DiagramDefinition
 element dgm:layoutDef
@@ -261,7 +265,7 @@ element dgm:layoutDefHdr
 attr dgm:layoutDefHdr uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
 attr dgm:layoutDefHdr minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
 attr dgm:layoutDefHdr defStyle TEXT   # xsd:string: the uniqueId of a style definition (maps as uniqueId)
-attr dgm:layoutDefHdr resId KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:layoutDefHdr resId KEEP_INT -99999..99999   # xsd:int
 
 # dgm:layoutDefHdrLst: dgm:CT_DiagramDefinitionHeaderLst
 element dgm:layoutDefHdrLst
@@ -285,7 +289,7 @@ attr dgm:orgChart val KEEP_BOOL   # xsd:boolean
 # dgm:param: dgm:CT_Parameter
 element dgm:param
 attr dgm:param type KEEP_ENUM diagram.dgm.ST_ParameterId   # dgm:ST_ParameterId
-attr dgm:param val KEEP_MEASURE diagram.dgm.ST_ParameterVal   # dgm:ST_ParameterVal (a union of the parameter enumerations, xsd:int, xsd:double, xsd:boolean and xsd:string): an enumerated word or a number is kept, any other string scrambled
+attr dgm:param val KEEP_MEASURE short diagram.dgm.ST_ParameterVal   # dgm:ST_ParameterVal (a union of the parameter enumerations, xsd:int, xsd:double, xsd:boolean and xsd:string): an enumerated word or a number is kept, any other string scrambled
 
 # dgm:presLayoutVars: dgm:CT_LayoutVariablePropertySet
 element dgm:presLayoutVars
@@ -295,17 +299,17 @@ element dgm:presOf
 attr dgm:presOf axis KEEP_ENUM diagram.dgm.ST_AxisType list   # dgm:ST_AxisTypes (a list of dgm:ST_AxisType)
 attr dgm:presOf ptType KEEP_ENUM diagram.dgm.ST_ElementType list   # dgm:ST_ElementTypes (a list of dgm:ST_ElementType)
 attr dgm:presOf hideLastTrans KEEP_ENUM diagram.boolean list   # dgm:ST_Booleans (a list of xsd:boolean)
-attr dgm:presOf st KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
-attr dgm:presOf cnt KEEP_INT 0..4294967295 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
-attr dgm:presOf step KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:presOf st KEEP_INT -99999..99999 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:presOf cnt KEEP_INT 0..99999 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
+attr dgm:presOf step KEEP_INT -99999..99999 list   # dgm:ST_Ints (a list of xsd:int)
 
 # dgm:prSet: dgm:CT_ElemPropSet
 element dgm:prSet
 attr dgm:prSet presAssocID IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
 attr dgm:prSet presName TEXT   # xsd:string: the name of the layout node a presentation point is made by (maps as layoutNode/@name)
 attr dgm:prSet presStyleLbl TEXT   # xsd:string: the name of a style label (maps as styleLbl/@name)
-attr dgm:prSet presStyleIdx KEEP_INT -2147483648..2147483647   # xsd:int
-attr dgm:prSet presStyleCnt KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:prSet presStyleIdx KEEP_INT -99999..99999   # xsd:int
+attr dgm:prSet presStyleCnt KEEP_INT -99999..99999   # xsd:int
 attr dgm:prSet loTypeId TEXT   # xsd:string: the uniqueId of the layout definition (maps as uniqueId)
 attr dgm:prSet loCatId TEXT   # xsd:string: the category of the layout definition (maps as cat/@type)
 attr dgm:prSet qsTypeId TEXT   # xsd:string: the uniqueId of the style definition (maps as uniqueId)
@@ -315,20 +319,20 @@ attr dgm:prSet csCatId TEXT   # xsd:string: the category of the colour definitio
 attr dgm:prSet coherent3DOff KEEP_BOOL   # xsd:boolean
 attr dgm:prSet phldrT TEXT   # xsd:string: the placeholder text a point shows when it has none
 attr dgm:prSet phldr KEEP_BOOL   # xsd:boolean
-attr dgm:prSet custAng KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:prSet custAng KEEP_INT -21600000..21600000   # xsd:int
 attr dgm:prSet custFlipVert KEEP_BOOL   # xsd:boolean
 attr dgm:prSet custFlipHor KEEP_BOOL   # xsd:boolean
-attr dgm:prSet custSzX KEEP_INT -2147483648..2147483647   # xsd:int
-attr dgm:prSet custSzY KEEP_INT -2147483648..2147483647   # xsd:int
-attr dgm:prSet custScaleX KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
-attr dgm:prSet custScaleY KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custSzX KEEP_INT -99999999..99999999   # xsd:int
+attr dgm:prSet custSzY KEEP_INT -99999999..99999999   # xsd:int
+attr dgm:prSet custScaleX KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custScaleY KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
 attr dgm:prSet custT KEEP_BOOL   # xsd:boolean
-attr dgm:prSet custLinFactX KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
-attr dgm:prSet custLinFactY KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
-attr dgm:prSet custLinFactNeighborX KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
-attr dgm:prSet custLinFactNeighborY KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
-attr dgm:prSet custRadScaleRad KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
-attr dgm:prSet custRadScaleInc KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custLinFactX KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custLinFactY KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custLinFactNeighborX KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custLinFactNeighborY KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custRadScaleRad KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custRadScaleInc KEEP_MEASURE short   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
 
 # dgm:pt: dgm:CT_Pt
 element dgm:pt
@@ -349,9 +353,9 @@ attr dgm:rule type KEEP_ENUM diagram.dgm.ST_ConstraintType   # dgm:ST_Constraint
 attr dgm:rule for KEEP_ENUM diagram.dgm.ST_ConstraintRelationship   # dgm:ST_ConstraintRelationship
 attr dgm:rule forName TEXT   # xsd:string: the name of a layout node (maps as layoutNode/@name)
 attr dgm:rule ptType KEEP_ENUM diagram.dgm.ST_ElementType   # dgm:ST_ElementType
-attr dgm:rule val KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
-attr dgm:rule fact KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
-attr dgm:rule max KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:rule val KEEP_MEASURE short diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:rule fact KEEP_MEASURE short diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:rule max KEEP_MEASURE short diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
 
 # dgm:ruleLst: dgm:CT_Rules
 element dgm:ruleLst
@@ -365,19 +369,19 @@ element dgm:scene3d
 
 # dgm:shape: dgm:CT_Shape
 element dgm:shape
-attr dgm:shape rot KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:shape rot KEEP_MEASURE short diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
 attr dgm:shape type KEEP_ENUM diagram.dgm.ST_LayoutShapeType   # dgm:ST_LayoutShapeType (a:ST_ShapeType or dgm:ST_OutputShapeType)
 attr dgm:shape r:blip KEEP_REF rel   # r:ST_RelationshipId
-attr dgm:shape zOrderOff KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:shape zOrderOff KEEP_INT -99999..99999   # xsd:int
 attr dgm:shape hideGeom KEEP_BOOL   # xsd:boolean
 attr dgm:shape lkTxEntry KEEP_BOOL   # xsd:boolean
 attr dgm:shape blipPhldr KEEP_BOOL   # xsd:boolean
 
 # dgm:sp3d: a:CT_Shape3D
 element dgm:sp3d
-attr dgm:sp3d z KEEP_MEASURE   # a:ST_Coordinate
-attr dgm:sp3d extrusionH KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr dgm:sp3d contourW KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr dgm:sp3d z KEEP_MEASURE short   # a:ST_Coordinate
+attr dgm:sp3d extrusionH KEEP_MEASURE short   # a:ST_PositiveCoordinate
+attr dgm:sp3d contourW KEEP_MEASURE short   # a:ST_PositiveCoordinate
 attr dgm:sp3d prstMaterial KEEP_ENUM diagram.a.ST_PresetMaterialType   # a:ST_PresetMaterialType
 
 # dgm:spPr: a:CT_ShapeProperties
@@ -400,7 +404,7 @@ attr dgm:styleDef minVer KEEP_NS uri   # xsd:string: the minimum version, writte
 element dgm:styleDefHdr
 attr dgm:styleDefHdr uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
 attr dgm:styleDefHdr minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
-attr dgm:styleDefHdr resId KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:styleDefHdr resId KEEP_INT -99999..99999   # xsd:int
 
 # dgm:styleDefHdrLst: dgm:CT_StyleDefinitionHeaderLst
 element dgm:styleDefHdrLst
@@ -514,7 +518,7 @@ element dsp:txBody
 
 # dsp:txXfrm: a:CT_Transform2D (where the text is placed)
 element dsp:txXfrm
-attr dsp:txXfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr dsp:txXfrm rot KEEP_INT -21600000..21600000   # a:ST_Angle
 attr dsp:txXfrm flipH KEEP_BOOL   # xsd:boolean
 attr dsp:txXfrm flipV KEEP_BOOL   # xsd:boolean
 
