@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -29,11 +30,18 @@ import java.util.Set;
  * radix. Markup, white space, quoting, kept values, references to anything else and the bytes of invalid items stay as
  * they were, so any parser sees the same structure in input and output.
  *
+ * <p>M6-2 adds what the value of an attribute can be besides text ({@link HtmlUrls}, {@link AttrPolicy}): URLs,
+ * {@code srcset}, {@code meta refresh} and {@code base} go to the shared {@link docsan.url.UrlRewriter}; names
+ * ({@code id}, {@code class}, {@code name}, {@code for}, ...) are scrambled by the one engine, so a fragment, a label,
+ * a script string and a selector that name the same thing still do; script bodies, JSON-LD and {@code on*} handlers are
+ * scrambled as text, keywords included (PLAN.md 3d); a {@code srcdoc} is decoded, sanitized as a document of its own
+ * (depth at most {@link #MAX_SRCDOC_DEPTH}) and written back as an attribute value; token lists keep the tokens of a
+ * closed vocabulary.
+ *
  * <p>Default-deny. An element or attribute name that {@link AttrPolicy} does not list cannot be rewritten and ends the
- * run with exit 6; a construct of a later item (script and style bodies, URL, name, style, script, document and
- * namespace attributes) ends it with exit 70, never with a stopgap scramble. A text that is not markup but looks like it
- * (a tag inside a raw-text or RCDATA body, which a parser that does not know the element reads as markup) is refused
- * with exit 6.
+ * run with exit 6; a construct of a later item (style bodies and attributes, namespace declarations, {@code data:} URLs)
+ * ends it with exit 70, never with a stopgap scramble. A text that is not markup but looks like it (a tag inside a
+ * raw-text or RCDATA body, which a parser that does not know the element reads as markup) is refused with exit 6.
  *
  * <p>Two checks run before the output is returned: it decodes, in the input's encoding, to exactly the text that was
  * written, and its markup (tags with their attribute values removed, and the kind and order of everything else)
@@ -46,11 +54,14 @@ final class HtmlRewriter {
     static final int MARKUP_IN_BODY = 7;
 
     private static final int MAX_CONDITIONAL_DEPTH = 8;
+    /** How many documents may sit inside each other's {@code srcdoc} (PLAN.md 3d); one more is exit 8. */
+    static final int MAX_SRCDOC_DEPTH = 8;
 
     private final HandlerContext ctx;
     private final ScrambleEngine engine;
     private final KeptTokens kept;
     private final AttrPolicy policy = AttrPolicy.standard();
+    private final HtmlUrls urls;
     private final int partIndex;
     private final Set<String> names = new HashSet<>();
 
@@ -58,6 +69,7 @@ final class HtmlRewriter {
         this.ctx = ctx;
         this.engine = ctx.engine();
         this.kept = ctx.kept();
+        this.urls = new HtmlUrls(ctx.engine(), ctx.kept());
         this.partIndex = RuleVisitor.policy(ctx).partIndex();
     }
 
@@ -67,7 +79,7 @@ final class HtmlRewriter {
         String s = t.text();
         engine.revokeAllowlistWithinDenied(s);
         Writer w = new Writer(t, s);
-        Pass pass = new Pass(s, w);
+        Pass pass = new Pass(s, w, 0);
         HtmlTokenizer.run(s, 0, s.length(), pass);
         w.finish();
         byte[] result = w.toByteArray();
@@ -78,7 +90,7 @@ final class HtmlRewriter {
         if (!back.text().equals(expected) || back.bomLength() != t.bomLength()) {
             throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.HTML_OUTPUT_CHECK, 1);
         }
-        Pass again = new Pass(expected, null);
+        Pass again = new Pass(expected, null, 0);
         HtmlTokenizer.run(expected, 0, expected.length(), again);
         if (!java.util.Arrays.equals(pass.digest(), again.digest())) {
             throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.HTML_OUTPUT_CHECK, 2);
@@ -104,6 +116,16 @@ final class HtmlRewriter {
         private int cursorChar;
         private int cursorItem;
 
+        /** A writer that builds a text and no bytes: the document inside a {@code srcdoc}. */
+        Writer(String s) {
+            this.t = null;
+            this.s = s;
+            this.raw = null;
+            this.bytes = null;
+            this.expected = new StringBuilder(s.length() + 64);
+            this.strict = null;
+        }
+
         Writer(ByteText t, String s) {
             this.t = t;
             this.s = s;
@@ -118,9 +140,13 @@ final class HtmlRewriter {
         void replace(int from, int to, CharSequence text) throws SanitizeException {
             copyUntil(from);
             expected.append(text);
-            encode(text);
+            if (t != null) {
+                encode(text);
+            }
             copied = to;
-            skipTo(to);
+            if (t != null) {
+                skipTo(to);
+            }
         }
 
         private void skipTo(int pos) {
@@ -132,16 +158,18 @@ final class HtmlRewriter {
             if (pos <= copied) {
                 return;
             }
-            int a = cursorItem + s.codePointCount(cursorChar, copied);
-            int b = a + s.codePointCount(copied, pos);
-            if (b > a) {
-                int from = t.byteStart(a);
-                bytes.write(raw, from, t.byteEnd(b - 1) - from);
+            if (t != null) {
+                int a = cursorItem + s.codePointCount(cursorChar, copied);
+                int b = a + s.codePointCount(copied, pos);
+                if (b > a) {
+                    int from = t.byteStart(a);
+                    bytes.write(raw, from, t.byteEnd(b - 1) - from);
+                }
+                cursorItem = b;
+                cursorChar = pos;
             }
             expected.append(s, copied, pos);
             copied = pos;
-            cursorItem = b;
-            cursorChar = pos;
         }
 
         void finish() {
@@ -187,12 +215,15 @@ final class HtmlRewriter {
         private final String s;
         private final Writer w;
         private final MessageDigest md;
+        private final int level;
         private int depth;
         private int events;
 
-        Pass(String s, Writer w) {
+        /** {@code level}: 0 for the page, 1 for a document inside a {@code srcdoc}, 2 for one inside that, ... */
+        Pass(String s, Writer w, int level) {
             this.s = s;
             this.w = w;
+            this.level = level;
             try {
                 this.md = MessageDigest.getInstance("SHA-256");
             } catch (NoSuchAlgorithmException e) {
@@ -235,9 +266,16 @@ final class HtmlRewriter {
             if (w == null) {
                 return;
             }
-            if (element.equals("script") || element.equals("style")) {
+            if (element.equals("script")) {
+                // PLAN.md 3d: the whole body is scrambled as text, keywords included (CONTRACT C7); JSON-LD, import maps
+                // and any other data block the same. Script data has no character references. A scramble that made the
+                // body end earlier or later would change the markup: the output check ends the run with exit 70.
+                value(from, to, false, false);
+                return;
+            }
+            if (element.equals("style")) {
                 if (!blank(from, to)) {
-                    throw notBuilt(element.equals("script") ? AttrPolicy.Cls.SCRIPT : AttrPolicy.Cls.STYLE);
+                    throw notBuilt(AttrPolicy.Cls.STYLE);
                 }
                 return;
             }
@@ -302,25 +340,99 @@ final class HtmlRewriter {
             if (!r.cls().built()) {
                 throw notBuilt(r.cls());
             }
+            boolean respell = a.quote() == '\0' || depth > 0;
             String decoded = CharRefs.decode(s, a.valueFrom(), a.valueTo(), true);
             switch (r.cls()) {
-                case TEXT -> value(a.valueFrom(), a.valueTo(), true, true, a.quote() == '\0' || depth > 0);
+                case TEXT, NAME, SCRIPT -> value(a.valueFrom(), a.valueTo(), true, true, respell);
                 case META_CONTENT -> {
-                    if (element.equals("meta") && "content-type".equals(sibling(t, "http-equiv"))
-                            && AttrPolicy.contentType(decoded)) {
-                        kept.keep(decoded, "html.META_CONTENT");
+                    String equiv = element.equals("meta") ? httpEquiv(t) : null;
+                    if ("content-type".equals(equiv) && AttrPolicy.contentType(decoded)) {
+                        kept(a, decoded, "html.META_CONTENT");
+                    } else if ("refresh".equals(equiv)) {
+                        rewritten(a, decoded, urls.refresh(decoded), respell);
                     } else {
-                        throw notBuilt(AttrPolicy.Cls.META_CONTENT);
+                        value(a.valueFrom(), a.valueTo(), true, true, respell);
                     }
                 }
+                case URL -> rewritten(a, decoded, urls.url(decoded), respell);
+                case URLS -> rewritten(a, decoded, urls.urls(decoded), respell);
+                case SRCSET -> rewritten(a, decoded, urls.srcset(decoded), respell);
+                case ENUMS -> rewritten(a, decoded, tokens(r, decoded), respell);
+                case DOCUMENT -> rewritten(a, decoded, fragment(decoded, level + 1), respell);
                 default -> {
                     if (policy.keeps(r, name, decoded)) {
-                        kept.keep(decoded, "html." + r.cls());
+                        kept(a, decoded, "html." + r.cls());
                     } else {
-                        value(a.valueFrom(), a.valueTo(), true, true, a.quote() == '\0' || depth > 0);
+                        value(a.valueFrom(), a.valueTo(), true, true, respell);
                     }
                 }
             }
+        }
+
+        /** A value kept as it is: written as the characters it decodes to when it was spelled with references. */
+        private void kept(HtmlTokenizer.Attr a, String decoded, String kind) throws SanitizeException {
+            kept.keep(decoded, kind);
+            if (hasAmp(a.valueFrom(), a.valueTo())) {
+                w.replace(a.valueFrom(), a.valueTo(), encodeAttribute(decoded, a.quote()));
+            }
+        }
+
+        /**
+         * Writes {@code out}, the new decoded value of attribute {@code a} whose decoded value was {@code decoded}, as the
+         * attribute's value; null means "scramble it as text". A value whose source holds an invalid byte (shown as U+FFFD; a
+         * reference that decodes to it does not count: it is written as {@code &#65533;}) is
+         * scrambled in place as text instead: the bytes must come back as they were, and a rewritten URL cannot promise
+         * that.
+         */
+        private void rewritten(HtmlTokenizer.Attr a, String decoded, String out, boolean respell)
+                throws SanitizeException {
+            int opaque = s.indexOf('\uFFFD', a.valueFrom());
+            if (out == null || (opaque >= 0 && opaque < a.valueTo())) {
+                value(a.valueFrom(), a.valueTo(), true, true, respell);
+            } else if (!out.equals(decoded) || hasAmp(a.valueFrom(), a.valueTo())) {
+                // A value with a reference in it is written whole, so no reference keeps the spelling it had.
+                w.replace(a.valueFrom(), a.valueTo(), encodeAttribute(out, a.quote()));
+            }
+        }
+
+        /** A list of tokens: each on the attribute's vocabulary is kept, every other one is scrambled as text. */
+        private String tokens(AttrPolicy.Rule r, String v) {
+            StringBuilder b = new StringBuilder(v.length());
+            int i = 0;
+            while (i < v.length()) {
+                int j = i;
+                while (j < v.length() && HtmlTokenizer.isSpace(v.charAt(j))) {
+                    j++;
+                }
+                b.append(v, i, j);
+                int k = j;
+                while (k < v.length() && !HtmlTokenizer.isSpace(v.charAt(k))) {
+                    k++;
+                }
+                if (k > j) {
+                    String tok = v.substring(j, k);
+                    if (policy.inVocabulary(r, tok)) {
+                        kept.keep(tok, "html.ENUMS");
+                        b.append(tok);
+                    } else {
+                        b.append(engine.text(tok));
+                    }
+                }
+                i = k;
+            }
+            return b.toString();
+        }
+
+        private HtmlTokenizer.Tag equivTag;
+        private String equiv;
+
+        /** {@code http-equiv} of {@code t}, looked up once per tag (a tag with many {@code content} attributes). */
+        private String httpEquiv(HtmlTokenizer.Tag t) {
+            if (equivTag != t) {
+                equivTag = t;
+                equiv = sibling(t, "http-equiv");
+            }
+            return equiv;
         }
 
         /** The decoded, lower-case value of attribute {@code name} of {@code t}, or null. */
@@ -428,11 +540,13 @@ final class HtmlRewriter {
          * comment), so a reference kept as it was would leave its name in the output as a word of the input: every
          * reference is written as a numeric one.
          */
-        private void value(int from, int to, boolean refs, boolean attribute, boolean respell)
+        private void value(int from, int to, boolean refs, boolean attribute, boolean respellHere)
                 throws SanitizeException {
             if (to <= from || !candidate(from, to)) {
                 return;
             }
+            // Inside a srcdoc the whole text is written once more as an attribute value: no reference may keep its name.
+            boolean respell = respellHere || level > 0;
             if (!refs || !hasAmp(from, to)) {
                 plain(from, to);
                 return;
@@ -468,13 +582,21 @@ final class HtmlRewriter {
                         changed |= before[pos + k] != after[pos + k];
                     }
                     boolean semicolon = s.charAt(p.end() - 1) == ';';
-                    if (changed) {
+                    String canonical = !changed && p.ref().form().numeric() ? canonical(p, before, pos, n) : null;
+                    if (canonical != null) {
+                        // Review M6-2-a F1: the digits of an impossible, remapped or zero-padded reference are the
+                        // author's; the character it stands for is written in its one spelling.
+                        edits.add(new Edit(p.start(), p.end(), canonical));
+                    } else if (changed) {
                         StringBuilder b = new StringBuilder();
                         for (int k = 0; k < n; k++) {
                             b.append(CharRefs.numericRef(after[pos + k], p.ref().form()));
                         }
                         edits.add(new Edit(p.start(), p.end(), b.toString()));
-                    } else if (!semicolon || respell || rawLine(p.start())) {
+                    } else if (!semicolon || respell || rawLine(p.start()) || !p.ref().form().numeric()) {
+                        // A named reference is always written numerically (review M6-2-b 1): any reading of the raw
+                        // text (a percent-decoding layer, say, as soon as a %XX stands anywhere in the output) sees
+                        // its name as a word of the input.
                         // A reference that is read raw (no semicolon, an unquoted value, a comment, text before the
                         // first tag of a line) would leave its spelling in the output as a word of the input.
                         StringBuilder b = new StringBuilder();
@@ -515,6 +637,36 @@ final class HtmlRewriter {
             for (Edit e : edits) {
                 w.replace(e.start, e.end, e.text);
             }
+        }
+
+        /**
+         * The one spelling of the numeric reference {@code p} (decoded characters {@code before[pos..pos+n)}), or null
+         * when it is written that way already: {@code &#N;} or {@code &#xN;} with no leading zero, the case of its own
+         * form, for a code point it decodes to as written. A value that is no scalar value (above U+10FFFF, a
+         * surrogate, zero), a Windows-1252 remap (C1) or a removed control is written in decimal as what it decodes to
+         * ({@code &#65533;} for the impossible ones), or as its own number for a removed control, so the digits of the
+         * author's spelling never stay.
+         */
+        private String canonical(CharRefs.Piece p, int[] before, int pos, int n) {
+            long v = 0;
+            int i = p.start() + 2;
+            boolean hex = s.charAt(i) == 'x' || s.charAt(i) == 'X';
+            for (i += hex ? 1 : 0; i < p.end() && s.charAt(i) != ';'; i++) {
+                v = v > 0x10FFFF ? v : v * (hex ? 16 : 10) + Character.digit(s.charAt(i), 16);
+            }
+            boolean plain = n == 1 && v >= 1 && v <= 0x10FFFF && before[pos] == v && !(v >= 0x80 && v <= 0x9F);
+            if (plain) {
+                String c = CharRefs.numericRef((int) v, p.ref().form());
+                return c.equals(s.substring(p.start(), p.end())) ? null : c;
+            }
+            if (n == 0) {
+                return "&#" + v + ";";
+            }
+            StringBuilder b = new StringBuilder();
+            for (int k = 0; k < n; k++) {
+                b.append("&#").append(before[pos + k]).append(';');
+            }
+            return b.toString();
         }
 
         private int scanned;
@@ -604,6 +756,50 @@ final class HtmlRewriter {
             }
             return false;
         }
+    }
+
+    /**
+     * The attribute value {@code v} written for a value quoted with {@code quote} ({@code \0}: unquoted): the characters
+     * that would end it or start a reference, and the angle brackets, as numeric references. Numeric, never named: a name
+     * such as {@code amp} read raw would be a word of the input.
+     */
+    static String encodeAttribute(String v, char quote) {
+        StringBuilder b = new StringBuilder(v.length() + 16);
+        for (int i = 0; i < v.length(); ) {
+            int cp = v.codePointAt(i);
+            i += Character.charCount(cp);
+            boolean escape = cp == '&' || cp == '<' || cp == '>' || cp == 0xFFFD || (quote != '\0' && cp == quote)
+                    || (quote == '\0' && (cp == '"' || cp == '\'' || cp == '=' || cp == '`' || cp <= ' '));
+            if (escape) {
+                b.append("&#").append(cp).append(';');
+            } else {
+                b.appendCodePoint(cp);
+            }
+        }
+        return b.toString();
+    }
+
+    /**
+     * The document inside a {@code srcdoc} attribute (PLAN.md 3d, {@code html/H18}): sanitized as an HTML document of its
+     * own, with the same rules and the same engine, so its words map as the page's do. {@code level} counts the documents
+     * inside each other, the page being 0; more than {@link #MAX_SRCDOC_DEPTH} is exit 8.
+     */
+    private String fragment(String html, int level) throws SanitizeException {
+        if (level > MAX_SRCDOC_DEPTH) {
+            throw new SanitizeException(ExitCode.RESOURCE_LIMIT, LogCode.LIMIT_NESTING, level);
+        }
+        engine.revokeAllowlistWithinDenied(html);
+        Writer w = new Writer(html);
+        Pass pass = new Pass(html, w, level);
+        HtmlTokenizer.run(html, 0, html.length(), pass);
+        w.finish();
+        String out = w.expected();
+        Pass again = new Pass(out, null, level);
+        HtmlTokenizer.run(out, 0, out.length(), again);
+        if (!Arrays.equals(pass.digest(), again.digest())) {
+            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.HTML_OUTPUT_CHECK, 5);
+        }
+        return out;
     }
 
     private record Edit(int start, int end, String text) {

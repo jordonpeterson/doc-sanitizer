@@ -62,9 +62,9 @@ public class ZipRunTest {
     public void aValidArchiveIsReadAndThenNotBuilt() throws Exception {
         ZipMaker z = new ZipMaker();
         z.add("notes/a.txt", text());
-        z.add("page.html", "<!doctype html><p class=\"x\">quillborne</p>".getBytes(StandardCharsets.UTF_8));
+        z.add("page.html", "<!doctype html><p style=\"color: red\">quillborne</p>".getBytes(StandardCharsets.UTF_8));
         z.add("inner.zip", zip("deep.txt"));
-        Map<?, ?> m = run("bundle.zip", z.bytes(), 70, "E7014");   // a class attribute: HTML kinds of M6-2 are not built
+        Map<?, ?> m = run("bundle.zip", z.bytes(), 70, "E7014");   // a style attribute: the HTML kind of M6-3 is not built
         Check.eq("zip", ((Map<?, ?>) m.get("input")).get("detected_type"), "detected");
     }
 

@@ -215,12 +215,12 @@ public class HtmlRunTest {
 
     @Test
     public void kindsOfHtmlThatAreNotBuiltEndTheRun() throws Exception {
-        refused("a.html", "<p class=\"quillborne\">x</p>", 70, "E7014");
-        refused("a.html", "<a href=\"http://example.invalid/quillborne\">x</a>", 70, "E7014");
+        // M6-2 built the URL, name, script and srcdoc classes; style (M6-3), namespaces (M6-3) and data: URLs (M6-4) remain.
         refused("a.html", "<p style=\"color: red\">x</p>", 70, "E7014");
-        refused("a.html", "<p onclick=\"quillborne()\">x</p>", 70, "E7014");
-        refused("a.html", "<script>var quillborne = 1;</script>", 70, "E7014");
         refused("a.html", "<style>.quillborne { color: red }</style>", 70, "E7014");
+        refused("a.html", "<html xmlns=\"http://www.w3.org/1999/xhtml\"><p>x</p></html>", 70, "E7014");
+        refused("a.html", "<img src=\"data:image/png;base64,AAAA\">", 70, "E7014");
+        refused("a.html", "<iframe srcdoc=\"&lt;p style=&quot;color:red&quot;&gt;x&lt;/p&gt;\"></iframe>", 70, "E7014");
     }
 
     @Test

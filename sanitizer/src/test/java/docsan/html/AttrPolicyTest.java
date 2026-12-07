@@ -35,9 +35,7 @@ public class AttrPolicyTest {
 
     @Test
     public void laterItemsClassesAreNeverText() {
-        String[][] later = {{"class", "NAME"}, {"id", "NAME"}, {"style", "STYLE"}, {"onclick", "SCRIPT"},
-            {"onload", "SCRIPT"}, {"href", "URL"}, {"src", "URL"}, {"srcset", "URL"}, {"action", "URL"},
-            {"background", "URL"}, {"srcdoc", "DOCUMENT"}, {"name", "NAME"}, {"for", "NAME"}};
+        String[][] later = {{"style", "STYLE"}, {"xmlns", "NAMESPACE"}, {"xmlns:o", "NAMESPACE"}};
         for (String[] a : later) {
             AttrPolicy.Rule r = P.rule("div", a[0]);
             Check.isTrue(r != null, a[0] + " has a rule");
@@ -50,7 +48,8 @@ public class AttrPolicyTest {
     @Test
     public void unlistedAttributesHaveNoRule() {
         Check.isTrue(P.rule("p", "quillborne") == null, "unknown");
-        Check.isTrue(P.rule("p", "value") == null, "value is left to M6-2");
+        Check.isTrue(P.rule("p", "onquillborne") == null, "an event handler that is not one");
+        Check.isTrue(P.rule("p", "value") != null && P.rule("p", "value").cls() == AttrPolicy.Cls.TEXT, "value is text");
         Check.isTrue(P.rule("p", "xmlns") != null && !P.rule("p", "xmlns").cls().built(), "namespaces are later");
     }
 
@@ -152,10 +151,119 @@ public class AttrPolicyTest {
     public void everyKeptClassIsBuiltAndNothingElse() {
         for (AttrPolicy.Cls c : AttrPolicy.Cls.values()) {
             boolean built = switch (c) {
-                case TEXT, ENUM, BOOL, INT, MEASURE, LANG, CHARSET, META_CONTENT -> true;
+                case TEXT, ENUM, BOOL, INT, MEASURE, LANG, CHARSET, META_CONTENT, URL, NAME, SCRIPT, DOCUMENT, ENUMS,
+                        URLS, SRCSET, NUMLIST -> true;
                 default -> false;
             };
             Check.eq(built, c.built(), c.name());
         }
+    }
+
+    // ---- M6-2 ------------------------------------------------------------------------------------------------------
+
+    @Test
+    public void eventHandlersAreAClosedList() {
+        for (String n : new String[] {"onclick", "onerror", "onload", "onmouseover", "onpointerdown", "ontouchstart",
+            "onanimationend", "onbeforeunload", "onfinish"}) {
+            AttrPolicy.Rule r = P.rule("div", n);
+            Check.isTrue(r != null && r.cls() == AttrPolicy.Cls.SCRIPT, n);
+        }
+        for (String n : new String[] {"onquillborne", "on", "once", "onZQcanary", "online"}) {
+            Check.isTrue(P.rule("div", n.toLowerCase(java.util.Locale.ROOT)) == null,
+                    "an attribute that merely starts with on is no handler (its name would stay): " + n);
+        }
+    }
+
+    @Test
+    public void referencesToNamesAreNames() {
+        for (String n : new String[] {"id", "class", "slot", "itemref", "aria-labelledby", "aria-describedby",
+            "aria-controls", "aria-owns", "aria-activedescendant", "aria-flowto", "aria-details", "aria-errormessage"}) {
+            Check.eq("NAME", P.rule("div", n).cls().name(), n);
+        }
+        Check.eq("NAME", P.rule("label", "for").cls().name(), "label for");
+        Check.eq("NAME", P.rule("output", "for").cls().name(), "output for");
+        Check.eq("NAME", P.rule("input", "form").cls().name(), "form");
+        Check.eq("NAME", P.rule("input", "list").cls().name(), "list");
+        Check.eq("NAME", P.rule("td", "headers").cls().name(), "headers");
+        Check.eq("NAME", P.rule("img", "usemap").cls().name(), "usemap");
+        Check.eq("NAME", P.rule("map", "name").cls().name(), "map name");
+        Check.eq("NAME", P.rule("a", "name").cls().name(), "a name");
+        Check.eq("NAME", P.rule("input", "name").cls().name(), "input name");
+        Check.eq("ENUM", P.rule("meta", "name").cls().name(), "meta name is a closed list");
+        Check.isTrue(P.rule("div", "name") == null, "name belongs to elements that have one");
+        Check.isFalse(keeps("div", "id", "main"), "an id is never kept");
+        Check.isFalse(keeps("div", "class", "container"), "a class is never kept");
+    }
+
+    @Test
+    public void urlAttributesAreUrls() {
+        String[][] urls = {{"a", "href", "URL"}, {"img", "src", "URL"}, {"img", "srcset", "SRCSET"},
+            {"link", "imagesrcset", "SRCSET"}, {"form", "action", "URL"}, {"button", "formaction", "URL"},
+            {"video", "poster", "URL"}, {"blockquote", "cite", "URL"}, {"table", "background", "URL"},
+            {"object", "data", "URL"}, {"a", "ping", "URLS"}, {"div", "itemtype", "URLS"}, {"div", "itemid", "URL"},
+            {"html", "manifest", "URL"}, {"base", "href", "URL"}, {"iframe", "srcdoc", "DOCUMENT"},
+            {"img", "longdesc", "URL"}, {"object", "classid", "URL"}, {"object", "archive", "URLS"}};
+        for (String[] u : urls) {
+            AttrPolicy.Rule r = P.rule(u[0], u[1]);
+            Check.isTrue(r != null, u[0] + " " + u[1]);
+            Check.eq(u[2], r.cls().name(), u[0] + " " + u[1]);
+            Check.isTrue(r.cls().built(), u[1] + " is built");
+            Check.isFalse(P.keeps(r, u[1], "http://example.invalid/x"), u[1] + " is never kept as written");
+        }
+    }
+
+    @Test
+    public void formAttributesAreTextOrClosedLists() {
+        for (String n : new String[] {"value", "placeholder", "pattern", "min", "max", "step", "maxlength", "minlength",
+            "size", "accept", "label", "download", "dirname", "alt", "title", "summary", "datetime", "abbr", "axis"}) {
+            AttrPolicy.Rule r = P.rule("input", n);
+            if (r == null) {
+                r = P.rule("td", n);
+            }
+            Check.isTrue(r != null && r.cls() == AttrPolicy.Cls.TEXT, n + " is text");
+            Check.isFalse(P.keeps(r, n, "5"), n + " keeps nothing, not even a number");
+        }
+        Check.isTrue(keeps("input", "type", "checkbox") && keeps("input", "type", "DATETIME-LOCAL"), "input types");
+        Check.isFalse(keeps("input", "type", "quillborne"), "an input type outside the list");
+        Check.isTrue(keeps("form", "method", "post") && keeps("form", "enctype", "multipart/form-data"), "form");
+        Check.isFalse(keeps("form", "enctype", "application/x-quillborne"), "enctype outside the list");
+        Check.isTrue(keeps("a", "target", "_blank") && keeps("form", "target", "_self"), "target keywords");
+        Check.isFalse(keeps("a", "target", "quillborne"), "a frame name is a name");
+        Check.isTrue(keeps("input", "required", "required") && !keeps("input", "required", "yes"), "boolean");
+        Check.isTrue(keeps("script", "type", "application/ld+json") && keeps("script", "type", "module"), "script types");
+        Check.isFalse(keeps("script", "type", "text/x-quillborne-template"), "a template type is author text");
+        Check.isTrue(keeps("meta", "name", "viewport") && !keeps("meta", "name", "quillborne"), "meta names");
+        Check.isTrue(keeps("a", "type", "application/pdf") && !keeps("a", "type", "application/x-quillborne"), "mime");
+    }
+
+    @Test
+    public void tokenListsKeepOnlyTokensOfTheirVocabulary() {
+        AttrPolicy.Rule rel = P.rule("a", "rel");
+        Check.eq("ENUMS", rel.cls().name(), "rel");
+        Check.isTrue(P.inVocabulary(rel, "noopener") && P.inVocabulary(rel, "NoReferrer"), "link types");
+        Check.isFalse(P.inVocabulary(rel, "quillborne") && P.inVocabulary(rel, "x-secret"), "other tokens");
+        AttrPolicy.Rule ac = P.rule("input", "autocomplete");
+        Check.isTrue(P.inVocabulary(ac, "email") && P.inVocabulary(ac, "cc-number") && !P.inVocabulary(ac, "section-quillborne"),
+                "autofill tokens; a section token is author text");
+        Check.isTrue(P.inVocabulary(P.rule("div", "role"), "button") && !P.inVocabulary(P.rule("div", "role"), "quillborne"),
+                "roles");
+        Check.isTrue(P.inVocabulary(P.rule("iframe", "sandbox"), "allow-scripts"), "sandbox");
+    }
+
+    @Test
+    public void coordinateListsAreShortAndSmall() {
+        Check.isTrue(keeps("area", "coords", "0,0,50,50") && keeps("area", "coords", "10, 20 30,40.5"), "coordinates");
+        Check.isFalse(keeps("area", "coords", "0,0,50,50,12345"), "a 5-digit number");
+        Check.isFalse(keeps("area", "coords", "1,2,x"), "a word");
+        Check.isFalse(keeps("area", "coords", "1.234"), "three decimals");
+        Check.isFalse(keeps("area", "coords", ("1,").repeat(40) + "1"), "more than 32 numbers");
+        Check.isFalse(keeps("area", "coords", ""), "nothing");
+    }
+
+    @Test
+    public void colourAttributesKeepOnlyColourKeywords() {
+        Check.isTrue(keeps("td", "bgcolor", "red") && keeps("body", "text", "BLACK"), "keywords");
+        Check.isFalse(keeps("td", "bgcolor", "#ff0000") || keeps("td", "bgcolor", "#abcdef"), "a hexadecimal colour can carry free digits");
+        Check.isFalse(keeps("td", "bgcolor", "quillborne"), "a word");
     }
 }

@@ -9,6 +9,7 @@
 #                                    document-properties island; the rest of Office HTML is M6-3).
 #   vocab NAME VALUE...              a vocabulary for ENUM, more lines add values.
 #   attr ELEMENTS NAME CLASS [ARG]   ELEMENTS: '*' or a comma list of element names. NAME ends in '*' for a prefix.
+#   names CLASS NAME...              the same for a class without an argument, on any element, for each NAME (M6-2).
 #
 # Classes:
 #   TEXT             a human-readable string: scrambled as text (character references decoded, scrambled, re-encoded).
@@ -19,11 +20,26 @@
 #   LANG             kept when a BCP 47 tag of the ISO 639 and 3166 lists (docsan.rules.Keep.bcp47); otherwise scrambled as text.
 #   CHARSET          kept when it is a label of a character encoding the tool reads; otherwise scrambled as text.
 #   META_CONTENT    the content of a meta element: kept when it is the Content-Type declaration of the page
-#                    (http-equiv content-type, "text/html; charset=" and a label the tool reads); any other meta content
-#                    is the later item's (M6-2): a non-empty value ends the run with exit 70.
-#   URL NAME STYLE SCRIPT DOCUMENT NAMESPACE
-#                    classes of the later items (M6-2, M6-3): a non-empty value ends the run with exit 70.
+#                    (http-equiv content-type, "text/html; charset=" and a label the tool reads); with http-equiv refresh
+#                    the delay (at most 4 digits) and the "url=" keyword are kept and the URL is rewritten; any other
+#                    meta content is text (M6-2).
+#   ENUMS VOCAB      a list of tokens separated by white space: each token in the vocabulary is kept, every other token is
+#                    scrambled as text (M6-2).
+#   NUMLIST          numbers separated by commas or white space (image-map coordinates): kept when each has at most 4
+#                    digits (and at most 2 after a point) and there are at most 32; otherwise scrambled as text (M6-2).
+#   NAME             a name another attribute, a fragment or a script may refer to (id, class, name, for, ...): scrambled as text, so the same unit maps the same way everywhere (3d) (M6-2).
+#   URL, URLS        a URL, or URLs separated by white space: a URL with a scheme, a protocol-relative one, a UNC or drive
+#                    path goes to the placeholder host, mailto: to the placeholder mailbox, a relative one stays relative
+#                    with every name scrambled, javascript: keeps its scheme and scrambles the rest, data: is the later item
+#                    M6-4's (exit 70) (UrlRewriter, 3i) (M6-2).
+#   SRCSET           an image candidate list: URLs as URL; descriptors "Nw", "Nx", "Nh" with at most 4 (2.2 for x) digits
+#                    kept, every other descriptor scrambled (M6-2).
+#   SCRIPT           script (an on* handler): scrambled as text, keywords included (3d) (M6-2).
+#   DOCUMENT         srcdoc: decoded, sanitized as an HTML document of its own, written back as an attribute value (M6-2).
+#   STYLE NAMESPACE  classes of the later item (M6-3): a non-empty value ends the run with exit 70.
 # An empty value has nothing in it: it is kept whatever the class.
+# A kept class keeps a value only from a closed list (ENUM, ENUMS, BOOL, LANG, CHARSET) or at a bounded digit count (INT,
+# MEASURE, NUMLIST); nothing an author can type freely is kept (review M6-1).
 format 1
 
 # [WHATWG] 4: the elements of HTML.
@@ -57,22 +73,17 @@ attr * title TEXT
 attr * translate ENUM yesno
 attr * hidden ENUM hidden
 attr * tabindex INT 0..9999
+
 # WAI-ARIA 1.2 states and properties (section 6.6, 6.7), the closed list of aria-* names; an aria-* name not listed is
 # an unknown attribute (exit 6). Free-text ones are scrambled; the others keep a closed-vocabulary value.
-attr * aria-activedescendant ENUM ariastate
 attr * aria-atomic ENUM ariastate
 attr * aria-autocomplete ENUM ariastate
 attr * aria-busy ENUM ariastate
 attr * aria-checked ENUM ariastate
-attr * aria-controls ENUM ariastate
 attr * aria-current ENUM ariastate
-attr * aria-describedby ENUM ariastate
-attr * aria-details ENUM ariastate
 attr * aria-disabled ENUM ariastate
 attr * aria-dropeffect ENUM ariastate
-attr * aria-errormessage ENUM ariastate
 attr * aria-expanded ENUM ariastate
-attr * aria-flowto ENUM ariastate
 attr * aria-grabbed ENUM ariastate
 attr * aria-haspopup ENUM ariastate
 attr * aria-hidden ENUM ariastate
@@ -82,7 +93,6 @@ attr * aria-modal ENUM ariastate
 attr * aria-multiline ENUM ariastate
 attr * aria-multiselectable ENUM ariastate
 attr * aria-orientation ENUM ariastate
-attr * aria-owns ENUM ariastate
 attr * aria-pressed ENUM ariastate
 attr * aria-readonly ENUM ariastate
 attr * aria-relevant ENUM ariastate
@@ -106,7 +116,6 @@ attr * aria-brailleroledescription TEXT
 attr * aria-description TEXT
 attr * aria-keyshortcuts TEXT
 attr * aria-label TEXT
-attr * aria-labelledby TEXT
 attr * aria-placeholder TEXT
 attr * aria-roledescription TEXT
 attr * aria-valuetext TEXT
@@ -116,40 +125,338 @@ attr * data-* TEXT
 attr * alt TEXT
 attr * placeholder TEXT
 
-attr p,div,h1,h2,h3,h4,h5,h6,table,tr,td,th,caption,col,colgroup,tbody,thead,tfoot,img,hr align ENUM halign
+# More vocabularies. Each is a closed list from the cited specification; a value not on it is scrambled.
+# [WHATWG] 3.2.6 global attributes.
+vocab onoff on off
+vocab tf true false
+vocab autocapitalize off none on sentences words characters
+vocab contenteditable true false plaintext-only
+vocab enterkeyhint enter done go next previous search send
+vocab inputmode none text tel url email numeric decimal search
+vocab popover auto manual hint
+vocab xmlspace default preserve
+# [WHATWG] 4.2.5 meta name: the standard metadata names (application-name, author, description, generator, keywords,
+# referrer, theme-color, color-scheme) and the two registered names Web pages most often carry (viewport, robots).
+vocab metaname application-name author description generator keywords referrer theme-color color-scheme viewport robots
+# [WHATWG] CORS settings attributes, referrer policy attributes, the "as" destinations of link, fetch priority, lazy loading,
+# image decoding, render blocking: each an enumerated attribute whose keywords the specification lists.
+vocab crossorigin anonymous use-credentials
+vocab referrerpolicy no-referrer no-referrer-when-downgrade same-origin origin strict-origin origin-when-cross-origin strict-origin-when-cross-origin unsafe-url
+vocab linkas audio document embed fetch font image object script serviceworker sharedworker style track video worker xslt
+vocab fetchpriority high low auto
+vocab loading lazy eager
+vocab decoding sync async auto
+vocab blocking render
+# [WHATWG] valid navigable target names or keywords (the target attribute): only the four keywords are kept, a name is scrambled like an id.
+vocab target _blank _self _parent _top
+# [WHATWG] 4.6.6 link types.
+vocab rel alternate author bookmark canonical dns-prefetch expect external help icon license manifest me modulepreload next nofollow noopener noreferrer opener pingback preconnect prefetch preload prerender prev privacy-policy search stylesheet tag terms-of-service shortcut
+# [WHATWG] 4.10.5 input types; 4.10.6 button types; 4.10.18 form submission (method, enctype).
+vocab inputtype button checkbox color date datetime-local email file hidden image month number password radio range reset search submit tel text time url week
+vocab buttontype button submit reset
+vocab method get post dialog
+vocab enctype application/x-www-form-urlencoded multipart/form-data text/plain
+# [WHATWG] 4.10.18.7.1 autofill field names and the other tokens of "autocomplete" (a section-* token is author text and
+# is scrambled).
+vocab autocomplete on off name honorific-prefix given-name additional-name family-name honorific-suffix nickname username new-password current-password one-time-code organization-title organization street-address address-line1 address-line2 address-line3 address-level1 address-level2 address-level3 address-level4 country country-name postal-code cc-name cc-given-name cc-additional-name cc-family-name cc-number cc-exp cc-exp-month cc-exp-year cc-csc cc-type transaction-currency transaction-amount language bday bday-day bday-month bday-year sex url photo tel tel-country-code tel-national tel-area-code tel-local tel-extension impp email webauthn shipping billing home work mobile fax pager
+vocab wrap soft hard off
+vocab shape rect circle poly default
+vocab trackkind subtitles captions descriptions chapters metadata
+vocab preload none metadata auto
+vocab controlslist nodownload nofullscreen noremoteplayback
+vocab scope row col rowgroup colgroup auto
+vocab tableframe void above below hsides lhs rhs vsides box border
+vocab tablerules none groups rows cols all
+vocab captionalign top bottom left right
+vocab sandbox allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols
+vocab yesnoauto yes no auto
+vocab listtype 1 a i
+vocab ultype disc circle square
+vocab litype 1 a i disc circle square
+vocab menutype context toolbar popup list
+vocab clear left all right none
+vocab behavior scroll slide alternate
+vocab direction left right up down
+vocab valuetype data ref object
+vocab popoveraction hide show toggle
+vocab capture user environment
+vocab shadowrootmode open closed
+vocab imgalign top middle bottom left right absmiddle baseline texttop absbottom center
+vocab legendalign left right center top bottom
+# [WHATWG] 15 (rendering), obsolete presentational colour attributes take legacy colours; only the sixteen basic colour keywords of CSS Color 4
+# 6.1 (plus orange and transparent) are kept, a hexadecimal colour is scrambled (a colour can carry free digits).
+vocab color black silver gray grey white maroon red purple fuchsia green lime olive yellow navy blue teal aqua orange transparent
+# [IANA media types, WHATWG MIME Sniffing 6] the types a page names by their registered names; others are scrambled.
+vocab mime text/html text/plain text/css text/javascript text/xml text/csv text/calendar text/vtt application/json application/ld+json application/xml application/xhtml+xml application/pdf application/zip application/gzip application/javascript application/ecmascript application/octet-stream application/rss+xml application/atom+xml application/x-www-form-urlencoded application/x-shockwave-flash application/ogg application/wasm application/manifest+json multipart/form-data image/png image/jpeg image/gif image/webp image/avif image/apng image/svg+xml image/x-icon image/vnd.microsoft.icon image/bmp image/tiff audio/mpeg audio/mp3 audio/ogg audio/wav audio/wave audio/webm audio/aac audio/flac audio/mp4 audio/x-wav video/mp4 video/webm video/ogg video/mpeg video/quicktime font/woff font/woff2 font/ttf font/otf
+# [WHATWG] 4.12.1 script type: the JavaScript MIME type essence strings of the MIME Sniffing standard 4.?, the three
+# script-like block types, and the data block types JSON-LD and JSON use.
+vocab scripttype module importmap speculationrules application/ecmascript application/javascript application/x-ecmascript application/x-javascript text/ecmascript text/javascript text/javascript1.0 text/javascript1.1 text/javascript1.2 text/javascript1.3 text/javascript1.4 text/javascript1.5 text/jscript text/livescript text/x-ecmascript text/x-javascript application/json application/ld+json
+vocab styletype text/css
+# [WAI-ARIA 1.2] 5.3 the roles; a role token not on the list (DPUB roles, an author's error) is scrambled.
+vocab role alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox complementary contentinfo definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading img insertion link list listbox listitem log main marquee math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader scrollbar search searchbox separator slider spinbutton status strong subscript superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem
+
+# [WHATWG] 3.2.6 global attributes.
+attr * accesskey TEXT
+attr * autocapitalize ENUM autocapitalize
+attr * contenteditable ENUM contenteditable
+attr * draggable ENUM tf
+attr * enterkeyhint ENUM enterkeyhint
+attr * inputmode ENUM inputmode
+attr * is TEXT
+attr * nonce TEXT
+attr * popover ENUM popover
+attr * spellcheck ENUM tf
+attr * writingsuggestions ENUM tf
+attr * role ENUMS role
+attr * xml:space ENUM xmlspace
+attr * autocorrect ENUM onoff
+attr * part NAME
+attr * exportparts NAME
+names BOOL autofocus inert itemscope
+names NAME id class slot itemref
+names TEXT itemprop
+names URL itemid
+names URLS itemtype
+
+# [WAI-ARIA 1.2] 6.7: these properties hold ids of other elements. They are names like id: scrambled, so they keep
+# pointing at the same element.
+names NAME aria-activedescendant aria-controls aria-describedby aria-details aria-errormessage aria-flowto aria-labelledby aria-owns
+
+# Event handler content attributes: [WHATWG] 8.1.8.2 (GlobalEventHandlers, WindowEventHandlers, DocumentAndElementEventHandlers)
+# plus the legacy marquee events, [UI Events] 7 (mouse, keyboard, wheel), [Pointer Events] 3, [Touch Events] 5, [CSS
+# Animations] 4.2 and [CSS Transitions] 6. The body of each is script, scrambled as text. An attribute that merely starts
+# with "on" is not one (its name would stay: names are kept).
+names SCRIPT onabort onafterprint onanimationcancel onanimationend onanimationiteration onanimationstart onauxclick onbeforeinput onbeforematch onbeforeprint onbeforetoggle onbeforeunload onblur oncancel oncanplay oncanplaythrough onchange onclick onclose oncontextlost oncontextmenu oncontextrestored oncopy oncuechange oncut ondblclick ondrag ondragend ondragenter ondragleave ondragover ondragstart ondrop ondurationchange onemptied onended onerror onfinish onfocus onfocusin onfocusout onformdata ongotpointercapture onhashchange oninput oninvalid onkeydown onkeypress onkeyup onlanguagechange onload onloadeddata onloadedmetadata onloadstart onlostpointercapture onmessage onmessageerror onmousedown onmouseenter onmouseleave onmousemove onmouseout onmouseover onmouseup onmousewheel onoffline ononline onpagehide onpagereveal onpageshow onpageswap onpaste onpause onplay onplaying onpointercancel onpointerdown onpointerenter onpointerleave onpointermove onpointerout onpointerover onpointerrawupdate onpointerup onpopstate onprogress onratechange onreadystatechange onrejectionhandled onreset onresize onscroll onscrollend onsecuritypolicyviolation onseeked onseeking onselect onselectionchange onselectstart onslotchange onstalled onstart onstorage onsubmit onsuspend ontimeupdate ontoggle ontouchcancel ontouchend ontouchmove ontouchstart ontransitioncancel ontransitionend ontransitionrun ontransitionstart onunhandledrejection onunload onvolumechange onwaiting onwheel
+
+# Text-valued attributes: a human-readable or author-typed string, scrambled. Numbers that are data (value, min, max, step,
+# size, maxlength, ...) are text too: a digit stays a digit and the count of digits stays.
+names TEXT download summary abbr axis face standby prompt version pattern label value size maxlength minlength min max step low high optimum accept accept-charset dirname allow csp integrity media sizes imagesizes color char charoff language event rev scheme property datetime
+
+# [WHATWG] 4.2 to 4.3: the document element, head, base, link, meta, style.
+attr html manifest URL
+attr head profile URL
+attr base href URL
+attr base target ENUM target
+attr link href URL
+attr link crossorigin ENUM crossorigin
+attr link rel ENUMS rel
+attr a,area,form rel ENUMS rel
+attr link,a,area hreflang LANG
+attr link imagesrcset SRCSET
+attr link as ENUM linkas
+attr link fetchpriority ENUM fetchpriority
+attr link,script,style blocking ENUMS blocking
+attr link,a,area,iframe,img,script referrerpolicy ENUM referrerpolicy
+attr link charset CHARSET
+attr link disabled BOOL
+attr meta name ENUM metaname
+attr style type ENUM styletype
+
+# [WHATWG] 4.3 to 4.5 sections, grouping content.
+attr blockquote,q,ins,del cite URL
+attr ol reversed BOOL
+attr ol start INT 0..9999
+attr ol type ENUM listtype
+attr ul type ENUM ultype
+attr li value INT 0..9999
+attr li type ENUM litype
+attr menu type ENUM menutype
+attr ol,ul,dl,dir,menu compact BOOL
+attr hr noshade BOOL
+attr hr size INT 0..9999
+attr hr color ENUM color
+attr br clear ENUM clear
+attr pre width INT 0..9999
+attr pre wrap BOOL
+
+# [WHATWG] 4.5 text-level semantics.
+attr a href URL
+attr a,area target ENUM target
+attr a ping URLS
+attr area ping URLS
+attr a,link,source,object,embed type ENUM mime
+attr a name NAME
+attr a charset CHARSET
+attr a shape ENUM shape
+attr a coords NUMLIST
+attr bdo dir ENUM dir
+
+# [WHATWG] 4.7 edits; 4.8 embedded content.
+attr img src URL
+attr img srcset SRCSET
+attr source srcset SRCSET
+attr img crossorigin ENUM crossorigin
+attr img usemap NAME
+attr img,input ismap BOOL
+attr img decoding ENUM decoding
+attr img,iframe loading ENUM loading
+attr img,source,iframe,script fetchpriority ENUM fetchpriority
+attr img longdesc URL
+attr img lowsrc URL
+attr img align ENUM imgalign
+attr img,iframe,object,embed,input,applet hspace INT 0..9999
+attr img,iframe,object,embed,input,applet vspace INT 0..9999
+attr img,iframe,embed,object name NAME
+attr img,object,input border INT 0..9999
+attr iframe src URL
+attr iframe srcdoc DOCUMENT
+attr iframe sandbox ENUMS sandbox
+attr iframe allowfullscreen BOOL
+attr iframe allowpaymentrequest BOOL
+attr iframe credentialless BOOL
+attr iframe,frame longdesc URL
+attr iframe,frame frameborder INT 0..1
+attr iframe,frame marginheight INT 0..9999
+attr iframe,frame marginwidth INT 0..9999
+attr iframe,frame scrolling ENUM yesnoauto
+attr iframe,embed,object align ENUM imgalign
+attr embed src URL
+attr embed pluginspage URL
+attr object data URL
+attr object classid URL
+attr object codebase URL
+attr object archive URLS
+attr object declare BOOL
+attr object typemustmatch BOOL
+attr object usemap NAME
+attr param name TEXT
+attr param type ENUM mime
+attr param valuetype ENUM valuetype
+attr video poster URL
+attr video,audio src URL
+attr source src URL
+attr track src URL
+attr track kind ENUM trackkind
+attr track srclang LANG
+attr track default BOOL
+attr video,audio preload ENUM preload
+attr video,audio crossorigin ENUM crossorigin
+attr video,audio controlslist ENUMS controlslist
+names BOOL autoplay controls loop muted playsinline disablepictureinpicture disableremoteplayback
+attr map name NAME
+attr area href URL
+attr area shape ENUM shape
+attr area coords NUMLIST
+attr area nohref BOOL
+attr applet code TEXT
+attr applet object TEXT
+attr applet codebase URL
+attr applet archive URLS
+attr applet name NAME
+attr applet align ENUM imgalign
+attr frame src URL
+attr frame name NAME
+attr frame noresize BOOL
+
+# [WHATWG] 4.9 tabular data.
+attr table frame ENUM tableframe
+attr table rules ENUM tablerules
+attr table,tr,td,th,thead,tbody,tfoot,col,colgroup bgcolor ENUM color
+attr table,td,th background URL
+attr caption align ENUM captionalign
+attr col,colgroup span INT 1..1000
+attr td,th headers NAME
+attr td,th scope ENUM scope
+attr td,th nowrap BOOL
+attr tr,td,th,col,colgroup,tbody,thead,tfoot char TEXT
+attr tr,td,th,col,colgroup,tbody,thead,tfoot charoff TEXT
+
+# [WHATWG] 4.10 forms.
+attr form action URL
+attr form method ENUM method
+attr form enctype ENUM enctype
+attr form,input,select,textarea,button autocomplete ENUMS autocomplete
+attr form name NAME
+attr form novalidate BOOL
+attr form target ENUM target
+attr label for NAME
+attr output for NAME
+names NAME form
+attr input,button,select,textarea,fieldset,output name NAME
+attr input,button,select,textarea,fieldset,optgroup,option disabled BOOL
+attr input,select,textarea required BOOL
+attr input,textarea readonly BOOL
+attr input,select multiple BOOL
+attr input,option checked BOOL
+attr option selected BOOL
+attr input type ENUM inputtype
+attr input src URL
+attr input list NAME
+attr input,button formaction URL
+attr input,button formenctype ENUM enctype
+attr input,button formmethod ENUM method
+attr input,button formnovalidate BOOL
+attr input,button formtarget ENUM target
+attr input,button popovertarget NAME
+attr input,button popovertargetaction ENUM popoveraction
+attr input capture ENUM capture
+attr input webkitdirectory BOOL
+attr input align ENUM imgalign
+attr input usemap NAME
+attr button type ENUM buttontype
+attr textarea wrap ENUM wrap
+attr textarea cols INT 1..9999
+attr textarea rows INT 1..9999
+attr legend align ENUM legendalign
+
+# [WHATWG] 4.11 interactive elements; 4.12 scripting (script, template, slot, canvas).
+attr details,dialog open BOOL
+attr details,slot name NAME
+attr script src URL
+attr script type ENUM scripttype
+attr script charset CHARSET
+attr script async BOOL
+attr script defer BOOL
+attr script nomodule BOOL
+attr script crossorigin ENUM crossorigin
+attr script for TEXT
+attr template shadowrootmode ENUM shadowrootmode
+names BOOL shadowrootdelegatesfocus shadowrootclonable shadowrootserializable
+
+# [WHATWG] 16 obsolete presentational attributes.
+attr body background URL
+attr body bgcolor ENUM color
+attr body text ENUM color
+attr body link ENUM color
+attr body vlink ENUM color
+attr body alink ENUM color
+attr body marginheight INT 0..9999
+attr body marginwidth INT 0..9999
+attr body topmargin INT 0..9999
+attr body leftmargin INT 0..9999
+attr body bottommargin INT 0..9999
+attr body rightmargin INT 0..9999
+attr font,basefont color ENUM color
+attr font,basefont size TEXT
+attr font,basefont face TEXT
+attr marquee behavior ENUM behavior
+attr marquee direction ENUM direction
+attr marquee scrollamount INT 0..9999
+attr marquee scrolldelay INT 0..9999
+attr marquee loop INT 0..9999
+attr marquee truespeed BOOL
+attr marquee bgcolor ENUM color
+attr frameset cols TEXT
+attr frameset rows TEXT
+attr frameset border INT 0..9999
+attr center,dir,menu,blockquote clear ENUM clear
+
+attr p,div,h1,h2,h3,h4,h5,h6,table,tr,td,th,col,colgroup,tbody,thead,tfoot,hr align ENUM halign
 attr tr,td,th,col,colgroup,tbody,thead,tfoot valign ENUM valign
 attr td,th colspan INT 1..1000
 attr td,th rowspan INT 0..9999
-attr table,img border INT 0..9999
+attr table border INT 0..9999
 attr table cellpadding MEASURE
 attr table cellspacing MEASURE
-attr table,td,th,col,img,hr width MEASURE
-attr table,td,th,tr,img height MEASURE
+attr * width MEASURE
+attr * height MEASURE
 
 attr meta charset CHARSET
 attr meta http-equiv ENUM httpequiv
 attr meta content META_CONTENT
 
-# Classes of later items. Listed so that the run ends with exit 70 (a kind not built), never with a stopgap.
-attr * class NAME
-attr * id NAME
+# Not built yet (M6-3): a non-empty value ends the run with exit 70.
 attr * style STYLE
-attr * on* SCRIPT
-attr * href URL
-attr * src URL
-attr * srcset URL
-attr * action URL
-attr * formaction URL
-attr * poster URL
-attr * cite URL
-attr * background URL
-attr * data URL
-attr * xlink:href URL
-attr * srcdoc DOCUMENT
-attr * name NAME
-attr * for NAME
-attr * headers NAME
-attr * usemap NAME
-attr * list NAME
 attr * xmlns NAMESPACE
 attr * xmlns:* NAMESPACE
+attr * xlink:href URL

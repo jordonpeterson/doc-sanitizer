@@ -46,6 +46,15 @@ public final class UrlRewriter {
 
     /** An external target, rewritten to the placeholder host (see the class comment). */
     public String external(String target) {
+        return external(target, false);
+    }
+
+    /**
+     * An external target as {@link #external(String)}; with {@code directory} a path that ends in a slash keeps it (added
+     * in M6-2: a {@code base} URL that names a folder must still be one, or the relative links under it resolve to
+     * another place).
+     */
+    public String external(String target, boolean directory) {
         String t = target.strip();
         if (t.regionMatches(true, 0, "mailto:", 0, 7)) {
             String rest = t.substring(7);
@@ -99,6 +108,9 @@ public final class UrlRewriter {
             segs.add(scramble(seg, Part.SEGMENT));
         }
         StringBuilder out = new StringBuilder(HTTPS).append(String.join("/", segs));
+        if (directory && !segs.isEmpty() && path.endsWith("/")) {
+            out.append('/');
+        }
         if (query != null) {
             out.append('?').append(scramble(query, Part.QUERY));
         }

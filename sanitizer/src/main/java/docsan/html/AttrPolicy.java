@@ -21,15 +21,34 @@ import java.util.regex.Pattern;
  *
  * <p>Default-deny: an element or attribute name the table does not list cannot be rewritten (F4 keeps names) and is
  * refused by the caller with exit 6; an attribute value of no class is never kept. The kept classes ({@code ENUM},
- * {@code BOOL}, {@code INT}, {@code MEASURE}, {@code LANG}, {@code CHARSET}) keep a value only when it passes the
- * class's own validator; anything else is scrambled as text. {@code TEXT} scrambles. The classes of later items
- * ({@link Cls#built} false) are never mapped to {@code TEXT}: the caller ends the run with exit 70.
+ * {@code BOOL}, {@code INT}, {@code MEASURE}, {@code LANG}, {@code CHARSET}, {@code NUMLIST}) keep a value only when it
+ * passes the class's own validator; anything else is scrambled as text. {@code TEXT} and {@code NAME} scramble. The
+ * classes of M6-2 ({@code URL}, {@code URLS}, {@code SRCSET}, {@code SCRIPT}, {@code DOCUMENT}, {@code ENUMS}) have
+ * their own rewriting in {@link HtmlRewriter} and {@link HtmlUrls}. The classes of later items ({@link Cls#built}
+ * false) are never mapped to {@code TEXT}: the caller ends the run with exit 70.
  */
 public final class AttrPolicy {
     /** The class of an attribute's value. */
     public enum Cls {
         TEXT(true), ENUM(true), BOOL(true), INT(true), MEASURE(true), LANG(true), CHARSET(true), META_CONTENT(true),
-        URL(false), NAME(false), STYLE(false), SCRIPT(false), DOCUMENT(false), NAMESPACE(false);
+        /** M6-2: built. */
+        URL(true), NAME(true),
+        /** M6-3. */
+        STYLE(false),
+        /** M6-2: built. */
+        SCRIPT(true), DOCUMENT(true),
+        /** M6-3. */
+        NAMESPACE(false),
+        /** M6-2: a list of tokens, each kept when in the vocabulary. */
+        ENUMS(true),
+        /** M6-2: URLs separated by white space. */
+        URLS(true),
+        /** M6-2: an image candidate list. */
+        SRCSET(true),
+        /** M6-2: numbers separated by commas or white space (image-map coordinates). */
+        NUMLIST(true),
+        /** Not an attribute class: what a {@code data:} URL ends the run with until M6-4 builds it. */
+        DATA_URI(false);
 
         private final boolean built;
 
@@ -37,7 +56,7 @@ public final class AttrPolicy {
             this.built = built;
         }
 
-        /** False for the classes the later items (M6-2, M6-3) build. */
+        /** False for the classes the later items (M6-3, M6-4) build. */
         public boolean built() {
             return built;
         }
@@ -115,6 +134,11 @@ public final class AttrPolicy {
                         }
                     }
                     case "attr" -> p.attr(w);
+                    case "names" -> {
+                        for (int i = 2; i < w.length; i++) {
+                            p.attr(new String[] {"attr", "*", w[i], w[1]});
+                        }
+                    }
                     default -> throw new IllegalStateException("attrs.rules: unknown line " + w[0]);
                 }
             }
@@ -136,7 +160,7 @@ public final class AttrPolicy {
         long min = 0;
         long max = 0;
         switch (cls) {
-            case ENUM -> {
+            case ENUM, ENUMS -> {
                 vocab = w[4];
                 if (!vocabs.containsKey(vocab)) {
                     throw new IllegalStateException("attrs.rules: no vocabulary " + vocab);
@@ -199,6 +223,7 @@ public final class AttrPolicy {
     public boolean keeps(Rule r, String name, String value) {
         return switch (r.cls()) {
             case ENUM -> vocabs.get(r.vocab()).contains(value.toLowerCase(Locale.ROOT));
+            case NUMLIST -> numbers(value);
             case BOOL -> value.equalsIgnoreCase(name);
             case INT -> !value.startsWith("+") && !value.startsWith("-") && Keep.integer(value, r.min(), r.max());
             case MEASURE -> MEASURE.matcher(value).matches();
@@ -206,6 +231,27 @@ public final class AttrPolicy {
             case CHARSET -> HtmlEncoding.knownLabel(value);
             default -> false;
         };
+    }
+
+    /** Whether {@code token} is in the vocabulary of {@code r} (an ENUMS rule), compared in lower case. */
+    public boolean inVocabulary(Rule r, String token) {
+        return vocabs.get(r.vocab()).contains(token.toLowerCase(Locale.ROOT));
+    }
+
+    private static final Pattern NUMBER = Pattern.compile("[0-9]{1,4}(?:\\.[0-9]{1,2})?");
+
+    /** Numbers of at most 4 digits (2 after a point) separated by commas or white space, at most 32 of them (16 points of a polygon). */
+    private static boolean numbers(String value) {
+        String[] items = value.strip().split("[,\\s]+");
+        if (items.length > 32) {
+            return false;
+        }
+        for (String i : items) {
+            if (!NUMBER.matcher(i).matches()) {
+                return false;
+            }
+        }
+        return items.length > 0;
     }
 
     /** The content of {@code meta http-equiv=content-type}: kept when it is {@code text/html; charset=LABEL}. */

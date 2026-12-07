@@ -4,31 +4,6 @@
  "entries": [
   {
    "check": "*",
-   "fixture": "html/H02-title-meta.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H03-attributes.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H04-url-attributes.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H06-script.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H07-json-ld.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "html/H08-style.html",
    "location": "*"
   },
@@ -49,22 +24,7 @@
   },
   {
    "check": "*",
-   "fixture": "html/H12-forms.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "html/H13-office-html.htm",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H17-head-links.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H18-iframe-srcdoc.html",
    "location": "*"
   },
   {
