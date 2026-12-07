@@ -3,9 +3,9 @@ format 1
 # lives in a part of its own, or is named by another part. ECMA-376 Part 1, 20.1.2.2.17 graphicData admits any element
 # (xsd:any); these are the ones whose graphicData/@uri dml.rules lists and whose markup is only a reference. Loaded
 # with dml.rules and vml.rules by every handler of a part that can hold drawings (docsan.ooxml.common.DrawingRules),
-# so a chart, a chartex chart, a slicer or a timeline placed in a worksheet drawing, a Word document or a slide is
-# known where it stands. The parts they point at are claimed by docsan.ooxml.common.ChartParts and
-# docsan.ooxml.sml.SmlParts. Nothing here is taken from the gate's allowlist or written for a fixture.
+# so a chart, a chartex chart, a slicer, a timeline or (M5-3) a diagram placed in a worksheet drawing, a Word document
+# or a slide is known where it stands. The parts they point at are claimed by docsan.ooxml.common.ChartParts,
+# docsan.ooxml.common.DiagramParts (M5-3) and docsan.ooxml.sml.SmlParts. Nothing here is taken from the gate's allowlist or written for a fixture.
 
 ns a http://schemas.openxmlformats.org/drawingml/2006/main
 ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
@@ -13,6 +13,7 @@ ns c http://schemas.openxmlformats.org/drawingml/2006/chart
 ns cx http://schemas.microsoft.com/office/drawing/2014/chartex
 ns sle http://schemas.microsoft.com/office/drawing/2010/slicer
 ns tsle http://schemas.microsoft.com/office/drawing/2012/timeslicer
+ns dgm http://schemas.openxmlformats.org/drawingml/2006/diagram
 
 # c:chart (c:CT_RelId; dml-chart.xsd, the global element c:chart): the chart part, by relationship
 element a:graphicData/c:chart
@@ -31,3 +32,11 @@ attr a:graphicData/sle:slicer name NAME slicer   # xsd:string: the name of an x1
 # worksheet drawing, named by the timeline's name in the timelines part (x15:timeline/@name, slicer.rules)
 element a:graphicData/tsle:timeslicer
 attr a:graphicData/tsle:timeslicer name NAME timeline   # xsd:string: the name of an x15:timeline of the sheet
+
+# dgm:relIds (dgm:CT_RelIds; dml-diagram.xsd, the global element dgm:relIds; work item M5-3): a diagram, by its four
+# parts' relationships (data model, layout, quick style, colours)
+element a:graphicData/dgm:relIds
+attr a:graphicData/dgm:relIds r:dm KEEP_REF rel   # r:ST_RelationshipId (the attribute r:dm)
+attr a:graphicData/dgm:relIds r:lo KEEP_REF rel   # r:ST_RelationshipId (the attribute r:lo)
+attr a:graphicData/dgm:relIds r:qs KEEP_REF rel   # r:ST_RelationshipId (the attribute r:qs)
+attr a:graphicData/dgm:relIds r:cs KEEP_REF rel   # r:ST_RelationshipId (the attribute r:cs)

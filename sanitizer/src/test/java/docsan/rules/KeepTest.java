@@ -33,6 +33,23 @@ public class KeepTest {
         Check.isFalse(Keep.integer("5", null, 10L) || Keep.integer("5", 0L, null), "both bounds required");
     }
 
+    /** Review M5-3-a F1: a short number has at most 6 integer, 6 fraction and 6 significant digits; a list, 64 items. */
+    @Test
+    public void shortNumbersAndShortLists() {
+        check("short number", Keep::shortNumber,
+                new String[] {"0", "5", "-3", "+7", "0.6", ".5", "12345", "123456", "100000", "-654321", "0.123456",
+                        "1234.56", "0.001234", "12.5%", "100%", "000042"},
+                new String[] {"", "-", ".", "1234567", "123456.5", "1234.567", "0.1234567", "482917365", "-482917365",
+                        "482917365.5", "12345678901", "1e3", "4.8e8", "NaN", "INF", "1 2", "12pt", "0x10"});
+        StringBuilder b = new StringBuilder();
+        for (int i = 1; i <= 64; i++) {
+            b.append(i > 1 ? " " : "").append(i);
+        }
+        Check.isTrue(Keep.integers(b.toString(), 0L, 99999L), "64 items kept");
+        Check.isFalse(Keep.integers(b + " 65", 0L, 99999L), "65 items: scrambled");
+        Check.isFalse(Keep.integers("1 482917365", 0L, 99999L), "an item beyond the range");
+    }
+
     @Test
     public void measures() {
         check("measure", Keep::measure,

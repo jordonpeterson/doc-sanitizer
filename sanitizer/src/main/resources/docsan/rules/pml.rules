@@ -608,7 +608,7 @@ attr p:fltVal val KEEP_MEASURE   # xsd:float
 
 # p:font: a:CT_TextFont
 element p:font
-attr p:font typeface KEEP_FONT   # a:ST_TextTypeface
+attr p:font typeface TEXT   # a:ST_TextTypeface; p:font occurs only in an embedded-font entry (Part 1, 19.2.1, the embeddedFont element), whose font is one the author chose to ship with the deck, so its name is content (M5-3; the font part itself is refused, D4)
 attr p:font panose IDENT hex   # s:ST_Panose
 attr p:font pitchFamily KEEP_ENUM pml.a.ST_PitchFamily   # a:ST_PitchFamily
 attr p:font charset KEEP_INT -128..127   # xsd:byte

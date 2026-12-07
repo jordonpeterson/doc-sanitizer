@@ -337,4 +337,64 @@ public class ValueRewriterTest {
             Check.isFalse(out.equals(bad), "not of the shape, scrambled as text: " + bad);
         }
     }
+
+    /**
+     * M5-3, the rule-file forms DrawingML diagrams need: {@code KEEP_INT MIN..MAX list} (dgm:ST_Ints),
+     * {@code KEEP_MEASURE VOCAB} (dgm:ST_ParameterVal, xsd:double's special values) and {@code IDENT model}
+     * (dgm:ST_ModelId: a GUID or an xsd:int).
+     */
+    @Test
+    public void diagramForms() throws Exception {
+        ScrambleEngine e = engine("dgm", "Quillborne");
+        KeptTokens kept = new KeptTokens();
+        ValueRewriter v = new ValueRewriter(e, kept);
+        Rule ints = rule("KEEP_INT -2147483648..2147483647 list");
+        Check.isTrue(ints.list(), "a list");
+        for (String ok : List.of("1", "-1 2  3", " 0\t7 ")) {
+            Check.eq(ok, v.rewrite(ints, ok, NONE), "kept: " + ok);
+        }
+        for (String bad : List.of("1 x", "2147483648", "1,2", "1.5")) {
+            Check.isFalse(bad.equals(v.rewrite(ints, bad, NONE)), "not a list of xsd:int, scrambled: " + bad);
+        }
+        Rule unsigned = rule("KEEP_INT 0..4294967295 list");
+        Check.isFalse("-1".equals(v.rewrite(unsigned, "-1", NONE)), "out of the range");
+        Rule measure = rule("KEEP_MEASURE v");
+        for (String ok : List.of("left", "center", "0.25", "-3", "65")) {
+            Check.eq(ok, v.rewrite(measure, ok, NONE), "a word of the vocabulary or a measure: " + ok);
+        }
+        for (String bad : List.of("Quillborne", "Left", "left center")) {
+            Check.isFalse(bad.equals(v.rewrite(measure, bad, NONE)), "anything else scrambled: " + bad);
+        }
+        Check.isFalse("left".equals(v.rewrite(rule("KEEP_MEASURE"), "left", NONE)), "no vocabulary, no word");
+        Rule shortOnes = rule("KEEP_MEASURE short v");   // review M5-3-a F1
+        for (String ok : List.of("left", "0.25", "-3", "123456", "65")) {
+            Check.eq(ok, v.rewrite(shortOnes, ok, NONE), "a word, or a number of at most 6 significant digits: " + ok);
+        }
+        for (String bad : List.of("482917365", "-482917365", "1234567", "482917365.5")) {
+            String out = v.rewrite(shortOnes, bad, NONE);
+            Check.isFalse(bad.equals(out), "a longer number is scrambled: " + bad);
+            Check.eq(bad.length(), out.length(), "digit by digit: " + bad);
+        }
+        Check.eq(1L, v.rewrite(rule("KEEP_INT 0..99999 list"), "1 2", NONE).length() > 0 ? 1L : 0L, "a list");
+        for (String bad : List.of("482917365", "1 2 482917365", "-1")) {
+            Check.isFalse(bad.equals(v.rewrite(rule("KEEP_INT 0..99999 list"), bad, NONE)), "scrambled: " + bad);
+        }
+        Rule model = rule("IDENT model");
+        String guid = "{6F9619FF-8B86-4011-B42D-00C04FC964FF}";
+        String g = v.rewrite(model, guid, NONE);
+        Check.isTrue(g.matches("\\{[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-B[0-9A-F]{3}-[0-9A-F]{12}}") && !g.equals(guid),
+                "a GUID regenerated as a GUID: " + g);
+        Check.eq(e.ident(docsan.scramble.Idents.Shape.GUID, guid), g, "as the same GUID under IDENT guid");
+        for (String id : List.of("7341298", "-12", "2147483647", "5")) {
+            String out = v.rewrite(model, id, NONE);
+            Check.isTrue(out.matches("-?[0-9]+") && out.length() == id.length() && !out.equals(id)
+                    && Long.parseLong(out) >= Integer.MIN_VALUE && Long.parseLong(out) <= Integer.MAX_VALUE,
+                    "an int regenerated as an xsd:int: " + id + " -> " + out);
+            Check.eq(out, v.rewrite(model, id, NONE), "the same every time");
+        }
+        Check.eq("0", v.rewrite(model, "0", NONE), "a lone zero has no other form");
+        for (String bad : List.of("2147483648", "Quillborne", "{1234}")) {
+            Check.isFalse(bad.equals(v.rewrite(model, bad, NONE)), "neither a GUID nor an xsd:int, scrambled: " + bad);
+        }
+    }
 }

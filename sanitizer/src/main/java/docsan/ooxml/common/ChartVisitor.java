@@ -32,7 +32,9 @@ import java.util.regex.Pattern;
  *       and exponent kept, as a number cell is), or, when the point's format code ({@code c:pt/@formatCode}) or else
  *       the cache's ({@code c:formatCode}) shows a date or a time ({@link NumberFormats#dateCode}), a serial date
  *       shifted as the workbook's date cells are: in the workbook's date system in a workbook, else in the chart's
- *       ({@code c:date1904}, 21.2.2.38). A chartex point of a numeric dimension ({@code cx:numDim/cx:lvl/cx:pt}) the
+ *       ({@code c:date1904}, 21.2.2.38); a whole-day serial written with a fraction of zeros ({@code 45352.0}, as
+ *       python-pptx writes a date cell's {@code 45352}) moves by whole days and is written back with {@code .0} (M5-3, review
+ *       M5-3-a F2), so it still equals the cell. A chartex point of a numeric dimension ({@code cx:numDim/cx:lvl/cx:pt}) the
  *       same, by its level's format code. A numeric point that is an error value a cell keeps
  *       ({@code FormulaRewriter.ERRORS}, as {@code #N/A}) is kept, as the error cell it copies is. Every other cached
  *       point is text, as the string cell it copies;</li>
@@ -105,6 +107,8 @@ final class ChartVisitor extends RuleVisitor {
 
     static final Rule NUMBER = Rule.of(Kind.NUMBER_DATA);
     static final Rule DATE_1900 = date(DateShift.Form.SERIAL_1900, "serial1900");
+    /** A whole-day serial date written with a fraction of zeros (added in M5-3). */
+    private static final java.util.regex.Pattern WHOLE_DAY = java.util.regex.Pattern.compile("[0-9]+\\.0+");
     static final Rule DATE_1904 = date(DateShift.Form.SERIAL_1904, "serial1904");
     static final Rule PIVOT = Rule.of(Kind.TEXT);
     static final Rule AUTO_VALUE = new Rule(Kind.KEEP_ENUM, Set.of("auto"), false, null, null, null, null, null, null,
@@ -342,6 +346,13 @@ final class ChartVisitor extends RuleVisitor {
                 && docsan.ooxml.sml.formula.FormulaRewriter.ERRORS.contains(value) && !values.engine().denied(value)) {
             kept.keep(value, Kind.KEEP_ENUM.name());   // an error value cached from an error cell, kept as the cell keeps it
             return value;
+        }
+        if ((r == DATE_1900 || r == DATE_1904) && WHOLE_DAY.matcher(value).matches()) {
+            // M5-3: a whole-day serial written with a zero fraction ("45352.0", as python-pptx and python-docx cache a
+            // date cell's "45352") moves by whole days, as the cell it copies does; the zeros are written as ".0", so a
+            // long run of them is never copied (review M5-3-a F2: seven zeros are a number token)
+            int dot = value.indexOf('.');
+            return super.rewrite(r, value.substring(0, dot), scope) + ".0";
         }
         if (r.args().isEmpty()) {
             switch (r.kind()) {

@@ -253,3 +253,13 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - **Manager decision:** `p:custShow/@id` and the `customshow?id=` parameter are kept as structural integers (sequential indexes PowerPoint writes; same class as `sldId`, gate-issues/020), so custom-show links keep working. A planted 9-digit custom-show id survives.
 - Assumed: moniker element names partly from memory (schema types them `xsd:any`), fail closed; `providerId` keeps only `None` and `AD`; tags scrambled as text (no spec vocabulary); modern comment part names scrambled.
 - Not done: PowerPoint 2013+ legacy comments (`p15:threadingInfo`, `presenceInfo`) and `p14:creationId` exit 6 (H-1; `p14:creationId/@val` must use `IDENT uint32` so anchors keep matching); embedded audio/video refused (D4); LibreOffice does not import modern comments, so they are checked only by unit tests.
+
+### M5-3 Charts, SmartArt, fonts, media (no fixture) — `f9a87cc`
+
+- Fixtures: none (P05, P06, P16 show `----`). pptx 14/14 with an empty baseline. Baseline expected 26, actual 26.
+- Check: `gradlew test` 706/0; `make verify` passes. Reviews: no leak of text. Leak review found 9-digit numbers kept in about 40 diagram attributes and a chart date cache with 7+ zeros that tripped the self-check (exit 7, fails closed); both fixed in 1 round. Structure review: no finding (35 refusal probes exit 6, no output, ids stay linked, LibreOffice renders SmartArt and charts).
+- Built here: `DiagramParts` (SmartArt data, layout, style, colours, drawing; pptx, docx, xlsx; `diagram.rules` from the diagram schema); `EmbeddedMedia` (audio and video refused, exit 6 E0615, D4); `Idents.Shape.MODEL`; `Keep.integers`, `Keep.shortNumber`; rule forms `KEEP_INT MIN..MAX list`, `KEEP_MEASURE short`, `IDENT model`. No frozen signature changed. Chart caches of whole-day dates shift by whole days.
+- **Manager decision:** diagram numbers are kept only within narrow ranges (0..99999; lists of at most 64; measure-like values up to 6 significant digits; angles and custom sizes up to 8 digits). Remaining kept numbers are in gate-issues/023.
+- Extension markup admitted: `dsp:dataModelExt` only at `dgm:dataModel/dgm:extLst/a:ext` under the 2008 diagram URI, once.
+- Assumed: `dsp:` drawing-part element names from memory of [MS-ODRAWXML] (fail closed); `presId` treated as text.
+- Not done: real PowerPoint and LibreOffice SmartArt slides still exit 6 on `p14:modId` on the graphic frame (H-1; would need `p:ext/p14:modId` as `IDENT uint32`); `dgm14:cNvPr` and `dsp:grpSp` exit 6; no rule checks a part's root element (same as M5-2).

@@ -1,9 +1,11 @@
 package docsan.opc;
 
 import docsan.ooxml.common.ChartParts;
+import docsan.ooxml.common.DiagramParts;
 import docsan.ooxml.common.DocumentProperties;
 import docsan.ooxml.common.DrawingParts;
 import docsan.ooxml.common.EmbeddedFonts;
+import docsan.ooxml.common.EmbeddedMedia;
 import docsan.ooxml.common.ImagePart;
 import docsan.ooxml.common.PrinterSettings;
 import docsan.ooxml.pml.PmlParts;
@@ -34,12 +36,14 @@ public final class PartRegistry {
      * external links, connections and query tables (M4-4); chart parts (chart, user shapes, chart style and colour
      * style, chartex), chartsheets, slicers, slicer caches, timelines and timeline caches (M4-5); the PresentationML presentation, slides,
      * layouts, masters, notes slides and masters, handout master, presentation and view properties, table styles and
-     * slide synchronization data (M5-1). Every other part is unclaimed (exit 6).
+     * slide synchronization data (M5-1); the refusal of embedded audio and video, and the diagram (SmartArt) data,
+     * layout, style, colours and drawing parts (M5-3). Every other part is unclaimed (exit 6).
      */
     public static PartRegistry standard() {
-        return new PartRegistry(List.of(new RemovalHandler(), new EmbeddedFonts(), new NestedPackageHandler(),
+        return new PartRegistry(List.of(new RemovalHandler(), new EmbeddedFonts(), new EmbeddedMedia(),
+                new NestedPackageHandler(),
                 new ImagePart(), new PrinterSettings(), new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom(),
-                new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing(), new ChartParts(),
+                new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing(), new ChartParts(), new DiagramParts(),
                 new WmlParts(), new SmlParts(), new PmlParts()));
     }
 

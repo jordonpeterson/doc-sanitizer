@@ -24,7 +24,7 @@ Run only a milestone's fixtures with the command shown; add `--no-render --no-de
       Green: every `xlsx/X*`, then `xlsx/all.xlsx`.
       `python3 -m gate run --format xlsx`
 
-- [ ] **M5. pptx.** Slides, layouts and masters, notes, comments, tags, sections, media, embedded workbooks.
+- [x] **M5. pptx.** Slides, layouts and masters, notes, comments, tags, sections, media, embedded workbooks.
       Green: every `pptx/P*`, then `pptx/all.pptx`.
       `python3 -m gate run --format pptx`
 

@@ -59,6 +59,29 @@ public final class Keep {
         return (min == null || n >= min) && (max == null || n <= max);
     }
 
+    /** The most items a kept list of integers holds (review M5-3-a F1); a longer list is scrambled. */
+    static final int MAX_LIST = 64;
+
+    /**
+     * A whitespace-separated list of integers, at most {@link #MAX_LIST} of them, each within {@code min..max} (added in M5-3, for the list types of
+     * DrawingML diagrams: {@code dgm:ST_Ints}, {@code dgm:ST_UnsignedInts}). Not blank.
+     */
+    public static boolean integers(String v, Long min, Long max) {
+        if (v.isBlank()) {
+            return false;
+        }
+        String[] items = v.strip().split("[ \t\n\r]+");
+        if (items.length > MAX_LIST) {
+            return false;   // review M5-3-a F1: a list is never a column of numbers
+        }
+        for (String s : items) {
+            if (!integer(s, min, max)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * A measure: a decimal number, then optionally a unit, with as many digits as the unit's values need and no more
      * (review M3-3-a finding 5: a kept measure must not be able to carry a long number).
@@ -128,7 +151,31 @@ public final class Keep {
         }
     }
 
-    private static final Pattern WIDTH = Pattern.compile("(\\d{1,3})(?:\\.(\\d{1,10}))?");
+    private static final Pattern SHORT_NUMBER = Pattern.compile("[+-]?(\\d*)(?:\\.(\\d*))?%?");
+
+    /**
+     * A short number (added in M5-3, review M5-3-a F1; rule argument {@code short} of {@code KEEP_MEASURE}): the
+     * value of a slot whose schema type is an unbounded {@code xsd:double} or {@code xsd:int} that holds a layout
+     * number (a constraint, a factor, a rotation, a parameter). A sign, digits, an optional fraction and an optional
+     * {@code %}, no exponent; at most 6 integer digits, at most 6 fraction digits and at most 6 significant digits
+     * (from the first non-zero digit to the last non-zero one), so no run of seven digits or more survives and what
+     * does survive is a number a layout has, not one an author chose.
+     */
+    public static boolean shortNumber(String v) {
+        Matcher m = SHORT_NUMBER.matcher(v);
+        if (!m.matches()) {
+            return false;
+        }
+        String in = m.group(1);
+        String frac = m.group(2) == null ? "" : m.group(2);
+        if (in.isEmpty() && frac.isEmpty() || in.length() > 6 || frac.length() > 6) {
+            return false;
+        }
+        String digits = (in + frac).replaceFirst("^0+", "").replaceFirst("0+$", "");
+        return digits.length() <= 6;
+    }
+
+    private static final Pattern WIDTH =Pattern.compile("(\\d{1,3})(?:\\.(\\d{1,10}))?");
 
     /**
      * A SpreadsheetML column width in characters (added in M4-1, review M4-1-b finding 1; rule argument

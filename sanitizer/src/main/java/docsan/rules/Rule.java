@@ -12,9 +12,11 @@ import java.util.Set;
  * a kind does not use are null. Immutable.
  *
  * @param kind       the kind
- * @param vocabulary {@code KEEP_ENUM}: the values kept; {@code KEEP_INT} (added in M5-1): words kept beside the range
+ * @param vocabulary {@code KEEP_ENUM}: the values kept; {@code KEEP_INT} (added in M5-1) and {@code KEEP_MEASURE}
+ *                   (added in M5-3): words kept beside the numbers
  * @param list       {@code KEEP_ENUM}: the value is a whitespace-separated list of vocabulary values; {@code IDENT}
- *                   (added in M5-2): a whitespace-separated list of identifiers of the shape
+ *                   (added in M5-2): a whitespace-separated list of identifiers of the shape; {@code KEEP_INT}
+ *                   (added in M5-3): a whitespace-separated list of integers within the range
  * @param min        {@code KEEP_INT}: the smallest value kept, or null
  * @param max        {@code KEEP_INT}: the largest value kept, or null
  * @param shape      {@code IDENT}: the identifier's shape

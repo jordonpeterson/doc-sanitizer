@@ -316,6 +316,14 @@ public class RuleVisitor implements XmlVisitor {
         policy.warnings().accept(code);
     }
 
+    /**
+     * Added in M5-3 (review M5-3-b note 1): the refusal of an element a handler admits only in one place (exit 6,
+     * {@code MARKUP_FOREIGN_NAME}), for a handler that checks the whole path where the rules' one-level parent cannot.
+     */
+    protected final SanitizeException misplaced() {
+        return foreign(ELEMENT);
+    }
+
     private SanitizeException foreign(int what) {
         return new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_FOREIGN_NAME, policy.partIndex(), what);
     }

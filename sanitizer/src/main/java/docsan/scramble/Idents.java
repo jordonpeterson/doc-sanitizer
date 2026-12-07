@@ -47,7 +47,15 @@ public final class Idents {
          * count kept, a leading zero stays, and the result is within 0..4294967295. Anything else is not of this
          * shape.
          */
-        UINT32
+        UINT32,
+        /**
+         * Added in M5-3: a DrawingML diagram model id ({@code dgm:ST_ModelId}, the union of {@code xsd:int} and
+         * {@code s:ST_Guid}, ECMA-376 Part 4, dml-diagram.xsd): a value that is a GUID is regenerated as {@link #GUID},
+         * one that is a signed 32-bit integer as {@link #INT32}, so the same id maps alike in a diagram's data and
+         * drawing parts and stays a value of the type. Never drawn as itself: {@code docsan.rules.ValueRewriter}
+         * dispatches to the member shape; anything else is not of this shape.
+         */
+        MODEL
     }
 
     private static final Pattern HEX31_FORM = Pattern.compile("[0-9A-Fa-f]{8}");
@@ -65,8 +73,21 @@ public final class Idents {
             case HEX31 -> HEX31_FORM.matcher(v).matches();
             case INT32 -> INT32_FORM.matcher(v).matches();
             case UINT32 -> UINT32_FORM.matcher(v).matches() && Long.parseLong(v) <= 0xFFFFFFFFL;
+            case MODEL -> GUID.matcher(v).matches() || INT32_FORM.matcher(v).matches() && inBounds(Shape.INT32, v);
             default -> true;
         };
+    }
+
+    /**
+     * The shape a value of {@code shape} is drawn in (added in M5-3): the member shape of {@link Shape#MODEL} the value
+     * has ({@link Shape#GUID} or {@link Shape#INT32}; call only for a value of the shape's {@link #form}), else the
+     * shape itself.
+     */
+    public static Shape drawn(Shape shape, String v) {
+        if (shape == Shape.MODEL) {
+            return GUID.matcher(v).matches() ? Shape.GUID : Shape.INT32;
+        }
+        return shape;
     }
 
     /** Whether a regenerated {@code v} (case-folded) is within the bounds of {@code shape}. */
