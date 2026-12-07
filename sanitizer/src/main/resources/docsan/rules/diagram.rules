@@ -1,0 +1,522 @@
+format 1
+# Diagram (SmartArt) rules (PLAN.md 3i, 4 pptx P06; work item M5-3): the parts of a DrawingML diagram, wherever it
+# lives (a slide, a Word document, a worksheet drawing): the data model (dgm:dataModel, ECMA-376 Part 1, 21.4), the
+# layout, style and colour definitions (dgm:layoutDef, dgm:styleDef, dgm:colorsDef) and the drawing part PowerPoint
+# caches the laid-out shapes in (dsp:drawing, [MS-ODRAWXML]). Loaded with the shared DrawingML and VML tables by
+# docsan.ooxml.common.DiagramParts. The reference a:graphicData holds (dgm:relIds) is in graphic.rules.
+#
+# Source. Elements, attributes and value types of dgm: are those of the transitional schema file dml-diagram.xsd of
+# ISO/IEC 29500-4:2016 (ECMA-376 Part 4, 5th edition), with dml-main.xsd for the DrawingML types it reuses: every
+# element declared in the namespace, and every attribute of its type, has a rule, generated from the schema files and
+# reviewed by hand; the comment after each rule names the schema type that justifies it. Elements are declared by name
+# with the union of their types' attributes (title, desc, cat and styleLbl have one type per definition kind, with the
+# same attributes). The drawing part's dsp: elements and the one Office extension element admitted here
+# (dsp:dataModelExt) are written from [MS-ODRAWXML] from memory, not from schema files: they fail closed.
+#
+# What is content. The text of every point (dgm:pt/dgm:t, a:t) and of the cached drawing (dsp:txBody, a:t) is text,
+# so the same string maps alike in both. A definition's own words are text too: titles and descriptions
+# (title/@val, desc/@val), uniqueIds and the ids that name them (loTypeId, qsTypeId, csTypeId, defStyle, presId),
+# category names (cat/@type, loCatId, qsCatId, csCatId), the names of layout nodes, iterators, choices and style labels
+# and every reference to them (presName, forName, refForName, ref, moveWith, styleLbl, presStyleLbl), placeholder text
+# (phldrT). Each is xsd:string or xsd:anyURI in the schema, so none has a vocabulary to keep; all are scrambled by the
+# run's engine, so a name and each reference to it still match. Kept: only what the schema gives a closed vocabulary
+# (algorithm, parameter, constraint, rule, function, operator, axis, element, variable and shape types; directions,
+# alignments and the other enumerations), booleans, integers in their type's range, and layout numbers (xsd:double:
+# constraint and rule values, factors, rotations, adjust values; dgm:ST_PrSetCustVal) as KEEP_MEASURE, with the three
+# special xsd:double values; a parameter value (dgm:ST_ParameterVal, whose union includes xsd:string) is kept when it is
+# one of its member enumerations' words, a boolean or a number, and scrambled otherwise; a function value
+# (dgm:ST_FunctionValue) likewise. Model ids (dgm:ST_ModelId: xsd:int or s:ST_Guid; modelId, cxnId, srcId, destId,
+# parTransId, sibTransId, presAssocID, and dsp:sp/@modelId) are IDENT model: a GUID regenerated as a GUID, an int as a
+# signed 32-bit int, the same id the same in the data and drawing parts, so the diagram stays linked. minVer, the
+# namespace URI of the schema version a part needs, is KEEP_NS uri. A value that fails its kind's check is scrambled as
+# text, never kept (PLAN.md 2.7). Nothing here is taken from the gate's allowlist or written for a fixture.
+
+ns a http://schemas.openxmlformats.org/drawingml/2006/main
+ns r http://schemas.openxmlformats.org/officeDocument/2006/relationships
+ns dgm http://schemas.openxmlformats.org/drawingml/2006/diagram
+ns dsp http://schemas.microsoft.com/office/drawing/2008/diagram
+
+# ---- vocabularies (generated from dml-diagram.xsd) -------------------------------------------------------------------
+# a:ST_BlackWhiteMode
+vocab diagram.a.ST_BlackWhiteMode clr auto gray ltGray invGray grayWhite blackGray blackWhite black white hidden
+# a:ST_PresetMaterialType
+vocab diagram.a.ST_PresetMaterialType legacyMatte legacyPlastic legacyMetal legacyWireframe matte plastic metal warmMatte translucentPowder powder dkEdge softEdge clear flat softmetal
+# xsd:boolean (the items of dgm:ST_Booleans)
+vocab diagram.boolean true false 1 0
+# dgm:ST_AlgorithmType
+vocab diagram.dgm.ST_AlgorithmType composite conn cycle hierChild hierRoot pyra lin sp tx snake
+# dgm:ST_AnimLvlStr
+vocab diagram.dgm.ST_AnimLvlStr none lvl ctr
+# dgm:ST_AnimOneStr
+vocab diagram.dgm.ST_AnimOneStr none one branch
+# dgm:ST_AxisType
+vocab diagram.dgm.ST_AxisType self ch des desOrSelf par ancst ancstOrSelf followSib precedSib follow preced root none
+# dgm:ST_BoolOperator
+vocab diagram.dgm.ST_BoolOperator none equ gte lte
+# dgm:ST_ChildOrderType
+vocab diagram.dgm.ST_ChildOrderType b t
+# dgm:ST_ClrAppMethod
+vocab diagram.dgm.ST_ClrAppMethod span cycle repeat
+# dgm:ST_ConstraintRelationship
+vocab diagram.dgm.ST_ConstraintRelationship self ch des
+# dgm:ST_ConstraintType
+vocab diagram.dgm.ST_ConstraintType none alignOff begMarg bendDist begPad b bMarg bOff ctrX ctrXOff ctrY ctrYOff connDist diam endMarg endPad h hArH hOff l lMarg lOff r rMarg rOff primFontSz pyraAcctRatio secFontSz sibSp secSibSp sp stemThick t tMarg tOff userA userB userC userD userE userF userG userH userI userJ userK userL userM userN userO userP userQ userR userS userT userU userV userW userX userY userZ w wArH wOff
+# dgm:ST_CxnType
+vocab diagram.dgm.ST_CxnType parOf presOf presParOf unknownRelationship
+# dgm:ST_Direction
+vocab diagram.dgm.ST_Direction norm rev
+# dgm:ST_ElementType
+vocab diagram.dgm.ST_ElementType all doc node norm nonNorm asst nonAsst parTrans pres sibTrans
+# dgm:ST_FunctionOperator
+vocab diagram.dgm.ST_FunctionOperator equ neq gt lt gte lte
+# dgm:ST_FunctionType
+vocab diagram.dgm.ST_FunctionType cnt pos revPos posEven posOdd var depth maxDepth
+# dgm:ST_FunctionValue: xsd:boolean's words and every enumerated value of its member types
+vocab diagram.dgm.ST_FunctionValue norm rev l r hang std init none one branch lvl ctr exact rel true false
+# dgm:ST_HierBranchStyle
+vocab diagram.dgm.ST_HierBranchStyle l r hang std init
+# dgm:ST_HueDir
+vocab diagram.dgm.ST_HueDir cw ccw
+# dgm:ST_LayoutShapeType: a:ST_ShapeType and dgm:ST_OutputShapeType
+vocab diagram.dgm.ST_LayoutShapeType line lineInv triangle rtTriangle rect diamond parallelogram trapezoid nonIsoscelesTrapezoid pentagon hexagon heptagon octagon decagon dodecagon star4 star5 star6 star7 star8 star10 star12 star16 star24 star32 roundRect round1Rect round2SameRect round2DiagRect snipRoundRect snip1Rect snip2SameRect snip2DiagRect plaque ellipse teardrop homePlate chevron pieWedge pie blockArc donut noSmoking rightArrow leftArrow upArrow downArrow stripedRightArrow notchedRightArrow bentUpArrow leftRightArrow upDownArrow leftUpArrow leftRightUpArrow quadArrow leftArrowCallout rightArrowCallout upArrowCallout downArrowCallout leftRightArrowCallout upDownArrowCallout quadArrowCallout bentArrow uturnArrow circularArrow leftCircularArrow leftRightCircularArrow curvedRightArrow curvedLeftArrow curvedUpArrow curvedDownArrow swooshArrow cube can lightningBolt heart sun moon smileyFace irregularSeal1 irregularSeal2 foldedCorner bevel frame halfFrame corner diagStripe chord arc leftBracket rightBracket leftBrace rightBrace bracketPair bracePair straightConnector1 bentConnector2 bentConnector3 bentConnector4 bentConnector5 curvedConnector2 curvedConnector3 curvedConnector4 curvedConnector5 callout1 callout2 callout3 accentCallout1 accentCallout2 accentCallout3 borderCallout1 borderCallout2 borderCallout3 accentBorderCallout1 accentBorderCallout2 accentBorderCallout3 wedgeRectCallout wedgeRoundRectCallout wedgeEllipseCallout cloudCallout cloud ribbon ribbon2 ellipseRibbon ellipseRibbon2 leftRightRibbon verticalScroll horizontalScroll wave doubleWave plus flowChartProcess flowChartDecision flowChartInputOutput flowChartPredefinedProcess flowChartInternalStorage flowChartDocument flowChartMultidocument flowChartTerminator flowChartPreparation flowChartManualInput flowChartManualOperation flowChartConnector flowChartPunchedCard flowChartPunchedTape flowChartSummingJunction flowChartOr flowChartCollate flowChartSort flowChartExtract flowChartMerge flowChartOfflineStorage flowChartOnlineStorage flowChartMagneticTape flowChartMagneticDisk flowChartMagneticDrum flowChartDisplay flowChartDelay flowChartAlternateProcess flowChartOffpageConnector actionButtonBlank actionButtonHome actionButtonHelp actionButtonInformation actionButtonForwardNext actionButtonBackPrevious actionButtonEnd actionButtonBeginning actionButtonReturn actionButtonDocument actionButtonSound actionButtonMovie gear6 gear9 funnel mathPlus mathMinus mathMultiply mathDivide mathEqual mathNotEqual cornerTabs squareTabs plaqueTabs chartX chartStar chartPlus none conn
+# dgm:ST_ParameterId
+vocab diagram.dgm.ST_ParameterId horzAlign vertAlign chDir chAlign secChAlign linDir secLinDir stElem bendPt connRout begSty endSty dim rotPath ctrShpMap nodeHorzAlign nodeVertAlign fallback txDir pyraAcctPos pyraAcctTxMar txBlDir txAnchorHorz txAnchorVert txAnchorHorzCh txAnchorVertCh parTxLTRAlign parTxRTLAlign shpTxLTRAlignCh shpTxRTLAlignCh autoTxRot grDir flowDir contDir bkpt off hierAlign bkPtFixedVal stBulletLvl stAng spanAng ar lnSpPar lnSpAfParP lnSpCh lnSpAfChP rtShortDist alignTx pyraLvlNode pyraAcctBkgdNode pyraAcctTxNode srcNode dstNode begPts endPts
+# dgm:ST_ParameterVal: every enumerated value of its member types, xsd:boolean's words and xsd:double's special values
+vocab diagram.dgm.ST_ParameterVal l ctr r none t mid b horz vert fromL fromR fromT fromB node trans beg def end stra bend curve longCurve auto arr noArr 1D 2D cust alongPath fNode bef aft step stack upr grav tL tR bL bR row col revDir sameDir endCnv bal fixed off tCtrCh tCtrDes bCtrCh bCtrDes lT lB lCtrCh lCtrDes rT rB rCtrCh rCtrDes bCtr midL midR tCtr radial true false NaN INF -INF
+# dgm:ST_PtType
+vocab diagram.dgm.ST_PtType node asst doc pres parTrans sibTrans
+# dgm:ST_ResizeHandlesStr
+vocab diagram.dgm.ST_ResizeHandlesStr exact rel
+# dgm:ST_VariableType
+vocab diagram.dgm.ST_VariableType none orgChart chMax chPref bulEnabled dir hierBranch animOne animLvl resizeHandles
+# xsd:double: the special values XML Schema 1.0, 3.2.5 gives the type (Office writes NaN and INF as layout-rule defaults)
+vocab diagram.double-special NaN INF -INF
+
+# ---- dgm: elements (generated from dml-diagram.xsd) ------------------------------------------------------------------
+
+# dgm:adj: dgm:CT_Adj
+element dgm:adj
+attr dgm:adj idx KEEP_INT 1..4294967295   # dgm:ST_Index1
+attr dgm:adj val KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+
+# dgm:adjLst: dgm:CT_AdjLst
+element dgm:adjLst
+
+# dgm:alg: dgm:CT_Algorithm
+element dgm:alg
+attr dgm:alg type KEEP_ENUM diagram.dgm.ST_AlgorithmType   # dgm:ST_AlgorithmType
+attr dgm:alg rev KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# dgm:animLvl: dgm:CT_AnimLvl
+element dgm:animLvl
+attr dgm:animLvl val KEEP_ENUM diagram.dgm.ST_AnimLvlStr   # dgm:ST_AnimLvlStr
+
+# dgm:animOne: dgm:CT_AnimOne
+element dgm:animOne
+attr dgm:animOne val KEEP_ENUM diagram.dgm.ST_AnimOneStr   # dgm:ST_AnimOneStr
+
+# dgm:bg: a:CT_BackgroundFormatting
+element dgm:bg
+
+# dgm:bulletEnabled: dgm:CT_BulletEnabled
+element dgm:bulletEnabled
+attr dgm:bulletEnabled val KEEP_BOOL   # xsd:boolean
+
+# dgm:cat: dgm:CT_CTCategory, dgm:CT_Category, dgm:CT_SDCategory
+element dgm:cat
+attr dgm:cat type TEXT   # xsd:anyURI: the name of a category the definition is listed in (Part 1, 21.4, the cat element); author-visible, so text (loCatId, qsCatId, csCatId map alike)
+attr dgm:cat pri KEEP_INT 0..4294967295   # xsd:unsignedInt
+
+# dgm:catLst: dgm:CT_CTCategories, dgm:CT_Categories, dgm:CT_SDCategories
+element dgm:catLst
+
+# dgm:chMax: dgm:CT_ChildMax
+element dgm:chMax
+attr dgm:chMax val KEEP_INT -1..2147483647   # dgm:ST_NodeCount
+
+# dgm:choose: dgm:CT_Choose
+element dgm:choose
+attr dgm:choose name TEXT   # xsd:string: a name the definition's author gives a layout node, iterator, choice, or style label; text, so every reference to it (presName, forName, refForName, ref, moveWith, styleLbl, presStyleLbl) maps alike
+
+# dgm:chPref: dgm:CT_ChildPref
+element dgm:chPref
+attr dgm:chPref val KEEP_INT -1..2147483647   # dgm:ST_NodeCount
+
+# dgm:clrData: dgm:CT_SampleData
+element dgm:clrData
+attr dgm:clrData useDef KEEP_BOOL   # xsd:boolean
+
+# dgm:colorsDef: dgm:CT_ColorTransform
+element dgm:colorsDef
+attr dgm:colorsDef uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
+attr dgm:colorsDef minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
+
+# dgm:colorsDefHdr: dgm:CT_ColorTransformHeader
+element dgm:colorsDefHdr
+attr dgm:colorsDefHdr uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
+attr dgm:colorsDefHdr minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
+attr dgm:colorsDefHdr resId KEEP_INT -2147483648..2147483647   # xsd:int
+
+# dgm:colorsDefHdrLst: dgm:CT_ColorTransformHeaderLst
+element dgm:colorsDefHdrLst
+
+# dgm:constr: dgm:CT_Constraint
+element dgm:constr
+attr dgm:constr type KEEP_ENUM diagram.dgm.ST_ConstraintType   # dgm:ST_ConstraintType
+attr dgm:constr for KEEP_ENUM diagram.dgm.ST_ConstraintRelationship   # dgm:ST_ConstraintRelationship
+attr dgm:constr forName TEXT   # xsd:string: the name of a layout node (maps as layoutNode/@name)
+attr dgm:constr ptType KEEP_ENUM diagram.dgm.ST_ElementType   # dgm:ST_ElementType
+attr dgm:constr refType KEEP_ENUM diagram.dgm.ST_ConstraintType   # dgm:ST_ConstraintType
+attr dgm:constr refFor KEEP_ENUM diagram.dgm.ST_ConstraintRelationship   # dgm:ST_ConstraintRelationship
+attr dgm:constr refForName TEXT   # xsd:string: the name of a layout node (maps as layoutNode/@name)
+attr dgm:constr refPtType KEEP_ENUM diagram.dgm.ST_ElementType   # dgm:ST_ElementType
+attr dgm:constr op KEEP_ENUM diagram.dgm.ST_BoolOperator   # dgm:ST_BoolOperator
+attr dgm:constr val KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:constr fact KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+
+# dgm:constrLst: dgm:CT_Constraints
+element dgm:constrLst
+
+# dgm:cxn: dgm:CT_Cxn
+element dgm:cxn
+attr dgm:cxn modelId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+attr dgm:cxn type KEEP_ENUM diagram.dgm.ST_CxnType   # dgm:ST_CxnType
+attr dgm:cxn srcId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+attr dgm:cxn destId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+attr dgm:cxn srcOrd KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr dgm:cxn destOrd KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr dgm:cxn parTransId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+attr dgm:cxn sibTransId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+attr dgm:cxn presId TEXT   # xsd:string: the uniqueId of the layout definition a presentation connection belongs to (maps as uniqueId)
+
+# dgm:cxnLst: dgm:CT_CxnList
+element dgm:cxnLst
+
+# dgm:dataModel: dgm:CT_DataModel
+element dgm:dataModel
+
+# dgm:desc: dgm:CT_CTDescription, dgm:CT_Description, dgm:CT_SDDescription
+element dgm:desc
+attr dgm:desc lang KEEP_LANG   # xsd:string holding the language of a title or description (Part 1, 21.4, the title and desc elements); a value that is not a language tag is scrambled
+attr dgm:desc val TEXT   # xsd:string: a title or description the definition's author typed
+
+# dgm:dir: dgm:CT_Direction
+element dgm:dir
+attr dgm:dir val KEEP_ENUM diagram.dgm.ST_Direction   # dgm:ST_Direction
+
+# dgm:effectClrLst: dgm:CT_Colors
+element dgm:effectClrLst
+attr dgm:effectClrLst meth KEEP_ENUM diagram.dgm.ST_ClrAppMethod   # dgm:ST_ClrAppMethod
+attr dgm:effectClrLst hueDir KEEP_ENUM diagram.dgm.ST_HueDir   # dgm:ST_HueDir
+
+# dgm:else: dgm:CT_Otherwise
+element dgm:else
+attr dgm:else name TEXT   # xsd:string: a name the definition's author gives a layout node, iterator, choice, or style label; text, so every reference to it (presName, forName, refForName, ref, moveWith, styleLbl, presStyleLbl) maps alike
+
+# dgm:extLst: a:CT_OfficeArtExtensionList
+element dgm:extLst
+
+# dgm:fillClrLst: dgm:CT_Colors
+element dgm:fillClrLst
+attr dgm:fillClrLst meth KEEP_ENUM diagram.dgm.ST_ClrAppMethod   # dgm:ST_ClrAppMethod
+attr dgm:fillClrLst hueDir KEEP_ENUM diagram.dgm.ST_HueDir   # dgm:ST_HueDir
+
+# dgm:forEach: dgm:CT_ForEach
+element dgm:forEach
+attr dgm:forEach name TEXT   # xsd:string: a name the definition's author gives a layout node, iterator, choice, or style label; text, so every reference to it (presName, forName, refForName, ref, moveWith, styleLbl, presStyleLbl) maps alike
+attr dgm:forEach ref TEXT   # xsd:string: the name of a forEach (maps as forEach/@name)
+attr dgm:forEach axis KEEP_ENUM diagram.dgm.ST_AxisType list   # dgm:ST_AxisTypes (a list of dgm:ST_AxisType)
+attr dgm:forEach ptType KEEP_ENUM diagram.dgm.ST_ElementType list   # dgm:ST_ElementTypes (a list of dgm:ST_ElementType)
+attr dgm:forEach hideLastTrans KEEP_ENUM diagram.boolean list   # dgm:ST_Booleans (a list of xsd:boolean)
+attr dgm:forEach st KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:forEach cnt KEEP_INT 0..4294967295 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
+attr dgm:forEach step KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+
+# dgm:hierBranch: dgm:CT_HierBranchStyle
+element dgm:hierBranch
+attr dgm:hierBranch val KEEP_ENUM diagram.dgm.ST_HierBranchStyle   # dgm:ST_HierBranchStyle
+
+# dgm:if: dgm:CT_When
+element dgm:if
+attr dgm:if name TEXT   # xsd:string: a name the definition's author gives a layout node, iterator, choice, or style label; text, so every reference to it (presName, forName, refForName, ref, moveWith, styleLbl, presStyleLbl) maps alike
+attr dgm:if axis KEEP_ENUM diagram.dgm.ST_AxisType list   # dgm:ST_AxisTypes (a list of dgm:ST_AxisType)
+attr dgm:if ptType KEEP_ENUM diagram.dgm.ST_ElementType list   # dgm:ST_ElementTypes (a list of dgm:ST_ElementType)
+attr dgm:if hideLastTrans KEEP_ENUM diagram.boolean list   # dgm:ST_Booleans (a list of xsd:boolean)
+attr dgm:if st KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:if cnt KEEP_INT 0..4294967295 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
+attr dgm:if step KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:if func KEEP_ENUM diagram.dgm.ST_FunctionType   # dgm:ST_FunctionType
+attr dgm:if arg KEEP_ENUM diagram.dgm.ST_VariableType   # dgm:ST_FunctionArgument (dgm:ST_VariableType)
+attr dgm:if op KEEP_ENUM diagram.dgm.ST_FunctionOperator   # dgm:ST_FunctionOperator
+attr dgm:if val KEEP_INT -2147483648..2147483647 diagram.dgm.ST_FunctionValue   # dgm:ST_FunctionValue (xsd:int, xsd:boolean or one of the variable value enumerations)
+
+# dgm:layoutDef: dgm:CT_DiagramDefinition
+element dgm:layoutDef
+attr dgm:layoutDef uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
+attr dgm:layoutDef minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
+attr dgm:layoutDef defStyle TEXT   # xsd:string: the uniqueId of a style definition (maps as uniqueId)
+
+# dgm:layoutDefHdr: dgm:CT_DiagramDefinitionHeader
+element dgm:layoutDefHdr
+attr dgm:layoutDefHdr uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
+attr dgm:layoutDefHdr minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
+attr dgm:layoutDefHdr defStyle TEXT   # xsd:string: the uniqueId of a style definition (maps as uniqueId)
+attr dgm:layoutDefHdr resId KEEP_INT -2147483648..2147483647   # xsd:int
+
+# dgm:layoutDefHdrLst: dgm:CT_DiagramDefinitionHeaderLst
+element dgm:layoutDefHdrLst
+
+# dgm:layoutNode: dgm:CT_LayoutNode
+element dgm:layoutNode
+attr dgm:layoutNode name TEXT   # xsd:string: a name the definition's author gives a layout node, iterator, choice, or style label; text, so every reference to it (presName, forName, refForName, ref, moveWith, styleLbl, presStyleLbl) maps alike
+attr dgm:layoutNode styleLbl TEXT   # xsd:string: the name of a style label (maps as styleLbl/@name)
+attr dgm:layoutNode chOrder KEEP_ENUM diagram.dgm.ST_ChildOrderType   # dgm:ST_ChildOrderType
+attr dgm:layoutNode moveWith TEXT   # xsd:string: the name of a layout node (maps as layoutNode/@name)
+
+# dgm:linClrLst: dgm:CT_Colors
+element dgm:linClrLst
+attr dgm:linClrLst meth KEEP_ENUM diagram.dgm.ST_ClrAppMethod   # dgm:ST_ClrAppMethod
+attr dgm:linClrLst hueDir KEEP_ENUM diagram.dgm.ST_HueDir   # dgm:ST_HueDir
+
+# dgm:orgChart: dgm:CT_OrgChart
+element dgm:orgChart
+attr dgm:orgChart val KEEP_BOOL   # xsd:boolean
+
+# dgm:param: dgm:CT_Parameter
+element dgm:param
+attr dgm:param type KEEP_ENUM diagram.dgm.ST_ParameterId   # dgm:ST_ParameterId
+attr dgm:param val KEEP_MEASURE diagram.dgm.ST_ParameterVal   # dgm:ST_ParameterVal (a union of the parameter enumerations, xsd:int, xsd:double, xsd:boolean and xsd:string): an enumerated word or a number is kept, any other string scrambled
+
+# dgm:presLayoutVars: dgm:CT_LayoutVariablePropertySet
+element dgm:presLayoutVars
+
+# dgm:presOf: dgm:CT_PresentationOf
+element dgm:presOf
+attr dgm:presOf axis KEEP_ENUM diagram.dgm.ST_AxisType list   # dgm:ST_AxisTypes (a list of dgm:ST_AxisType)
+attr dgm:presOf ptType KEEP_ENUM diagram.dgm.ST_ElementType list   # dgm:ST_ElementTypes (a list of dgm:ST_ElementType)
+attr dgm:presOf hideLastTrans KEEP_ENUM diagram.boolean list   # dgm:ST_Booleans (a list of xsd:boolean)
+attr dgm:presOf st KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+attr dgm:presOf cnt KEEP_INT 0..4294967295 list   # dgm:ST_UnsignedInts (a list of xsd:unsignedInt)
+attr dgm:presOf step KEEP_INT -2147483648..2147483647 list   # dgm:ST_Ints (a list of xsd:int)
+
+# dgm:prSet: dgm:CT_ElemPropSet
+element dgm:prSet
+attr dgm:prSet presAssocID IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+attr dgm:prSet presName TEXT   # xsd:string: the name of the layout node a presentation point is made by (maps as layoutNode/@name)
+attr dgm:prSet presStyleLbl TEXT   # xsd:string: the name of a style label (maps as styleLbl/@name)
+attr dgm:prSet presStyleIdx KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:prSet presStyleCnt KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:prSet loTypeId TEXT   # xsd:string: the uniqueId of the layout definition (maps as uniqueId)
+attr dgm:prSet loCatId TEXT   # xsd:string: the category of the layout definition (maps as cat/@type)
+attr dgm:prSet qsTypeId TEXT   # xsd:string: the uniqueId of the style definition (maps as uniqueId)
+attr dgm:prSet qsCatId TEXT   # xsd:string: the category of the style definition (maps as cat/@type)
+attr dgm:prSet csTypeId TEXT   # xsd:string: the uniqueId of the colour definition (maps as uniqueId)
+attr dgm:prSet csCatId TEXT   # xsd:string: the category of the colour definition (maps as cat/@type)
+attr dgm:prSet coherent3DOff KEEP_BOOL   # xsd:boolean
+attr dgm:prSet phldrT TEXT   # xsd:string: the placeholder text a point shows when it has none
+attr dgm:prSet phldr KEEP_BOOL   # xsd:boolean
+attr dgm:prSet custAng KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:prSet custFlipVert KEEP_BOOL   # xsd:boolean
+attr dgm:prSet custFlipHor KEEP_BOOL   # xsd:boolean
+attr dgm:prSet custSzX KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:prSet custSzY KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:prSet custScaleX KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custScaleY KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custT KEEP_BOOL   # xsd:boolean
+attr dgm:prSet custLinFactX KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custLinFactY KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custLinFactNeighborX KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custLinFactNeighborY KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custRadScaleRad KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+attr dgm:prSet custRadScaleInc KEEP_MEASURE   # dgm:ST_PrSetCustVal (s:ST_Percentage or xsd:int)
+
+# dgm:pt: dgm:CT_Pt
+element dgm:pt
+attr dgm:pt modelId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+attr dgm:pt type KEEP_ENUM diagram.dgm.ST_PtType   # dgm:ST_PtType
+attr dgm:pt cxnId IDENT model   # dgm:ST_ModelId (xsd:int or s:ST_Guid): a model id, regenerated alike in the data and drawing parts
+
+# dgm:ptLst: dgm:CT_PtList
+element dgm:ptLst
+
+# dgm:resizeHandles: dgm:CT_ResizeHandles
+element dgm:resizeHandles
+attr dgm:resizeHandles val KEEP_ENUM diagram.dgm.ST_ResizeHandlesStr   # dgm:ST_ResizeHandlesStr
+
+# dgm:rule: dgm:CT_NumericRule
+element dgm:rule
+attr dgm:rule type KEEP_ENUM diagram.dgm.ST_ConstraintType   # dgm:ST_ConstraintType
+attr dgm:rule for KEEP_ENUM diagram.dgm.ST_ConstraintRelationship   # dgm:ST_ConstraintRelationship
+attr dgm:rule forName TEXT   # xsd:string: the name of a layout node (maps as layoutNode/@name)
+attr dgm:rule ptType KEEP_ENUM diagram.dgm.ST_ElementType   # dgm:ST_ElementType
+attr dgm:rule val KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:rule fact KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:rule max KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+
+# dgm:ruleLst: dgm:CT_Rules
+element dgm:ruleLst
+
+# dgm:sampData: dgm:CT_SampleData
+element dgm:sampData
+attr dgm:sampData useDef KEEP_BOOL   # xsd:boolean
+
+# dgm:scene3d: a:CT_Scene3D
+element dgm:scene3d
+
+# dgm:shape: dgm:CT_Shape
+element dgm:shape
+attr dgm:shape rot KEEP_MEASURE diagram.double-special   # xsd:double: a layout value (constraint, rule, rotation, adjust value), not data
+attr dgm:shape type KEEP_ENUM diagram.dgm.ST_LayoutShapeType   # dgm:ST_LayoutShapeType (a:ST_ShapeType or dgm:ST_OutputShapeType)
+attr dgm:shape r:blip KEEP_REF rel   # r:ST_RelationshipId
+attr dgm:shape zOrderOff KEEP_INT -2147483648..2147483647   # xsd:int
+attr dgm:shape hideGeom KEEP_BOOL   # xsd:boolean
+attr dgm:shape lkTxEntry KEEP_BOOL   # xsd:boolean
+attr dgm:shape blipPhldr KEEP_BOOL   # xsd:boolean
+
+# dgm:sp3d: a:CT_Shape3D
+element dgm:sp3d
+attr dgm:sp3d z KEEP_MEASURE   # a:ST_Coordinate
+attr dgm:sp3d extrusionH KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr dgm:sp3d contourW KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr dgm:sp3d prstMaterial KEEP_ENUM diagram.a.ST_PresetMaterialType   # a:ST_PresetMaterialType
+
+# dgm:spPr: a:CT_ShapeProperties
+element dgm:spPr
+attr dgm:spPr bwMode KEEP_ENUM diagram.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# dgm:style: a:CT_ShapeStyle
+element dgm:style
+
+# dgm:styleData: dgm:CT_SampleData
+element dgm:styleData
+attr dgm:styleData useDef KEEP_BOOL   # xsd:boolean
+
+# dgm:styleDef: dgm:CT_StyleDefinition
+element dgm:styleDef
+attr dgm:styleDef uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
+attr dgm:styleDef minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
+
+# dgm:styleDefHdr: dgm:CT_StyleDefinitionHeader
+element dgm:styleDefHdr
+attr dgm:styleDefHdr uniqueId TEXT   # xsd:string: the definition's identifier, a URN the author of a definition chooses; text, so it maps as the loTypeId/qsTypeId/csTypeId/defStyle/presId that name it
+attr dgm:styleDefHdr minVer KEEP_NS uri   # xsd:string: the minimum version, written as the namespace URI of the schema version needed; kept only when it is a namespace the specifications define
+attr dgm:styleDefHdr resId KEEP_INT -2147483648..2147483647   # xsd:int
+
+# dgm:styleDefHdrLst: dgm:CT_StyleDefinitionHeaderLst
+element dgm:styleDefHdrLst
+
+# dgm:styleLbl: dgm:CT_CTStyleLabel, dgm:CT_StyleLabel
+element dgm:styleLbl
+attr dgm:styleLbl name TEXT   # xsd:string: a name the definition's author gives a layout node, iterator, choice, or style label; text, so every reference to it (presName, forName, refForName, ref, moveWith, styleLbl, presStyleLbl) maps alike
+
+# dgm:t: a:CT_TextBody
+element dgm:t
+
+# dgm:title: dgm:CT_CTName, dgm:CT_Name, dgm:CT_SDName
+element dgm:title
+attr dgm:title lang KEEP_LANG   # xsd:string holding the language of a title or description (Part 1, 21.4, the title and desc elements); a value that is not a language tag is scrambled
+attr dgm:title val TEXT   # xsd:string: a title or description the definition's author typed
+
+# dgm:txEffectClrLst: dgm:CT_Colors
+element dgm:txEffectClrLst
+attr dgm:txEffectClrLst meth KEEP_ENUM diagram.dgm.ST_ClrAppMethod   # dgm:ST_ClrAppMethod
+attr dgm:txEffectClrLst hueDir KEEP_ENUM diagram.dgm.ST_HueDir   # dgm:ST_HueDir
+
+# dgm:txFillClrLst: dgm:CT_Colors
+element dgm:txFillClrLst
+attr dgm:txFillClrLst meth KEEP_ENUM diagram.dgm.ST_ClrAppMethod   # dgm:ST_ClrAppMethod
+attr dgm:txFillClrLst hueDir KEEP_ENUM diagram.dgm.ST_HueDir   # dgm:ST_HueDir
+
+# dgm:txLinClrLst: dgm:CT_Colors
+element dgm:txLinClrLst
+attr dgm:txLinClrLst meth KEEP_ENUM diagram.dgm.ST_ClrAppMethod   # dgm:ST_ClrAppMethod
+attr dgm:txLinClrLst hueDir KEEP_ENUM diagram.dgm.ST_HueDir   # dgm:ST_HueDir
+
+# dgm:txPr: dgm:CT_TextProps
+element dgm:txPr
+
+# dgm:varLst: dgm:CT_LayoutVariablePropertySet
+element dgm:varLst
+
+# dgm:whole: a:CT_WholeE2oFormatting
+element dgm:whole
+
+# ---- the data model's extension: the link to the drawing part ([MS-ODRAWXML], from memory, fail closed) ------------
+
+# diagram.ext-uri: the extension URIs of a diagram's extension lists whose content this table covers: the one of
+# dsp:dataModelExt, which [MS-ODRAWXML] wires in by the URI of the 2008 diagram drawing namespace.
+vocab diagram.ext-uri http://schemas.microsoft.com/office/drawing/2008/diagram
+
+# dgm:extLst/a:ext (a:CT_OfficeArtExtension): an extension of a diagram part. Its uri is kept only when diagram.ext-uri
+# lists it, otherwise regenerated in shape (as a:ext/@uri in dml.rules).
+element dgm:extLst/a:ext
+attr dgm:extLst/a:ext uri IDENT guid diagram.ext-uri   # xsd:token: the URI that names an extension; kept when diagram.ext-uri lists it, otherwise regenerated in shape
+
+# dsp:dataModelExt (dsp:CT_DataModelExtBlock): the data model's link to its drawing part, which PowerPoint writes in
+# every data part it saves. relId is the id of the diagramDrawing relationship of the part that holds the diagram (the
+# slide), not of the data part: docsan.ooxml.common.DiagramParts maps it through that part's relationships. minVer is
+# the namespace URI of the diagram schema version needed. Admitted ahead of H-1 because the drawing part cannot stay
+# linked to its data without it.
+element a:ext/dsp:dataModelExt
+attr a:ext/dsp:dataModelExt relId KEEP_REF rel   # xsd:string holding a relationship id of the part that holds the diagram
+attr a:ext/dsp:dataModelExt minVer KEEP_NS uri   # xsd:anyURI: the namespace URI of the schema version needed
+
+# ---- the drawing part ([MS-ODRAWXML], the 2008 diagram drawing namespace; from memory, fail closed) ----------------
+# The shapes PowerPoint laid the diagram out as, cached so another application can show the diagram without its layout
+# engine: each shape (dsp:sp) names the data model point it draws (modelId, IDENT model as in the data part), its
+# text is the point's text (a:t, text, so it maps as the data part's). The DrawingML types they reuse have the
+# attributes dml-main.xsd gives them, with the kinds dml.rules gives the a: elements of the same types.
+
+# dsp:drawing: dsp:CT_Drawing (the root)
+element dsp:drawing
+
+# dsp:spTree: dsp:CT_GroupShape
+element dsp:spTree
+
+# dsp:nvGrpSpPr: dsp:CT_GroupShapeNonVisual
+element dsp:nvGrpSpPr
+
+# dsp:cNvPr: a:CT_NonVisualDrawingProps
+element dsp:cNvPr
+attr dsp:cNvPr id KEEP_REF index   # a:ST_DrawingElementId
+attr dsp:cNvPr name NAME dml-shape   # xsd:string: the name of a drawing object, in the scope of a:cNvPr's (as dml.rules)
+attr dsp:cNvPr descr TEXT   # xsd:string: alternative text
+attr dsp:cNvPr hidden KEEP_BOOL   # xsd:boolean
+attr dsp:cNvPr title TEXT   # xsd:string: title (alternative text)
+
+# dsp:cNvGrpSpPr: a:CT_NonVisualGroupDrawingShapeProps
+element dsp:cNvGrpSpPr
+
+# dsp:grpSpPr: a:CT_GroupShapeProperties
+element dsp:grpSpPr
+attr dsp:grpSpPr bwMode KEEP_ENUM diagram.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# dsp:sp: dsp:CT_Shape
+element dsp:sp
+attr dsp:sp modelId IDENT model   # dgm:ST_ModelId: the data model point the shape draws, regenerated as in the data part
+
+# dsp:nvSpPr: dsp:CT_ShapeNonVisual
+element dsp:nvSpPr
+
+# dsp:cNvSpPr: a:CT_NonVisualDrawingShapeProps
+element dsp:cNvSpPr
+attr dsp:cNvSpPr txBox KEEP_BOOL   # xsd:boolean
+
+# dsp:spPr: a:CT_ShapeProperties
+element dsp:spPr
+attr dsp:spPr bwMode KEEP_ENUM diagram.a.ST_BlackWhiteMode   # a:ST_BlackWhiteMode
+
+# dsp:style: a:CT_ShapeStyle
+element dsp:style
+
+# dsp:txBody: a:CT_TextBody
+element dsp:txBody
+
+# dsp:txXfrm: a:CT_Transform2D (where the text is placed)
+element dsp:txXfrm
+attr dsp:txXfrm rot KEEP_INT -2147483648..2147483647   # a:ST_Angle
+attr dsp:txXfrm flipH KEEP_BOOL   # xsd:boolean
+attr dsp:txXfrm flipV KEEP_BOOL   # xsd:boolean
+
+# dsp:extLst: a:CT_OfficeArtExtensionList (a:ext)
+element dsp:extLst

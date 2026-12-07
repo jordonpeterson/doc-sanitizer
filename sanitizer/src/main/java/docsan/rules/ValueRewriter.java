@@ -35,13 +35,16 @@ import java.util.regex.Pattern;
  *       in M3-6, keep the result within 1..0x7FFFFFFF and the signed 32-bit range); a value that is not of the shape
  *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.
  *       {@code IDENT SHAPE list} (added in M5-2): each whitespace-separated item so, the whitespace kept.
- *       {@code IDENT uint32} (added in M5-2): a leading {@code +} is dropped first, so {@code +N} maps as N.</li>
+ *       {@code IDENT uint32} (added in M5-2): a leading {@code +} is dropped first, so {@code +N} maps as N.
+ *       {@code IDENT model} (added in M5-3): a GUID as {@code guid}, a signed 32-bit integer as {@code int32}.</li>
  *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
  *       host; a relative one stays relative with every name scrambled ({@link UrlRewriter}). {@code URL ppaction}
  *       (added in M5-2): a PresentationML hyperlink action ({@link PpAction}).</li>
  *   <li>{@code KEEP_*}: kept as it is, and its tokens recorded in {@link KeptTokens} with the kind, when the value
  *       has the shape of the kind ({@link Keep}) and holds no deny-list entry; otherwise scrambled as text, never
- *       kept. {@code KEEP_REF rel} is mapped through the package plan's relationship ids instead of kept.</li>
+ *       kept. {@code KEEP_REF rel} is mapped through the package plan's relationship ids instead of kept. Added in
+ *       M5-3: {@code KEEP_INT MIN..MAX list} keeps a whitespace-separated list of integers each within the range;
+ *       {@code KEEP_MEASURE VOCAB} also keeps a value that is exactly one of the vocabulary's words.</li>
  * </ul>
  * A kind that is not built ends the run with exit 70 ({@link LogCode#RULE_KIND_NOT_BUILT}) unless the item that
  * builds it has {@link #plug plugged} its rewriter in. An empty value stays empty.
@@ -214,7 +217,8 @@ public final class ValueRewriter {
             value = value.substring(1);   // review M5-2-a: '+N' is the number N; the sign is not written back
         }
         return listed(rule, value) ? kept(true, value, Kind.IDENT)
-                : shaped(rule.shape(), value) ? engine.ident(rule.shape(), value) : engine.text(value);
+                : shaped(rule.shape(), value) ? engine.ident(Idents.drawn(rule.shape(), value), value)
+                : engine.text(value);
     }
 
     /**
@@ -276,7 +280,7 @@ public final class ValueRewriter {
             case GUID -> GUID.matcher(v).matches();
             case DECIMAL -> DECIMAL.matcher(v).matches();
             case ALNUM -> true;
-            case HEX31, INT32, UINT32 -> Idents.form(shape, v);
+            case HEX31, INT32, UINT32, MODEL -> Idents.form(shape, v);
         };
     }
 
@@ -306,10 +310,12 @@ public final class ValueRewriter {
                     : Keep.enumValue(value, rule.vocabulary(), rule.list());
             case KEEP_BOOL -> Keep.bool(value);
             case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
+                    : rule.list() ? Keep.integers(value, rule.min(), rule.max())
                     : Keep.integer(value, rule.min(), rule.max())
                     || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
             case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value)
-                    : rule.args().contains("inches") ? Keep.inches(value) : Keep.measure(value);
+                    : rule.args().contains("inches") ? Keep.inches(value)
+                    : Keep.measure(value) || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
             case KEEP_COLOR -> Keep.color(value);
             case KEEP_LANG -> Keep.lang(value);
             case KEEP_FONT -> Keep.font(value);

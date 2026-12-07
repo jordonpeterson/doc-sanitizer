@@ -25,8 +25,9 @@ import java.util.List;
  *   <li>{@code docsan/rules/vml.rules}: VML ({@code v:}, {@code o:}, {@code x:}, {@code w10:}, {@code pvml:}), the
  *       VML drawing part's root and the HTML of legacy notes.</li>
  *   <li>{@code docsan/rules/graphic.rules} (added in M4-5): the graphic objects {@code a:graphicData} holds by
- *       reference (a chart, a chartex chart, a slicer, a timeline), so every part that can hold a drawing knows them
- *       where they stand; the parts they point at are {@link ChartParts}' and {@code SmlParts}'.</li>
+ *       reference (a chart, a chartex chart, a slicer, a timeline; in M5-3 a diagram), so every part that can hold a
+ *       drawing knows them where they stand; the parts they point at are {@link ChartParts}', {@link DiagramParts}'
+ *       and {@code SmlParts}'.</li>
  * </ul>
  * A handler of a part that can hold drawings loads its own table on top of these ({@link #load}) and rewrites through
  * {@link #rewritePart}, or, with its own {@link RuleVisitor}, takes the value rewriter from {@link #values}: both plug

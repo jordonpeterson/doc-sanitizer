@@ -211,6 +211,14 @@ public enum LogCode {
      * not on CONTRACT 1.8's removable list, so the document is refused. Number: the part's index in its package.
      */
     EMBEDDED_FONT(614),
+    /**
+     * Embedded audio or video (M5-3, D4, gate-issues/004): a part of an audio or video content type, or any part an
+     * audio, video or media relationship points at. The JDK has no encoder for blank media of those formats, and
+     * CONTRACT 1.8 does not let the tool remove the part (C6's "or removed" conflicts with 1.8), so the document is
+     * refused. Linked media (an external relationship) is not a part and is not refused. Number: the part's index in
+     * its package.
+     */
+    EMBEDDED_MEDIA(615),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**

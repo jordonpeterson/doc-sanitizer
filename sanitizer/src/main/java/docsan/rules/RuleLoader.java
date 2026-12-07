@@ -60,9 +60,10 @@ import java.util.regex.Pattern;
  *                                          lists them and whose parameter values are scrambled (docsan.url.PpAction)
  * NAME [SCOPE]                             names of one scope are unique per document; default scope 'name'
  * DATE [iso|serial1900|serial1904]         default iso
- * IDENT hex|guid|decimal|alnum|hex31|int32|uint32 [VOCAB|list]
+ * IDENT hex|guid|decimal|alnum|hex31|int32|uint32|model [VOCAB|list]
  *                                          the identifier's shape (hex31, int32: added in M3-6, bounded; uint32:
- *                                          added in M5-2, an unsigned 32-bit random id, a leading '+' dropped); VOCAB
+ *                                          added in M5-2, an unsigned 32-bit random id, a leading '+' dropped;
+ *                                          model: added in M5-3, a diagram model id, a GUID or an int32); VOCAB
  *                                          (added in review M4-5-a): values kept as they are, compared without
  *                                          case (the extension URIs Office wires extensions by); any other value
  *                                          is regenerated in the shape; list (added in M5-2; a word, never a
@@ -70,16 +71,21 @@ import java.util.regex.Pattern;
  *                                          each regenerated alike, the whitespace kept
  * KEEP_ENUM VOCAB [list|fragment]         'list': a whitespace-separated list of values; 'fragment' (added in
  *                                          M4-1): '#' followed by a value (a vocabulary cannot hold '#')
- * KEEP_INT MIN..MAX [hex4|VOCAB]          both bounds required: the range of the schema's type (review M3-3-a);
+ * KEEP_INT MIN..MAX [hex4|list|VOCAB]     both bounds required: the range of the schema's type (review M3-3-a);
  *                                          hex4 (added in M3-8): the value is written as exactly four hexadecimal
  *                                          digits (w:ST_ShortHexNumber), its number within the range; VOCAB (added
  *                                          in M5-1): a vocabulary of the words a union of an integer type and an
  *                                          enumeration admits beside its numbers (p:ST_TLTime's 'indefinite'),
- *                                          kept when the value is exactly one of them
- * KEEP_MEASURE [chars|inches]              chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
+ *                                          kept when the value is exactly one of them; list (added in M5-3; a
+ *                                          word, never a vocabulary's name): a whitespace-separated list of
+ *                                          integers, each within the range (dgm:ST_Ints, dgm:ST_UnsignedInts)
+ * KEEP_MEASURE [chars|inches|VOCAB]        chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
  *                                          to ten decimals (Keep.columnWidth); inches (added in review M4-5-a): a
  *                                          page margin in inches, below 100 with up to 17 decimals
- *                                          (Keep.inches; LibreOffice writes 14)
+ *                                          (Keep.inches; LibreOffice writes 14); VOCAB (added in M5-3): words a
+ *                                          union of a number type and an enumeration admits beside its numbers
+ *                                          (dgm:ST_ParameterVal; xsd:double's NaN, INF, -INF), kept when the value
+ *                                          is exactly one of them
  * KEEP_BOOL, KEEP_COLOR,                   none
  * KEEP_LANG, KEEP_FONT
  * KEEP_REF rel|cell|cells|index|spid    spid (added in M4-4): a VML shape id in Office's form (Keep.vmlShapeId)
@@ -359,7 +365,10 @@ public final class RuleLoader {
                 case KEEP_MEASURE -> {
                     arity(file, no, args, 0, 1);
                     if (args.size() == 1 && !args.get(0).equals("chars") && !args.get(0).equals("inches")) {
-                        throw new RuleFileException(file, no, "KEEP_MEASURE [chars|inches]");
+                        vocab = vocabs.get(args.get(0));   // added in M5-3: words a union type admits beside numbers
+                        if (vocab == null) {
+                            throw new RuleFileException(file, no, "KEEP_MEASURE [chars|inches|VOCAB]");
+                        }
                     }
                 }
                 case NAME -> {
@@ -389,10 +398,10 @@ public final class RuleLoader {
                     try {
                         shape = Idents.Shape.valueOf(args.get(0).toUpperCase(Locale.ROOT));
                     } catch (IllegalArgumentException e) {
-                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32|uint32");
+                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32|uint32|model");
                     }
                     if (!args.get(0).equals(args.get(0).toLowerCase(Locale.ROOT))) {
-                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32|uint32");
+                        throw new RuleFileException(file, no, "IDENT hex|guid|decimal|alnum|hex31|int32|uint32|model");
                     }
                 }
                 case KEEP_ENUM -> {
@@ -410,10 +419,12 @@ public final class RuleLoader {
                 }
                 case KEEP_INT -> {
                     arity(file, no, args, 1, 2);
-                    if (args.size() == 2 && !args.get(1).equals("hex4")) {
+                    if (args.size() == 2 && args.get(1).equals("list")) {
+                        list = true;   // added in M5-3: a whitespace-separated list of integers
+                    } else if (args.size() == 2 && !args.get(1).equals("hex4")) {
                         vocab = vocabs.get(args.get(1));   // added in M5-1: words a union type admits beside numbers
                         if (vocab == null) {
-                            throw new RuleFileException(file, no, "KEEP_INT MIN..MAX [hex4|VOCAB]");
+                            throw new RuleFileException(file, no, "KEEP_INT MIN..MAX [hex4|list|VOCAB]");
                         }
                     }
                     var m = RANGE.matcher(args.get(0));

@@ -60,6 +60,22 @@ public final class Keep {
     }
 
     /**
+     * A whitespace-separated list of integers, each within {@code min..max} (added in M5-3, for the list types of
+     * DrawingML diagrams: {@code dgm:ST_Ints}, {@code dgm:ST_UnsignedInts}). Not blank.
+     */
+    public static boolean integers(String v, Long min, Long max) {
+        if (v.isBlank()) {
+            return false;
+        }
+        for (String s : v.strip().split("[ \t\n\r]+")) {
+            if (!integer(s, min, max)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * A measure: a decimal number, then optionally a unit, with as many digits as the unit's values need and no more
      * (review M3-3-a finding 5: a kept measure must not be able to carry a long number).
      * <ul>

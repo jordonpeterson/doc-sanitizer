@@ -148,7 +148,8 @@ public class PmlPartsTest {
         Check.eq("author", r.attrRule(none, p("cmAuthor"), a("name")).scope(), "comment authors (M5-2)");
         Check.eq(Kind.BASE64, r.attrRule(none, p("modifyVerifier"), a("hashValue")).kind(), "hashes: BASE64");
         Check.eq(Kind.PATH, r.attrRule(none, p("htmlPubPr"), a("target")).kind(), "the HTML publish target");
-        Check.eq(Kind.KEEP_FONT, r.attrRule(none, p("font"), a("typeface")).kind(), "embedded font names");
+        // M5-3: an embedded font's name is content (the font part itself is refused, D4); it was KEEP_FONT before
+        Check.eq(Kind.TEXT, r.attrRule(none, p("font"), a("typeface")).kind(), "embedded font names");
         Check.eq(Kind.KEEP_INT, r.attrRule(none, p("transition"), new QName(P14, "dur")).kind(),
                 "p14:dur on a transition");
         Check.isFalse(r.knowsName(new QName(P14, "creationId")), "other p14 markup is not covered (H-1)");
