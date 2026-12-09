@@ -140,6 +140,10 @@ public class RuleLoaderTest {
                 head + "element w:p\nattr w:p w:val KEEP_MEASURE short nope\n",
                 head + "vocab v x\nelement w:p\nattr w:p w:val KEEP_MEASURE v short\n",
                 head + "element w:p\nattr w:p w:val IDENT Model\n",
+                head + "element w:p\nattr w:p w:val IDENT hex 0..9\n",        // review H-1a: a range for uint32 only
+                head + "element w:p\nattr w:p w:val IDENT uint32 9..0\n",
+                head + "element w:p\nattr w:p w:val IDENT uint32 -1..9\n",
+                head + "element w:p\nattr w:p w:val IDENT uint32 0..\n",
                 head + "element w:p\nattr w:p w:val KEEP_REF row\n",
                 head + "element w:p\nattr w:p w:val KEEP_NS urls\n",
                 head + "element w:p\nattr w:p w:val DATE serial2000\n",
@@ -168,5 +172,9 @@ public class RuleLoaderTest {
         Rule r = ok.attrRule(null, new QName(W, "p"), new QName(W, "val"));
         Check.isTrue(r.list() && r.vocabulary().contains("y"), "vocabulary across files");
         Check.fails(RuleLoader.RuleFileException.class, () -> RuleLoader.load("no-such-file"), "missing file");
+        // review H-1a: IDENT uint32 MIN..MAX carries its range
+        Rule bounded = RuleLoader.parse("c", head + "element w:p\nattr w:p w:val IDENT uint32 0..99999\n")
+                .attrRule(null, new QName(W, "p"), new QName(W, "val"));
+        Check.isTrue(bounded.kind() == Kind.IDENT && bounded.min() == 0 && bounded.max() == 99999, "a bounded uint32");
     }
 }

@@ -60,7 +60,7 @@ import java.util.regex.Pattern;
  *                                          lists them and whose parameter values are scrambled (docsan.url.PpAction)
  * NAME [SCOPE]                             names of one scope are unique per document; default scope 'name'
  * DATE [iso|serial1900|serial1904]         default iso
- * IDENT hex|guid|decimal|alnum|hex31|int32|uint32|model [VOCAB|list]
+ * IDENT hex|guid|decimal|alnum|hex31|int32|uint32|model [VOCAB|list|MIN..MAX]
  *                                          the identifier's shape (hex31, int32: added in M3-6, bounded; uint32:
  *                                          added in M5-2, an unsigned 32-bit random id, a leading '+' dropped;
  *                                          model: added in M5-3, a diagram model id, a GUID or an int32); VOCAB
@@ -68,7 +68,10 @@ import java.util.regex.Pattern;
  *                                          case (the extension URIs Office wires extensions by); any other value
  *                                          is regenerated in the shape; list (added in M5-2; a word, never a
  *                                          vocabulary's name): a whitespace-separated list of such identifiers,
- *                                          each regenerated alike, the whitespace kept
+ *                                          each regenerated alike, the whitespace kept; MIN..MAX (added in
+ *                                          review H-1a, uint32 only): a number within the range is kept (its
+ *                                          leading '+' and zeros dropped first), any other is regenerated as
+ *                                          uint32, so small counters stay and long ones map alike everywhere
  * KEEP_ENUM VOCAB [list|fragment]         'list': a whitespace-separated list of values; 'fragment' (added in
  *                                          M4-1): '#' followed by a value (a vocabulary cannot hold '#')
  * KEEP_INT MIN..MAX [hex4|list|VOCAB]     both bounds required: the range of the schema's type (review M3-3-a);
@@ -404,8 +407,18 @@ public final class RuleLoader {
                 }
                 case IDENT -> {
                     arity(file, no, args, 1, 2);
+                    var bounds = args.size() == 2 ? RANGE.matcher(args.get(1)) : null;
                     if (args.size() == 2 && args.get(1).equals("list")) {
                         list = true;   // added in M5-2: a whitespace-separated list of identifiers
+                    } else if (bounds != null && bounds.matches()) {
+                        // added in review H-1a: IDENT uint32 MIN..MAX keeps a canonical integer within the range
+                        if (!args.get(0).equals("uint32") || bounds.group(1) == null || bounds.group(2) == null
+                                || Long.parseLong(bounds.group(1)) < 0
+                                || Long.parseLong(bounds.group(1)) > Long.parseLong(bounds.group(2))) {
+                            throw new RuleFileException(file, no, "IDENT uint32 MIN..MAX (both bounds, 0 or more)");
+                        }
+                        min = Long.valueOf(bounds.group(1));
+                        max = Long.valueOf(bounds.group(2));
                     } else if (args.size() == 2) {
                         vocab = vocabs.get(args.get(1));
                         if (vocab == null) {

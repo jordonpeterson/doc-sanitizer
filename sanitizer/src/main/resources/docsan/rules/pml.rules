@@ -513,16 +513,16 @@ element p:clrVal
 
 # p:cm: p:CT_Comment
 element p:cm
-attr p:cm authorId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cm authorId IDENT uint32 0..99999   # xsd:unsignedInt (p:cmAuthor/@id); review H-1a: a legacy comment number, kept within five digits, else regenerated alike in every comment part
 attr p:cm dt DATE   # xsd:dateTime
-attr p:cm idx KEEP_INT 0..4294967295   # p:ST_Index
+attr p:cm idx IDENT uint32 0..99999   # p:ST_Index (xsd:unsignedInt); review H-1a: a legacy comment number, kept within five digits, else regenerated alike in every comment part
 
 # p:cmAuthor: p:CT_CommentAuthor
 element p:cmAuthor
-attr p:cmAuthor id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cmAuthor id IDENT uint32 0..99999   # xsd:unsignedInt; review H-1a: a legacy comment number, kept within five digits, else regenerated alike in every comment part
 attr p:cmAuthor name NAME author   # p:ST_Name: a comment author's name (C9); one person maps to one name everywhere in the document
 attr p:cmAuthor initials TEXT   # p:ST_Name: a comment author's initials
-attr p:cmAuthor lastIdx KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:cmAuthor lastIdx IDENT uint32 0..99999   # xsd:unsignedInt (the author's largest p:cm/@idx); review H-1a: a legacy comment number, kept within five digits, else regenerated alike in every comment part
 attr p:cmAuthor clrIdx KEEP_INT 0..4294967295   # xsd:unsignedInt
 
 # p:cmAuthorLst: p:CT_CommentAuthorList
@@ -1524,10 +1524,11 @@ attr p:ext/p15:presenceInfo providerId KEEP_ENUM pml.p188.provider   # xsd:strin
 element p:ext/p15:threadingInfo
 attr p:ext/p15:threadingInfo timeZoneBias KEEP_INT -1440..1440   # xsd:int: minutes from UTC; a bias beyond a day is scrambled
 # p15:parentCm: p15:CT_ParentCommentIdentifier 2.4.3.6, the comment answered: its author's p:cmAuthor/@id and its
-# p:cm/@idx, kept as those are (pml.rules: KEEP_INT over xsd:unsignedInt)
+# p:cm/@idx, rewritten as those are (review H-1a: IDENT uint32 0..99999, kept within five digits, a longer value
+# regenerated, the same original to the same output in every part, so a reply keeps its parent)
 element p15:threadingInfo/p15:parentCm
-attr p15:threadingInfo/p15:parentCm authorId KEEP_INT 0..4294967295   # xsd:unsignedInt (p:cmAuthor/@id)
-attr p15:threadingInfo/p15:parentCm idx KEEP_INT 0..4294967295   # xsd:unsignedInt (p:cm/@idx)
+attr p15:threadingInfo/p15:parentCm authorId IDENT uint32 0..99999   # xsd:unsignedInt (p:cmAuthor/@id), mapped as that is
+attr p15:threadingInfo/p15:parentCm idx IDENT uint32 0..99999   # xsd:unsignedInt (p:cm/@idx), mapped as that is
 
 # p1510:revInfo ([MS-PPTX] 2.7.1.1: p1510:CT_RevisionInfo 2.7.3.3), the root of the Revision Information part (2.1.2,
 # application/vnd.ms-powerpoint.revisioninfo+xml). The rule language has no root anchor, so (as p188:authorLst) it is
