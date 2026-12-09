@@ -303,3 +303,11 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 ### M6 status
 
 - M6 complete with M6-4 round 2. **Baseline empty**, `make verify` 132/132. M3 ticked now (D5: D21 and all.docx closed by M6-1).
+
+### H-1a PowerPoint extension markup — `95abe95`, fix `f27f6a2`
+
+- New item (owner priority, 2026-12-09): Office extension markup refused almost every real Office file. Measured on Apache POI's test corpus (578 real files, kept out of the repo, tools in `.local/corpus`): before H-1, docx 86/130, pptx 14/95, xlsx 98/353 sanitized.
+- Built: p14, p15 and the revision-information part (p1510), a14/a16 DrawingML extensions, 16 `p:ext` and 3 `a:ext` URIs, each cited to [MS-PPTX] 2024-08-20 or [MS-ODRAWXML]. `p14:creationId`/`modId`, `a16:rowId`/`colId` are `IDENT uint32`; comment anchors still match. New rule form `IDENT uint32 MIN..MAX`.
+- Result: **pptx 52/95** (was 14); docx and xlsx tallies and every gate fixture byte-identical. `make verify` passes, baseline empty; 942 unit tests.
+- Reviews: leak review on all 52 real outputs found no author text and every regenerated id distinct from its input; structure review found every output opens in LibreOffice and python-pptx with the same slide and shape counts. One fix: legacy comment numbers kept 9-digit values (now bounded to 5 digits, regenerated consistently).
+- Remaining pptx refusals: 8 embedded chart workbooks with Excel extensions (H-1c); 13 embedded OLE/PDF/.xls/.wdp parts (E0601, policy decision for the owner); 2 change-information parts, 1 Mac `ma`/`com` markup, `a14:imgProps`; 3 embedded font/media (D4); corrupt files exit 5.
