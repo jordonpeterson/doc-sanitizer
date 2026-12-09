@@ -2312,11 +2312,13 @@ element a16:rowId   # [MS-ODRAWXML] 2.25.1.5 (CT_Identifier 2.25.3.1)
 attr a16:rowId val IDENT uint32   # xsd:unsignedInt
 element a16:colId   # [MS-ODRAWXML] 2.25.1.1 (CT_Identifier 2.25.3.1)
 attr a16:colId val IDENT uint32   # xsd:unsignedInt
-# wp14:anchorId, wp14:editId ([MS-DOCX] ST_LongHexNumber, 8 hex digits): ids Word assigns; regenerated in shape (C9)
-attr wp:anchor wp14:anchorId IDENT hex   # w14:ST_LongHexNumber
-attr wp:anchor wp14:editId IDENT hex   # w14:ST_LongHexNumber
-attr wp:inline wp14:anchorId IDENT hex   # w14:ST_LongHexNumber
-attr wp:inline wp14:editId IDENT hex   # w14:ST_LongHexNumber
+# wp14:anchorId, wp14:editId ([MS-ODRAWXML] 2.18.2.1, 2.18.2.2: ST_EditId 2.18.4.1, four octets of hexBinary, whose
+# value MUST be greater than 0 and less than 0x80000000): ids Word assigns; regenerated in shape (C9) within those
+# bounds (work item H-1b: was IDENT hex, which could draw a value of 0x80000000 or more)
+attr wp:anchor wp14:anchorId IDENT hex31   # wp14:ST_EditId
+attr wp:anchor wp14:editId IDENT hex31   # wp14:ST_EditId
+attr wp:inline wp14:anchorId IDENT hex31   # wp14:ST_EditId
+attr wp:inline wp14:editId IDENT hex31   # wp14:ST_EditId
 # wp14:sizeRelH, wp14:sizeRelV ([MS-ODRAWXML] CT_SizeRelH, CT_SizeRelV): relativeFrom is ST_SizeRelFromH / ST_SizeRelFromV
 # ST_SizeRelFromH: the enumeration of [MS-ODRAWXML]
 vocab dml.wp14.ST_SizeRelFromH margin page leftMargin rightMargin insideMargin outsideMargin

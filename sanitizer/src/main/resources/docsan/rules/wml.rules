@@ -3201,19 +3201,23 @@ attr w:styles/w:style w:customStyle KEEP_BOOL   # s:ST_OnOff
 
 # ---- Word extensions on nearly every document ([MS-DOCX]; the schema files wml-2010.xsd and wml-2012.xsd) -----------
 # Word 2010 and later write these on every paragraph and table row and in every settings part; with the content-control
-# properties below (M3-8), the rest of the extension namespaces (w14, w15, w16*) is not covered yet (exit 6).
+# properties below (M3-8) and the Word 2010 to 365 extensions at the end (work item H-1b), the rest of the extension
+# namespaces (w14, w15, w16*) is not covered (exit 6).
 # w14:paraId, w14:textId (AG_Parids, w:ST_LongHexNumber): ids Word draws for each paragraph and row; regenerated in
 # shape (C9) within 1..0x7FFFFFFF, which [MS-DOCX] 2.6.2.3 and 2.6.2.4 require of them (IDENT hex31)
 attr w:p w14:paraId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.3
 attr w:p w14:textId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.4
 attr w:tr w14:paraId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.3
 attr w:tr w14:textId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.4
-# w14:docId (CT_LongHexNumber, in settings): an id Word draws for the document; regenerated in shape (C9)
-element w14:docId   # w14:CT_LongHexNumber
-attr w14:docId w14:val IDENT hex   # w:ST_LongHexNumber
-# w14:defaultImageDpi (CT_DefaultImageDpi, in settings): the resolution pictures are compressed to
+# w14:docId (CT_LongHexNumber, in settings): an id Word draws for the document; regenerated in shape (C9) within
+# 1..0x7FFFFFFF, which [MS-DOCX] 2.6.1.14 requires of it (work item H-1b: was IDENT hex)
+element w14:docId   # w14:CT_LongHexNumber, [MS-DOCX] 2.6.1.14
+attr w14:docId w14:val IDENT hex31   # w:ST_LongHexNumber
+# w14:defaultImageDpi (CT_DefaultImageDpi, in settings; [MS-DOCX] 2.6.1.12): the resolution pictures are compressed to.
+# Work item H-1b: kept only within five digits (Word writes 96 to 330, or 32767 for no compression), below the
+# six-digit run the gate tokenizes (gate-issues/023's precedent, as p14:defaultImageDpi); a longer value is scrambled
 element w14:defaultImageDpi   # w14:CT_DefaultImageDpi
-attr w14:defaultImageDpi w14:val KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber
+attr w14:defaultImageDpi w14:val KEEP_INT 0..99999   # w:ST_DecimalNumber
 # w15:docId (CT_Guid, in settings): the document's GUID; regenerated in shape (C9)
 element w15:docId   # w15:CT_Guid
 attr w15:docId w15:val IDENT guid   # w15:ST_Guid
@@ -3309,3 +3313,202 @@ attr w15:doNotAllowInsertDeleteSection w:val KEEP_BOOL   # s:ST_OnOff
 element w15:repeatingSectionItem   # w:CT_Empty
 element w15:webExtensionLinked   # w:CT_Empty
 element w15:webExtensionCreated   # w:CT_Empty
+# Work item H-1b: [MS-DOCX] 5.2 types both as w12:CT_OnOff, so they may carry w:val
+attr w15:webExtensionLinked w:val KEEP_BOOL   # s:ST_OnOff ([MS-DOCX] 5.2)
+attr w15:webExtensionCreated w:val KEEP_BOOL   # s:ST_OnOff ([MS-DOCX] 5.2)
+
+# ---- Word 2010 to 365 extensions (work item H-1b) ---------------------------------------------------------------------
+# The extension markup real Word files carry beyond the blocks above, from [MS-DOCX] (fetched 2026-12-09 from
+# learn.microsoft.com): the integration sections 2.2.1 (rPr), 2.2.2 (settings), 2.2.3 (sdtPr), 2.2.4 (p and tr),
+# 2.2.6 (pict and object), 2.2.8 (sectPr), 2.2.10 (abstractNum), the element and attribute sections 2.5.1, 2.5.2,
+# 2.6.1, 2.6.2, and the schemas of Appendix A 5.1 (w14), 5.2 (w15) and 5.4 (w16cid). Every other w14, w15 or w16* name
+# (the w14 conflict markup of 2.2.5, w16se symbol extensions, w16sdtdh data-binding checksums, w16cex reactions, ...)
+# is still refused (exit 6). Nothing here is taken from the gate's allowlist or written for a fixture.
+#
+# Kinds. The w14 schema declares attributeFormDefault="qualified", so every attribute of a w14 element is w14:-prefixed.
+# The w14 text effects restate DrawingML types (a:ST_PositiveCoordinate, a:ST_Percentage, a:ST_PositiveFixedAngle,
+# ...): each gets the kind dml.rules gives the same DrawingML type (KEEP_MEASURE, KEEP_INT over the angle's range),
+# so a text effect and a shape effect are kept or scrambled alike. Enumerations are KEEP_ENUM over exactly the values
+# of 5.1 (wml.w14.*). Flags are
+# KEEP_BOOL. Ids Word draws are IDENT, within the bounds [MS-DOCX] requires. Numbers whose type is wider than what Word
+# writes are kept only within five digits (gate-issues/023's precedent).
+
+# w15:restartNumberingAfterBreak ([MS-DOCX] 2.5.2.1, integrated on w:abstractNum by 2.2.10): w12:ST_OnOff
+attr w:abstractNum w15:restartNumberingAfterBreak KEEP_BOOL   # s:ST_OnOff, [MS-DOCX] 2.5.2.1
+# w16cid:durableId on w:num ([MS-DOCX] 5.4, attribute group decimaldurableId: w12:ST_DecimalNumber; [OBS] Word 365
+# writes it on every numbering instance): an id Word draws to follow a list through co-authoring; regenerated within
+# the signed 32-bit range Word reads (IDENT int32), never kept
+attr w:num w16cid:durableId IDENT int32   # w:ST_DecimalNumber ([MS-DOCX] 5.4 decimaldurableId)
+# w14:noSpellErr ([MS-DOCX] 2.6.2.2, integrated on w:p by 2.2.4): w:ST_OnOff
+attr w:p w14:noSpellErr KEEP_BOOL   # s:ST_OnOff
+# w14:anchorId ([MS-DOCX] 2.6.2.1, integrated on w:object and w:pict by 2.2.6): w:ST_LongHexNumber whose value MUST be
+# greater than 0 and less than 0x80000000 (IDENT hex31). [OBS] Word 2010 and later write it on the VML element a
+# w:pict or w:object holds (v:shape, v:shapetype, v:rect, v:line, v:oval, v:group, ...): those rules are in vml.rules,
+# where the VML elements are declared; every occurrence is regenerated, never kept.
+attr w:object w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1
+attr w:pict w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1
+
+# Settings ([MS-DOCX] 2.2.2): w14:conflictMode (2.6.1.7) and w14:discardImageEditingData (2.6.1.13), w14:CT_OnOff
+element w14:conflictMode   # w14:CT_OnOff, [MS-DOCX] 2.6.1.7
+attr w14:conflictMode w14:val KEEP_BOOL   # w14:ST_OnOff
+element w14:discardImageEditingData   # w14:CT_OnOff, [MS-DOCX] 2.6.1.13
+attr w14:discardImageEditingData w14:val KEEP_BOOL   # w14:ST_OnOff
+# w14:entityPicker ([MS-DOCX] 2.2.3, 5.1): w:CT_Empty, an entity-picker content control
+element w14:entityPicker   # w:CT_Empty
+# w15:footnoteColumns ([MS-DOCX] 2.5.1.8, integrated on w:sectPr by 2.2.8): w12:CT_DecimalNumber, a column count;
+# kept within five digits
+element w15:footnoteColumns   # w12:CT_DecimalNumber, [MS-DOCX] 2.5.1.8
+attr w15:footnoteColumns w:val KEEP_INT 0..99999   # w:ST_DecimalNumber
+# w15:collapsed ([MS-DOCX] 5.2: w12:CT_OnOff; [OBS] in w:pPr, a collapsed heading)
+element w15:collapsed   # w12:CT_OnOff
+attr w15:collapsed w:val KEEP_BOOL   # s:ST_OnOff
+
+# Run properties ([MS-DOCX] 2.2.1): the text effects (EG_RPrTextEffects) and OpenType features (EG_RPrOpenType) of 5.1.
+vocab wml.w14.ST_Ligatures none standard contextual historical discretional standardContextual standardHistorical contextualHistorical standardDiscretional contextualDiscretional historicalDiscretional standardContextualHistorical standardContextualDiscretional standardHistoricalDiscretional contextualHistoricalDiscretional all   # w14:ST_Ligatures ([MS-DOCX] 5.1)
+vocab wml.w14.ST_NumForm default lining oldStyle   # w14:ST_NumForm ([MS-DOCX] 5.1)
+vocab wml.w14.ST_NumSpacing default proportional tabular   # w14:ST_NumSpacing ([MS-DOCX] 5.1)
+# w14:ST_RectAlignment and w14:ST_PresetMaterialType: DrawingML's values and none (5.1); the other enumerations of
+# 5.1 list the same values as their DrawingML namesakes, restated here so this file loads alone
+vocab wml.w14.ST_LineCap rnd sq flat   # w14:ST_LineCap ([MS-DOCX] 5.1)
+vocab wml.w14.ST_CompoundLine sng dbl thickThin thinThick tri   # w14:ST_CompoundLine ([MS-DOCX] 5.1)
+vocab wml.w14.ST_PenAlignment ctr in   # w14:ST_PenAlignment ([MS-DOCX] 5.1)
+vocab wml.w14.ST_PresetCameraType legacyObliqueTopLeft legacyObliqueTop legacyObliqueTopRight legacyObliqueLeft legacyObliqueFront legacyObliqueRight legacyObliqueBottomLeft legacyObliqueBottom legacyObliqueBottomRight legacyPerspectiveTopLeft legacyPerspectiveTop legacyPerspectiveTopRight legacyPerspectiveLeft legacyPerspectiveFront legacyPerspectiveRight legacyPerspectiveBottomLeft legacyPerspectiveBottom legacyPerspectiveBottomRight orthographicFront isometricTopUp isometricTopDown isometricBottomUp isometricBottomDown isometricLeftUp isometricLeftDown isometricRightUp isometricRightDown isometricOffAxis1Left isometricOffAxis1Right isometricOffAxis1Top isometricOffAxis2Left isometricOffAxis2Right isometricOffAxis2Top isometricOffAxis3Left isometricOffAxis3Right isometricOffAxis3Bottom isometricOffAxis4Left isometricOffAxis4Right isometricOffAxis4Bottom obliqueTopLeft obliqueTop obliqueTopRight obliqueLeft obliqueRight obliqueBottomLeft obliqueBottom obliqueBottomRight perspectiveFront perspectiveLeft perspectiveRight perspectiveAbove perspectiveBelow perspectiveAboveLeftFacing perspectiveAboveRightFacing perspectiveContrastingLeftFacing perspectiveContrastingRightFacing perspectiveHeroicLeftFacing perspectiveHeroicRightFacing perspectiveHeroicExtremeLeftFacing perspectiveHeroicExtremeRightFacing perspectiveRelaxed perspectiveRelaxedModerately   # w14:ST_PresetCameraType ([MS-DOCX] 5.1)
+vocab wml.w14.ST_LightRigType legacyFlat1 legacyFlat2 legacyFlat3 legacyFlat4 legacyNormal1 legacyNormal2 legacyNormal3 legacyNormal4 legacyHarsh1 legacyHarsh2 legacyHarsh3 legacyHarsh4 threePt balanced soft harsh flood contrasting morning sunrise sunset chilly freezing flat twoPt glow brightRoom   # w14:ST_LightRigType ([MS-DOCX] 5.1)
+vocab wml.w14.ST_LightRigDirection tl t tr l r bl b br   # w14:ST_LightRigDirection ([MS-DOCX] 5.1)
+vocab wml.w14.ST_BevelPresetType relaxedInset circle slope cross angle softRound convex coolSlant divot riblet hardEdge artDeco   # w14:ST_BevelPresetType ([MS-DOCX] 5.1)
+vocab wml.w14.ST_PathShadeType shape circle rect   # w14:ST_PathShadeType ([MS-DOCX] 5.1)
+vocab wml.w14.ST_PresetLineDashVal solid dot sysDot dash sysDash lgDash dashDot sysDashDot lgDashDot lgDashDotDot sysDashDotDot   # w14:ST_PresetLineDashVal ([MS-DOCX] 5.1)
+vocab wml.w14.ST_SchemeColorVal bg1 tx1 bg2 tx2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink dk1 lt1 dk2 lt2 phClr   # w14:ST_SchemeColorVal ([MS-DOCX] 5.1)
+vocab wml.w14.ST_RectAlignment none tl t tr l ctr r bl b br   # w14:ST_RectAlignment ([MS-DOCX] 5.1)
+vocab wml.w14.ST_PresetMaterialType legacyMatte legacyPlastic legacyMetal legacyWireframe matte plastic metal warmMatte translucentPowder powder dkEdge softEdge clear flat softmetal none   # w14:ST_PresetMaterialType ([MS-DOCX] 5.1)
+# w14:ligatures (2.6.1.17: CT_Ligatures), w14:numForm (2.6.1.18: CT_NumForm), w14:numSpacing (2.6.1.19: CT_NumSpacing)
+element w14:ligatures   # w14:CT_Ligatures, [MS-DOCX] 2.6.1.17
+attr w14:ligatures w14:val KEEP_ENUM wml.w14.ST_Ligatures   # w14:ST_Ligatures (2.6.4.3)
+element w14:numForm   # w14:CT_NumForm, [MS-DOCX] 2.6.1.18
+attr w14:numForm w14:val KEEP_ENUM wml.w14.ST_NumForm   # w14:ST_NumForm
+element w14:numSpacing   # w14:CT_NumSpacing, [MS-DOCX] 2.6.1.19
+attr w14:numSpacing w14:val KEEP_ENUM wml.w14.ST_NumSpacing   # w14:ST_NumSpacing
+# w14:stylisticSets (2.6.1.24: CT_StylisticSets) and w14:styleSet (CT_StyleSet): an OpenType stylistic set number
+# (w:ST_UnsignedDecimalNumber; OpenType has ss01 to ss20), kept within five digits, and a flag
+element w14:stylisticSets   # w14:CT_StylisticSets, [MS-DOCX] 2.6.1.24
+element w14:styleSet   # w14:CT_StyleSet
+attr w14:styleSet w14:id KEEP_INT 0..99999   # w:ST_UnsignedDecimalNumber
+attr w14:styleSet w14:val KEEP_BOOL   # w14:ST_OnOff
+# w14:cntxtAlts (2.6.1.2: w14:CT_OnOff)
+element w14:cntxtAlts   # w14:CT_OnOff, [MS-DOCX] 2.6.1.2
+attr w14:cntxtAlts w14:val KEEP_BOOL   # w14:ST_OnOff
+# w14:glow (2.6.1.16: CT_Glow)
+element w14:glow   # w14:CT_Glow, [MS-DOCX] 2.6.1.16
+attr w14:glow w14:rad KEEP_MEASURE   # a:ST_PositiveCoordinate
+# w14:shadow (2.6.1.23: CT_Shadow)
+element w14:shadow   # w14:CT_Shadow, [MS-DOCX] 2.6.1.23
+attr w14:shadow w14:blurRad KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:shadow w14:dist KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:shadow w14:dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr w14:shadow w14:sx KEEP_MEASURE   # a:ST_Percentage
+attr w14:shadow w14:sy KEEP_MEASURE   # a:ST_Percentage
+attr w14:shadow w14:kx KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr w14:shadow w14:ky KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr w14:shadow w14:algn KEEP_ENUM wml.w14.ST_RectAlignment   # w14:ST_RectAlignment
+# w14:reflection (2.6.1.21: CT_Reflection)
+element w14:reflection   # w14:CT_Reflection, [MS-DOCX] 2.6.1.21
+attr w14:reflection w14:blurRad KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:reflection w14:stA KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr w14:reflection w14:stPos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr w14:reflection w14:endA KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr w14:reflection w14:endPos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+attr w14:reflection w14:dist KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:reflection w14:dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr w14:reflection w14:fadeDir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr w14:reflection w14:sx KEEP_MEASURE   # a:ST_Percentage
+attr w14:reflection w14:sy KEEP_MEASURE   # a:ST_Percentage
+attr w14:reflection w14:kx KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr w14:reflection w14:ky KEEP_INT -5399999..5399999   # a:ST_FixedAngle
+attr w14:reflection w14:algn KEEP_ENUM wml.w14.ST_RectAlignment   # w14:ST_RectAlignment
+# w14:textOutline (2.6.1.26: CT_TextOutlineEffect)
+element w14:textOutline   # w14:CT_TextOutlineEffect, [MS-DOCX] 2.6.1.26
+attr w14:textOutline w14:w KEEP_INT 0..20116800   # a:ST_LineWidth
+attr w14:textOutline w14:cap KEEP_ENUM wml.w14.ST_LineCap   # w14:ST_LineCap
+attr w14:textOutline w14:cmpd KEEP_ENUM wml.w14.ST_CompoundLine   # w14:ST_CompoundLine
+attr w14:textOutline w14:algn KEEP_ENUM wml.w14.ST_PenAlignment   # w14:ST_PenAlignment
+# w14:textFill (2.6.1.25: CT_FillTextEffect)
+element w14:textFill   # w14:CT_FillTextEffect, [MS-DOCX] 2.6.1.25
+# w14:scene3d (2.6.1.22: CT_Scene3D) with w14:camera (CT_Camera), w14:lightRig (CT_LightRig), w14:rot (CT_SphereCoords)
+element w14:scene3d   # w14:CT_Scene3D, [MS-DOCX] 2.6.1.22
+element w14:camera   # w14:CT_Camera
+attr w14:camera w14:prst KEEP_ENUM wml.w14.ST_PresetCameraType   # w14:ST_PresetCameraType
+element w14:lightRig   # w14:CT_LightRig
+attr w14:lightRig w14:rig KEEP_ENUM wml.w14.ST_LightRigType   # w14:ST_LightRigType
+attr w14:lightRig w14:dir KEEP_ENUM wml.w14.ST_LightRigDirection   # w14:ST_LightRigDirection
+element w14:rot   # w14:CT_SphereCoords
+attr w14:rot w14:lat KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr w14:rot w14:lon KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr w14:rot w14:rev KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+# w14:props3d (2.6.1.20: CT_Props3D) with w14:bevelT, w14:bevelB (CT_Bevel), w14:extrusionClr, w14:contourClr (CT_Color)
+element w14:props3d   # w14:CT_Props3D, [MS-DOCX] 2.6.1.20
+attr w14:props3d w14:extrusionH KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:props3d w14:contourW KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:props3d w14:prstMaterial KEEP_ENUM wml.w14.ST_PresetMaterialType   # w14:ST_PresetMaterialType
+element w14:bevelT   # w14:CT_Bevel
+attr w14:bevelT w14:w KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:bevelT w14:h KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:bevelT w14:prst KEEP_ENUM wml.w14.ST_BevelPresetType   # w14:ST_BevelPresetType
+element w14:bevelB   # w14:CT_Bevel
+attr w14:bevelB w14:w KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:bevelB w14:h KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr w14:bevelB w14:prst KEEP_ENUM wml.w14.ST_BevelPresetType   # w14:ST_BevelPresetType
+element w14:extrusionClr   # w14:CT_Color
+element w14:contourClr   # w14:CT_Color
+# Fills (EG_FillProperties): w14:noFill (w:CT_Empty), w14:solidFill (CT_SolidColorFillProperties), w14:gradFill
+# (CT_GradientFillProperties) with w14:gsLst (CT_GradientStopList), w14:gs (CT_GradientStop), w14:lin
+# (CT_LinearShadeProperties), w14:path (CT_PathShadeProperties) and w14:fillToRect (CT_RelativeRect)
+element w14:noFill   # w:CT_Empty
+element w14:solidFill   # w14:CT_SolidColorFillProperties
+element w14:gradFill   # w14:CT_GradientFillProperties
+element w14:gsLst   # w14:CT_GradientStopList
+element w14:gs   # w14:CT_GradientStop
+attr w14:gs w14:pos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+element w14:lin   # w14:CT_LinearShadeProperties
+attr w14:lin w14:ang KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
+attr w14:lin w14:scaled KEEP_BOOL   # w14:ST_OnOff
+element w14:path   # w14:CT_PathShadeProperties
+attr w14:path w14:path KEEP_ENUM wml.w14.ST_PathShadeType   # w14:ST_PathShadeType
+element w14:fillToRect   # w14:CT_RelativeRect
+attr w14:fillToRect w14:l KEEP_MEASURE   # a:ST_Percentage
+attr w14:fillToRect w14:t KEEP_MEASURE   # a:ST_Percentage
+attr w14:fillToRect w14:r KEEP_MEASURE   # a:ST_Percentage
+attr w14:fillToRect w14:b KEEP_MEASURE   # a:ST_Percentage
+# Line dash and join (EG_LineDashProperties, EG_LineJoinProperties): w14:prstDash (CT_PresetLineDashProperties),
+# w14:round, w14:bevel (w:CT_Empty), w14:miter (CT_LineJoinMiterProperties)
+element w14:prstDash   # w14:CT_PresetLineDashProperties
+attr w14:prstDash w14:val KEEP_ENUM wml.w14.ST_PresetLineDashVal   # w14:ST_PresetLineDashVal
+element w14:round   # w:CT_Empty
+element w14:bevel   # w:CT_Empty
+element w14:miter   # w14:CT_LineJoinMiterProperties
+attr w14:miter w14:lim KEEP_MEASURE   # a:ST_PositivePercentage
+# Colours (EG_ColorChoice): w14:srgbClr (CT_SRgbColor: w:ST_HexColorRGB), w14:schemeClr (CT_SchemeColor), and the
+# transforms of EG_ColorTransform (CT_PositiveFixedPercentage, CT_PositivePercentage, CT_Percentage)
+element w14:srgbClr   # w14:CT_SRgbColor
+attr w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB
+element w14:schemeClr   # w14:CT_SchemeColor
+attr w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
+element w14:tint   # w14:CT_PositiveFixedPercentage
+attr w14:tint w14:val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+element w14:shade   # w14:CT_PositiveFixedPercentage
+attr w14:shade w14:val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+element w14:alpha   # w14:CT_PositiveFixedPercentage
+attr w14:alpha w14:val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
+element w14:hueMod   # w14:CT_PositivePercentage
+attr w14:hueMod w14:val KEEP_MEASURE   # a:ST_PositivePercentage
+element w14:sat   # w14:CT_Percentage
+attr w14:sat w14:val KEEP_MEASURE   # a:ST_Percentage
+element w14:satOff   # w14:CT_Percentage
+attr w14:satOff w14:val KEEP_MEASURE   # a:ST_Percentage
+element w14:satMod   # w14:CT_Percentage
+attr w14:satMod w14:val KEEP_MEASURE   # a:ST_Percentage
+element w14:lum   # w14:CT_Percentage
+attr w14:lum w14:val KEEP_MEASURE   # a:ST_Percentage
+element w14:lumOff   # w14:CT_Percentage
+attr w14:lumOff w14:val KEEP_MEASURE   # a:ST_Percentage
+element w14:lumMod   # w14:CT_Percentage
+attr w14:lumMod w14:val KEEP_MEASURE   # a:ST_Percentage
