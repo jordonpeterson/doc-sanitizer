@@ -143,6 +143,8 @@ type http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensibl
 type http://schemas.microsoft.com/office/2017/10/relationships/person person
 type http://schemas.microsoft.com/office/2017/10/relationships/threadedComment threadedComment#
 type http://schemas.microsoft.com/office/2018/10/relationships/authors authors
+# [MS-PPTX] 2.1.2 (work item H-1a): the Revision Information part, held by the presentation part.
+type http://schemas.microsoft.com/office/2015/10/relationships/revisionInfo revisionInfo
 type http://schemas.microsoft.com/office/2006/relationships/keyMapCustomizations customizations
 type http://schemas.microsoft.com/office/2006/relationships/attachedToolbars attachedToolbars
 type http://schemas.microsoft.com/office/2006/relationships/ui/extensibility customUI

@@ -129,6 +129,8 @@ application/vnd.ms-powerpoint.template.macroEnabled.main+xml
 application/vnd.ms-powerpoint.slideshow.macroEnabled.main+xml
 application/vnd.ms-powerpoint.comments+xml
 application/vnd.ms-powerpoint.authors+xml
+# [MS] [MS-PPTX] 2.1.2 (work item H-1a): the Revision Information part.
+application/vnd.ms-powerpoint.revisioninfo+xml
 
 # [MS-ODRAWXML], [MS-OFFMACRO]: drawing extensions, ActiveX, VBA.
 application/vnd.ms-office.drawingml.diagramDrawing+xml

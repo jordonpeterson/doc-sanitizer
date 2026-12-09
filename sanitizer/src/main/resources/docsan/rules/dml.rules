@@ -76,6 +76,14 @@ ns thm15 http://schemas.microsoft.com/office/thememl/2012/main
 #   {909E8E84-426E-40DD-AFC4-6F175D3DCCD1}  a14:hiddenFill (shape properties)
 #   {91240B29-F687-4F45-9708-019B960494DF}  a14:hiddenLine (shape properties)
 #   {05A4C25C-085E-4340-85A3-A5531E510DB2}  thm15:themeFamily (theme)
+# and (work item H-1a), from [MS-ODRAWXML] (2021-11-16), where the extension's own section or the 2.2 tables give it:
+#   {53640926-AAD7-44d8-BBD7-CCE9431645EC}  a14:shadowObscured (shape properties; 2.3.1.12)
+#   {0D108BD9-81ED-4DB2-BD59-A6C34878D82A}  a16:rowId (a:tr; 2.2.10 Tables)
+#   {9D8B030D-6E8A-4147-A177-3AD203B41FA5}  a16:colId (a:gridCol; 2.2.10 Tables)
+# The URI PowerPoint writes for a14:hiddenEffects was not found in the published tables: it is regenerated (the
+# content is admitted; PowerPoint then ignores the extension, which only holds effects that are switched off).
+vocab dml.ext-uri {53640926-AAD7-44d8-BBD7-CCE9431645EC} {0D108BD9-81ED-4DB2-BD59-A6C34878D82A} {9D8B030D-6E8A-4147-A177-3AD203B41FA5}
+# the URIs of the extensions admitted before H-1a (M3-5, review M4-5-a), listed above:
 vocab dml.ext-uri {28A0092B-C50C-407E-A947-70E740481C1C} {FF2B5EF4-FFF2-40B4-BE49-F238E27FC236} {C183D7F6-B498-43B3-948B-1728B52AA6E4} {909E8E84-426E-40DD-AFC4-6F175D3DCCD1} {91240B29-F687-4F45-9708-019B960494DF} {05A4C25C-085E-4340-85A3-A5531E510DB2}
 # ECMA-376 Part 1, 21.1.2.2.4 fld: type is an xsd:string; the field types the clause lists, and (review M4-5-a) the
 # field types of chart data labels and titles [MS-ODRAWXML] lists for a:fld in chart text (from memory, fail closed: an
@@ -2281,6 +2289,29 @@ element thm15:themeFamily   # [MS-ODRAWXML] CT_ThemeFamily
 attr thm15:themeFamily name TEXT   # xsd:string
 attr thm15:themeFamily id IDENT guid   # s:ST_Guid
 attr thm15:themeFamily vid IDENT guid   # s:ST_Guid
+# Work item H-1a: the DrawingML extensions PowerPoint 2010+ writes on shapes and tables, from [MS-ODRAWXML]
+# (2021-11-16) 2.3 and 2.25. Every other a14 or a16 name (picture effects a14:imgProps, content parts, a14:m,
+# a16:cxnDERefs, ...) is still refused (exit 6).
+# a14:hiddenEffects, a14:hiddenScene3d, a14:hiddenSp3d ([MS-ODRAWXML] 2.3.1.4, 2.3.1.7, 2.3.1.8): the effects, 3-D
+# scene and 3-D shape of a shape whose effects are switched off, typed a:CT_EffectProperties, a:CT_Scene3D and
+# a:CT_Shape3D; their children are DrawingML's, the attributes of a:CT_Shape3D are a:sp3d's.
+element a14:hiddenEffects   # [MS-ODRAWXML] 2.3.1.4 (a:CT_EffectProperties)
+element a14:hiddenScene3d   # [MS-ODRAWXML] 2.3.1.7 (a:CT_Scene3D)
+element a14:hiddenSp3d   # [MS-ODRAWXML] 2.3.1.8 (a:CT_Shape3D)
+attr a14:hiddenSp3d z KEEP_MEASURE   # a:ST_Coordinate
+attr a14:hiddenSp3d extrusionH KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a14:hiddenSp3d contourW KEEP_MEASURE   # a:ST_PositiveCoordinate
+attr a14:hiddenSp3d prstMaterial KEEP_ENUM dml.a.ST_PresetMaterialType   # a:ST_PresetMaterialType
+# a14:shadowObscured ([MS-ODRAWXML] 2.3.1.12: CT_ShadowObscured 2.3.3.40): val is xsd:boolean
+element a14:shadowObscured   # [MS-ODRAWXML] 2.3.1.12 (CT_ShadowObscured 2.3.3.40)
+attr a14:shadowObscured val KEEP_BOOL   # xsd:boolean
+# a16:rowId, a16:colId ([MS-ODRAWXML] 2.25.1.5, 2.25.1.1: CT_Identifier 2.25.3.1, in the extension lists of a:tr and
+# a:gridCol, 2.2.10 Tables): val is an xsd:unsignedInt PowerPoint draws at random to tell rows and columns apart;
+# regenerated in its digit count (IDENT uint32), the same original the same output, never kept.
+element a16:rowId   # [MS-ODRAWXML] 2.25.1.5 (CT_Identifier 2.25.3.1)
+attr a16:rowId val IDENT uint32   # xsd:unsignedInt
+element a16:colId   # [MS-ODRAWXML] 2.25.1.1 (CT_Identifier 2.25.3.1)
+attr a16:colId val IDENT uint32   # xsd:unsignedInt
 # wp14:anchorId, wp14:editId ([MS-DOCX] ST_LongHexNumber, 8 hex digits): ids Word assigns; regenerated in shape (C9)
 attr wp:anchor wp14:anchorId IDENT hex   # w14:ST_LongHexNumber
 attr wp:anchor wp14:editId IDENT hex   # w14:ST_LongHexNumber

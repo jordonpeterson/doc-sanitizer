@@ -36,6 +36,8 @@ import java.util.regex.Pattern;
  *       (an "rsid" with letters beyond F) is scrambled as text, so nothing outside the shape is copied.
  *       {@code IDENT SHAPE list} (added in M5-2): each whitespace-separated item so, the whitespace kept.
  *       {@code IDENT uint32} (added in M5-2): a leading {@code +} is dropped first, so {@code +N} maps as N.
+ *       {@code IDENT uint32 MIN..MAX} (added in review H-1a): the number (leading {@code +} and zeros dropped) is kept
+ *       within the range and regenerated as {@code uint32} otherwise.
  *       {@code IDENT model} (added in M5-3): a GUID as {@code guid}, a signed 32-bit integer as {@code int32}.</li>
  *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
  *       host; a relative one stays relative with every name scrambled ({@link UrlRewriter}). {@code URL ppaction}
@@ -215,6 +217,15 @@ public final class ValueRewriter {
     private String ident(Rule rule, String value) {
         if (rule.shape() == Idents.Shape.UINT32 && value.length() > 1 && value.charAt(0) == '+') {
             value = value.substring(1);   // review M5-2-a: '+N' is the number N; the sign is not written back
+        }
+        if (rule.shape() == Idents.Shape.UINT32 && rule.min() != null && Idents.form(rule.shape(), value)) {
+            // review H-1a: IDENT uint32 MIN..MAX. The number without leading zeros (so '007' maps as 7 does): kept
+            // within the range, otherwise regenerated in its digit count with a non-zero first digit (so, with a
+            // range 0..99999, a regenerated value has six digits or more and never equals a kept one)
+            String n = value.replaceFirst("^0+(?=\\d)", "");
+            long v = Long.parseLong(n);
+            return v >= rule.min() && v <= rule.max() ? kept(true, n, Kind.IDENT)
+                    : engine.ident(Idents.Shape.UINT32, n);
         }
         return listed(rule, value) ? kept(true, value, Kind.IDENT)
                 : shaped(rule.shape(), value) ? engine.ident(Idents.drawn(rule.shape(), value), value)
