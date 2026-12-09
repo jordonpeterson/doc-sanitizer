@@ -291,3 +291,11 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - **Manager decisions:** exit 6 wherever foreign-content namespace would depend on the HTML element stack the tool does not track (tables, `template`, `form`, `select`, formatting elements, end tags reaching an HTML ancestor); `data-*`/`xmlns:*` names in CSS kept only if unescaped, attribute-shaped and present on an element of the same document.
 - Assumed: CSS vocabulary from MDN data (generator not committed); `mso-*` properties, Mso classes, Word/Excel island names and Office namespace extras from memory, fail closed; `media` attributes are text; `svg:*` attributes accepted on every SVG element; vocabulary words kept where the author picked a name (`animation: gold`).
 - Not done: `data:` URLs, images, `filelist.xml` (M6-4).
+
+### M6-4 Data URIs and companions — `1184347`
+
+- Fixtures turned green: `html/H10`, `html/all.html`, `zip/Z11`. **Baseline empty**; `make verify` passes 132/132.
+- Check: `gradlew test` 929/0. Reviews (leak and structure): no planted content survived. Round 1 fixed: words in wrapped base64 bodies never reached the avoid set (L-01 break); wrapped zip payloads exit 5; legacy-charset text payloads always exit 6; pass-3 blanking by value (laxer than the gate) and failing on single lines over 1 MiB (now by exact span, only runs the gate would blank); case-only link differences; nesting counted alike for `data:` payloads and archive members; JSON literals kept. Re-review of round 1 pending at commit time.
+- Built here: `url/DataUri`, `container/XmlMemberHandler` (+`webpage.rules`), `leak/DataUrls`, `container/LevelContext`; base64 line cuts as draw constraints (`ScrambleEngine.cuts`, `LayerSink.cut`); `RenameMap.at/self`, `UrlRewriter.member`. Additions only.
+- Still exit 7 (fail closed; the gate fails most of these too, gate-issues/024): small or short-wrapped base64 images and zips (headers the contract keeps encode the same as the input), and wrapped base64 HTML payloads (22 of 27 fuzz runs), where kept markup encodes the same in a short last line.
+- Assumed: localized `_files` suffixes not recognized; SVG in a plain zip exit 6; `webpage.rules` from Word/Excel `filelist.xml` (checked against real files).
