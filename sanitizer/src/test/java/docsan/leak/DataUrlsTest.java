@@ -109,4 +109,60 @@ public class DataUrlsTest {
         Check.isTrue(collect(page("data:text/plain;charset=utf-16le;base64," + Base64.getEncoder().encodeToString(le)))
                 .contains("quillborne"), "UTF-16 read in its byte order");
     }
+
+    // ---- review M6-4-c ------------------------------------------------------------------------------------------
+
+    /** What a walk gives its sink, joined. */
+    private static String readings(LayerWalker w, byte[] doc) throws Exception {
+        StringBuilder all = new StringBuilder();
+        w.walk(Blob.of(doc), new LayerSink() {
+            @Override
+            public void text(CharSequence decoded, LayerKind kind, int partIndex, long offset) {
+                all.append(decoded).append('\n');
+            }
+
+            @Override
+            public void legacy(Charset cs) {
+            }
+        }, Budget.unlimited());
+        return all.toString().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    @Test
+    public void pass3ReadsThePayloadOfAUtf16Page() throws Exception {
+        // c-F2: in a UTF-16 document whose base64 run the tool wrote (and pass 3 blanks), the payload must still be
+        // decoded, or a payload left in clear by a faulty handler goes unseen.
+        String text = "Quillborne Vantreck 4471902 owes Marrowpins 31 Brannoway 77 Ostrelline";
+        String b64 = Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+        Check.isTrue(Decoders.blob(b64), "precondition: a run pass 3 blanks");
+        for (Charset cs : new Charset[] {StandardCharsets.UTF_16LE, StandardCharsets.UTF_16BE}) {
+            String page = "\uFEFF<!DOCTYPE html><p>x</p><a href=\"data:text/plain;base64," + b64 + "\">y</a>";
+            byte[] doc = page.getBytes(cs);
+            KeptTokens kept = new KeptTokens();
+            int mark = kept.mark();
+            kept.encoded(b64);
+            kept.place(doc, mark, 2, cs.equals(StandardCharsets.UTF_16LE));
+            Check.isTrue(kept.blanks(java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(doc))) != null, "recorded in " + cs);
+            String read = readings(new LayerWalker(true).withBlanks(kept::blanks), doc);
+            Check.isTrue(read.contains("quillborne") && read.contains("ostrelline"),
+                    "the payload is read in " + cs + ": " + read);
+            Check.isFalse(read.contains(b64.toLowerCase(java.util.Locale.ROOT)), "the run itself is blanked in " + cs);
+        }
+    }
+
+    @Test
+    public void pass1DoesNotReadADecodedPayloadsBase64AsWords() throws Exception {
+        // c-F1: the input's base64 of an image (any run) or of a long mixed run is an encoding; its decoded layer is
+        // what counts, as pass 3 treats the runs the tool writes. Other runs are read as a leak checker reads them.
+        byte[] png = docsan.image.ImageKit.png(64, 48, 8, 2, false, null);
+        String b64 = Base64.getEncoder().encodeToString(png);
+        OriginalTokens t = collect(page("data:image/png;base64," + b64));
+        Check.isFalse(t.contains("ivborw"), "the PNG header's base64 is no input word");
+        Check.isFalse(t.contains("kggoaaaansuheugaaaeaaaaawcaiaaad") || t.contains("kggoaaaansuheug"),
+                "nor its continuation");
+        String txt = Base64.getEncoder().encodeToString(TEXT.getBytes(StandardCharsets.UTF_8));
+        OriginalTokens u = collect(page("data:text/plain;base64," + txt));
+        Check.isTrue(u.contains("quillborne"), "a text payload is read");
+    }
 }

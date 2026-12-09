@@ -293,10 +293,69 @@ public class HtmlDataUriRunTest {
     }
 
     @Test
-    public void aSmallImageWhoseBase64IsPlainEndsLikeTheGateSaysIt() throws Exception {
-        // a-F4 i, gate-issues/024: the placeholder keeps the header facts, so its base64 repeats the input's; a run too
-        // short or too plain to be blanked is read as words by the gate, and by pass 3: exit 7, never a silent pass.
-        refused(page("<img src=\"data:image/png;base64," + b64(ImageKit.png(3, 2, 8, 6, false, null)) + "\">"),
-                7, "E0701");
+    public void aSmallImageWhoseBase64IsPlainPasses() throws Exception {
+        // Review M6-4-c F1: the input's base64 is long and mixed, so a leak checker blanks it and its header words are
+        // no input words; the placeholder's base64 repeats them and is read as words without finding any.
+        String out = sanitize(page("<img src=\"data:image/png;base64," + b64(ImageKit.png(3, 2, 8, 6, false, null))
+                + "\">"));
+        List<byte[]> ps = payloads(out);
+        Check.eq(1, ps.size(), "one payload");
+        Check.eq(List.of("IHDR", "IDAT", "IEND"), ImageKit.pngChunks(ps.get(0)), "a placeholder");
+        noWords("the placeholder", ps.get(0));
+    }
+
+    // ---- review M6-4-c ------------------------------------------------------------------------------------------
+
+    /** An image made in the test: noise (a photo) or dark strokes on white (a screenshot of text). */
+    private static byte[] image(String format, int w, int h, boolean photo) throws IOException {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.util.Random r = new java.util.Random(w * 31L + h);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int rgb;
+                if (photo) {
+                    rgb = (r.nextInt(256) << 16) | (((x + y) & 0xFF) << 8) | r.nextInt(256);
+                } else {
+                    boolean ink = (y % 14) > 3 && (y % 14) < 11 && ((x / 3 + y / 14) % 5 != 0) && r.nextInt(4) != 0;
+                    rgb = ink ? 0x202020 : 0xFFFFFF;
+                }
+                img.setRGB(x, y, rgb);
+            }
+        }
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, format, o);
+        return o.toByteArray();
+    }
+
+    @Test
+    public void aFlatImageEndsWithExit7AsTheGateFailsIt() throws Exception {
+        // gate-issues/024: a solid image's base64 is too plain to be blanked on either side; the placeholder repeats
+        // its header, which the gate's L-01 reads as words in input and output. Pass 3 reads them the same way.
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(640, 480,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", o);
+        refused(page("<img alt=\"\" src=\"data:image/png;base64," + b64(o.toByteArray()) + "\">"), 7, "E0701");
+    }
+
+    @Test
+    public void photosAndScreenshotsPass() throws Exception {
+        // c-F1: an ordinary inline photo or screenshot passes. The placeholder's base64 repeats the input's header
+        // and is too plain to be blanked by the gate's rule; it is the tool's own encoding of a placeholder, checked in
+        // its decoded layer, and the input's base64 is an encoding too, read in its decoded layer.
+        Object[][] cases = {{"png", 400, 120, false}, {"jpeg", 400, 120, false}, {"jpeg", 200, 200, true},
+            {"png", 100, 100, true}, {"png", 640, 480, true}, {"jpeg", 640, 480, true}};
+        for (Object[] c : cases) {
+            String f = (String) c[0];
+            byte[] img = image(f, (int) c[1], (int) c[2], (boolean) c[3]);
+            String out = sanitize(page("<p>Quillborne</p><img alt=\"\" src=\"data:image/" + f + ";base64," + b64(img)
+                    + "\">"));
+            List<byte[]> ps = payloads(out);
+            Check.eq(1, ps.size(), "one payload for " + java.util.Arrays.toString(c));
+            java.awt.image.BufferedImage back = javax.imageio.ImageIO.read(new ByteArrayInputStream(ps.get(0)));
+            Check.isTrue(back != null && back.getWidth() == (int) c[1] && back.getHeight() == (int) c[2],
+                    "a placeholder of the same size for " + java.util.Arrays.toString(c));
+        }
     }
 }

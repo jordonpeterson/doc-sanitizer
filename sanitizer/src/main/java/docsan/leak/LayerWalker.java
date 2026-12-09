@@ -666,7 +666,10 @@ public final class LayerWalker {
             }
             // Pass 3 (review M6-4): the base64 runs the tool wrote in this layer are blanked for the token readings and
             // what is derived from them by unescaping; decodings (base64, data: URLs, streams) use the bytes as they are.
-            List<KeptTokens.Span> bl = blanks == null ? null : blanks.apply(hex);
+            // Pass 1 (review M6-4-c F1) mirrors it: the base64 of an image payload, and any other run a leak checker
+            // blanks, of a data: body decoded whole is not read as words; its decoded layer is what counts.
+            List<DataUrls.Found> urls = DataUrls.find(d);
+            List<KeptTokens.Span> bl = blanks == null ? DataUrls.encodings(d, urls) : blanks.apply(hex);
             byte[] t = bl == null || bl.isEmpty() ? d : KeptTokens.blank(d, bl);
             read(t, kind, mode, viaBase64, depth == 0, origin, aligned);
             if (depth >= MAX_DEPTH || d.length > MAX_DERIVE) {
@@ -680,7 +683,9 @@ public final class LayerWalker {
                 localEntries(d, viaBase64, next, origin);
                 locals = false;
             }
-            byte[] wide = Decoders.utf16(t);
+            // From the bytes as they are (review M6-4-c F2): the UTF-8 layer is a document of its own, blanked by its own
+            // spans and searched for data: URLs, which in UTF-16 bytes cannot be found.
+            byte[] wide = Decoders.utf16(d);
             if (wide != null) {
                 child(wide, LayerKind.UTF16, mode, viaBase64, next, origin);
                 return;
@@ -722,7 +727,6 @@ public final class LayerWalker {
             // the real sink (an archive opened, a declared charset honoured), the line breaks of a wrapped base64 body
             // reported as cuts. A line of such a body is still read as a base64 run, as a leak checker reads it, but is
             // never opened as an archive: alone it is a piece of one.
-            List<DataUrls.Found> urls = DataUrls.find(d);
             for (DataUrls.Found f : urls) {
                 if (f.charset() != null && !f.charset().equals(java.nio.charset.StandardCharsets.UTF_8)
                         && TextCodec.usable(f.charset())) {

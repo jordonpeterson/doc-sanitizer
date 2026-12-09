@@ -110,6 +110,12 @@ public final class KeptTokens implements Predicate<String> {
         }
     }
 
+    /** A character of a base64 run as runs are cut for blanking: both alphabets and the padding. */
+    static boolean blobChar(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/'
+                || c == '=' || c == '_' || c == '-';
+    }
+
     /** Where runs recorded from now on start: what a document passes to {@link #place} when it is finished. */
     public int mark() {
         return pending.size();
@@ -136,6 +142,25 @@ public final class KeptTokens implements Predicate<String> {
             if (at >= 0) {
                 spans.add(new Span(at, r.length, unit, little));
                 from = at + r.length;
+            }
+        }
+        if (unit == 2) {
+            // Review M6-4-c F2: pass 3 decodes a UTF-16 document to UTF-8 and reads the data: URLs there; the runs are
+            // placed in that layer too, so it is blanked for words and its payloads are still decoded.
+            byte[] wide = Decoders.utf16(doc);
+            if (wide != null) {
+                List<Span> w = new ArrayList<>();
+                int at = 0;
+                for (String run : pending.subList(mark, pending.size())) {
+                    int p = indexOf(wide, run.getBytes(java.nio.charset.StandardCharsets.US_ASCII), at);
+                    if (p >= 0) {
+                        w.add(new Span(p, run.length(), 1, true));
+                        at = p + run.length();
+                    }
+                }
+                if (!w.isEmpty()) {
+                    blanks.computeIfAbsent(digest(wide), k -> new ArrayList<>()).addAll(w);
+                }
             }
         }
         pending.subList(mark, pending.size()).clear();

@@ -32,6 +32,39 @@ final class DataUrls {
                  boolean wide, boolean little, TreeSet<Integer> breaks) {
     }
 
+    /**
+     * Review M6-4-c F1, pass 1: the spans of {@code d} (the layer {@code found} was found in) that are base64 runs of a
+     * {@code data:} body decoded whole and that a leak checker blanks ({@link Decoders#blob}): they are not read as words
+     * beside their blanked reading, exactly as pass 3 treats the runs the tool writes. A photo's or screenshot's base64
+     * is such a run, so the header words of its encoding (which the placeholder repeats, C6) are no input words; its
+     * decoded layer is what counts. A run too short or plain to be blanked is read as words on both sides, as a leak
+     * checker reads it.
+     */
+    static List<KeptTokens.Span> encodings(byte[] d, List<Found> found) {
+        List<KeptTokens.Span> out = new ArrayList<>();
+        for (Found f : found) {
+            if (!f.base64()) {
+                continue;
+            }
+            int k = f.bodyStart();
+            while (k < f.end()) {
+                if (!KeptTokens.blobChar((char) (d[k] & 0xFF))) {
+                    k++;
+                    continue;
+                }
+                int j = k;
+                while (j < f.end() && KeptTokens.blobChar((char) (d[j] & 0xFF))) {
+                    j++;
+                }
+                if (Decoders.blob(new String(d, k, j - k, StandardCharsets.ISO_8859_1))) {
+                    out.add(new KeptTokens.Span(k, j - k, 1, true));
+                }
+                k = j;
+            }
+        }
+        return out;
+    }
+
     private static final Pattern MARKER = Pattern.compile(";[ ]*base64[\\t\\n\\f\\r ]*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern CHARSET = Pattern.compile("(?i)(?:^|;)[\\t\\n\\f\\r ]*charset[\\t\\n\\f\\r ]*=[\\t\\n\\f\\r ]*\"?([^\";\\t\\n\\f\\r ]+)");
     private static final Set<String> UTF16_LABELS = Set.of("utf-16", "utf-16le", "utf-16be", "unicode", "unicodefeff",
