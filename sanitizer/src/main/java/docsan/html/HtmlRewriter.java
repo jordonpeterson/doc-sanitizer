@@ -2,6 +2,9 @@ package docsan.html;
 
 import docsan.container.HandlerContext;
 import docsan.core.ExitCode;
+import docsan.css.CssRewriter;
+import docsan.css.CssVocabulary;
+import docsan.xml.Namespaces;
 import docsan.core.SanitizeException;
 import docsan.leak.KeptTokens;
 import docsan.log.LogCode;
@@ -64,6 +67,7 @@ final class HtmlRewriter {
     private final HtmlUrls urls;
     private final int partIndex;
     private final Set<String> names = new HashSet<>();
+    private final CssRewriter css;
 
     HtmlRewriter(HandlerContext ctx) {
         this.ctx = ctx;
@@ -71,14 +75,137 @@ final class HtmlRewriter {
         this.kept = ctx.kept();
         this.urls = new HtmlUrls(ctx.engine(), ctx.kept());
         this.partIndex = RuleVisitor.policy(ctx).partIndex();
+        this.css = new CssRewriter(engine, kept, CssVocabulary.standard(), new CssEnv(), ctx.budget());
     }
+
+    /** The prefixes of the Office elements a type selector in a style sheet may name ({@code v|shape}, {@code o:p}). */
+    private static final Set<String> OFFICE_PREFIXES = Set.of("v", "o", "w", "x", "m", "w10", "pvml", "p", "st1");
+
+    /** What the CSS rewriter asks of the page: URLs, class names, the element and attribute names the tool knows. */
+    private final class CssEnv implements CssRewriter.Env {
+        @Override
+        public String url(String decoded) throws SanitizeException {
+            String out = urls.url(decoded);
+            return out == null ? engine.text(decoded) : out;
+        }
+
+        @Override
+        public String className(String decoded) {
+            if (MsoClasses.known(decoded)) {
+                kept.keep(decoded, "html.mso");
+                return decoded;
+            }
+            return engine.text(decoded);
+        }
+
+        @Override
+        public boolean element(String lower) {
+            int colon = lower.indexOf(':');
+            if (colon > 0) {
+                return OFFICE_PREFIXES.contains(lower.substring(0, colon)) && policy.officeElement(lower, true);
+            }
+            return policy.elementKnown(lower);
+        }
+
+        @Override
+        public boolean attribute(String lower) {
+            return policy.attributeKnown(lower);
+        }
+
+        @Override
+        public boolean charset(String label) {
+            return HtmlEncoding.knownLabel(label);
+        }
+
+        @Override
+        public boolean encodable(int cp) {
+            return pageCharset == null || pageCharset.encode(cp) != null;
+        }
+
+        @Override
+        public boolean attributeInDocument(String lower) {
+            return documentAttributes.contains(lower);
+        }
+    }
+
+    /** The attribute names (lower case) of the document being rewritten: the page, or a srcdoc while it is rewritten. */
+    private Set<String> documentAttributes = Set.of();
+
+    /**
+     * The attribute names of every tag of {@code text} (lower case), conditional comments included as the pass reads
+     * them (review M6-3-c F1): a first, streaming pass, so a selector in a {@code style} before the element knows it.
+     */
+    private Set<String> attributeNames(String text) throws SanitizeException {
+        Set<String> found = new HashSet<>();
+        HtmlTokenizer.Sink sink = new HtmlTokenizer.Sink() {
+            private int depth;
+
+            @Override
+            public void text(int from, int to) {
+            }
+
+            @Override
+            public void rcdata(int from, int to, String element) {
+            }
+
+            @Override
+            public void rawText(int from, int to, String element) {
+            }
+
+            @Override
+            public void startTag(HtmlTokenizer.Tag t) {
+                for (HtmlTokenizer.Attr a : t.attrs()) {
+                    found.add(text.substring(a.nameFrom(), a.nameTo()).toLowerCase(Locale.ROOT));
+                }
+            }
+
+            @Override
+            public void endTag(HtmlTokenizer.Tag t) {
+            }
+
+            @Override
+            public void comment(int from, int to) throws SanitizeException {
+                Conditional.Split sp = depth < MAX_CONDITIONAL_DEPTH ? Conditional.split(text, from, to) : null;
+                if (sp != null) {
+                    depth++;
+                    HtmlTokenizer.run(text, sp.innerFrom(), sp.innerTo(), this);
+                    depth--;
+                }
+            }
+
+            @Override
+            public void doctype(int from, int to) {
+            }
+
+            @Override
+            public void bogus(int from, int to, String opening) {
+            }
+
+            @Override
+            public void ignored(int from, int to) {
+            }
+
+            @Override
+            public void unresolved(int at) throws SanitizeException {
+                throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_NO_RULE, partIndex,
+                        HtmlTokenizer.UNRESOLVED);
+            }
+        };
+        HtmlTokenizer.run(text, 0, text.length(), sink);
+        return found;
+    }
+
+    /** The page's legacy charset, or null for a Unicode encoding: what a CSS escape may be written back raw in. */
+    private TextCodec.Strict pageCharset;
 
     /** The sanitized bytes of {@code data}, a document in HTML. */
     byte[] rewrite(byte[] data) throws SanitizeException {
         ByteText t = HtmlEncoding.decode(data);
         String s = t.text();
+        pageCharset = t.encoding().form() == TextCodec.Form.LEGACY ? new TextCodec.Strict(t.encoding().charset()) : null;
         engine.revokeAllowlistWithinDenied(s);
         Writer w = new Writer(t, s);
+        documentAttributes = attributeNames(s);
         Pass pass = new Pass(s, w, 0);
         HtmlTokenizer.run(s, 0, s.length(), pass);
         w.finish();
@@ -187,7 +314,8 @@ final class HtmlRewriter {
                         i += Character.charCount(cp);
                         byte[] b = strict.encode(cp);
                         if (b == null) {
-                            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.TEXT_UNENCODABLE, cp);
+                            // the number is where the text is (an item index), never the character (review M6-3-a F3)
+                            throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.TEXT_UNENCODABLE, cursorItem);
                         }
                         bytes.writeBytes(b);
                     }
@@ -274,13 +402,168 @@ final class HtmlRewriter {
                 return;
             }
             if (element.equals("style")) {
-                if (!blank(from, to)) {
-                    throw notBuilt(AttrPolicy.Cls.STYLE);
-                }
+                styleBody(from, to);
                 return;
             }
             markupFree(from, to);
             value(from, to, false, false);
+        }
+
+        @Override
+        public void cdata(int from, int to) throws SanitizeException {
+            // Character data of foreign content (the section between {@code <![CDATA[} and {@code ]]>}): text with no references.
+            mark("k");
+            if (w != null) {
+                if (names.add("<![CDATA[")) {
+                    kept.keep("<![CDATA[");
+                    kept.keep("]]>");
+                }
+                value(from, to, false, false, depth > 0);
+            }
+        }
+
+        /**
+         * The body of an HTML {@code style} element: a style sheet, rewritten by {@link CssRewriter}. A browser reads it
+         * as raw text to {@code </style}; markup in it is refused as in every raw-text body, except {@code <!--} and
+         * {@code -->} (a style sheet may carry them) and inside a CSS string (review M6-3-b F7: {@code @property} syntax
+         * strings such as {@code "<length>"}), which the rewriter writes back with {@code <} and {@code >} as escapes. A
+         * CDATA wrapper (what XML-minded authors write) is kept around the sheet inside it.
+         */
+        private void styleBody(int from, int to) throws SanitizeException {
+            if (blank(from, to)) {
+                return;
+            }
+            int a = from;
+            int b = to;
+            String open = "<![CDATA[";
+            String close = "]]>";
+            int lead = a;
+            while (lead < b && HtmlTokenizer.isSpace(s.charAt(lead))) {
+                lead++;
+            }
+            int trail = b;
+            while (trail > lead && HtmlTokenizer.isSpace(s.charAt(trail - 1))) {
+                trail--;
+            }
+            if (s.startsWith(open, lead) && trail - lead >= open.length() + close.length()
+                    && s.startsWith(close, trail - close.length())) {
+                kept.keep(open);
+                kept.keep(close);
+                a = lead + open.length();
+                b = trail - close.length();
+            }
+            String body = s.substring(a, b);
+            boolean[] inString = stringMask(body);
+            for (int i = 0; i + 1 < body.length(); i++) {
+                if (body.charAt(i) == '<' && !inString[i] && !body.startsWith("<!--", i)) {
+                    char n = body.charAt(i + 1);
+                    if ((n >= 'a' && n <= 'z') || (n >= 'A' && n <= 'Z') || n == '/' || n == '!' || n == '?') {
+                        throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_NO_RULE, partIndex,
+                                MARKUP_IN_BODY);
+                    }
+                }
+            }
+            sheet(a, b);
+        }
+
+        /** Rewrites {@code s[a, b)} as a style sheet; a region holding an invalid byte is scrambled as text instead. */
+        private void sheet(int a, int b) throws SanitizeException {
+            if (opaque(a, b)) {
+                // An invalid byte shows as U+FFFD and must come back as it was: the region is scrambled as text.
+                value(a, b, false, false);
+                return;
+            }
+            String body = s.substring(a, b);
+            String out = css.stylesheet(body);
+            if (!out.equals(body)) {
+                w.replace(a, b, out);
+            }
+        }
+
+        /** Which characters of the style sheet {@code css} lie inside a CSS string token. */
+        private boolean[] stringMask(String css) {
+            boolean[] m = new boolean[css.length()];
+            docsan.css.CssTokenizer.Tokens tk = docsan.css.CssTokenizer.tokenize(css);
+            for (int k = 0; k < tk.size(); k++) {
+                docsan.css.CssTokenizer.Type ty = tk.type(k);
+                if (ty == docsan.css.CssTokenizer.Type.STRING || ty == docsan.css.CssTokenizer.Type.BAD_STRING) {
+                    java.util.Arrays.fill(m, tk.start(k), tk.end(k), true);
+                }
+            }
+            return m;
+        }
+
+        @Override
+        public void foreignBody(int from, int to, String element) throws SanitizeException {
+            mark("f" + element + HtmlTokenizer.foreignSkeleton(s, from, to));
+            if (w == null) {
+                return;
+            }
+            List<HtmlTokenizer.Part> parts = HtmlTokenizer.foreignParts(s, from, to);
+            if (parts == null) {
+                // A browser reads markup here (review M6-3-a F5): refused as markup in any body is.
+                throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_NO_RULE, partIndex, MARKUP_IN_BODY);
+            }
+            boolean anyCdata = false;
+            for (HtmlTokenizer.Part p : parts) {
+                anyCdata |= p.cdata();
+            }
+            if (anyCdata && names.add("<![CDATA[")) {
+                kept.keep("<![CDATA[");
+                kept.keep("]]>");
+            }
+            if (element.equals("script")) {
+                // Script text is scrambled whole as text (PLAN.md 3d); the CDATA markers are structure.
+                for (HtmlTokenizer.Part p : parts) {
+                    value(p.from(), p.to(), !p.cdata(), false, depth > 0);
+                }
+                return;
+            }
+            // A style sheet: one part that is not white space (a CDATA section or text); a browser decodes character
+            // references in text, so text that holds one is refused rather than read two ways.
+            HtmlTokenizer.Part sheet = null;
+            for (HtmlTokenizer.Part p : parts) {
+                if (!p.cdata() && blank(p.from(), p.to())) {
+                    continue;
+                }
+                if (sheet != null || !p.cdata() && reference(p.from(), p.to())) {
+                    throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_NO_RULE, partIndex,
+                            MARKUP_IN_BODY);
+                }
+                sheet = p;
+            }
+            if (sheet != null) {
+                sheet(sheet.from(), sheet.to());
+            }
+        }
+
+        /** Whether {@code s[from, to)} holds an ampersand a browser could read as the start of a character reference. */
+        private boolean reference(int from, int to) {
+            for (int i = from; i + 1 < to; i++) {
+                if (s.charAt(i) == '&') {
+                    char n = s.charAt(i + 1);
+                    if (Character.isLetterOrDigit(n) || n == '#') {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public void unresolved(int at) throws SanitizeException {
+            throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_NO_RULE, partIndex,
+                    HtmlTokenizer.UNRESOLVED);
+        }
+
+        /** Whether {@code s[from, to)} holds U+FFFD (an invalid byte, or a reference to it); never reads past {@code to}. */
+        private boolean opaque(int from, int to) {
+            for (int i = from; i < to; i++) {
+                if (s.charAt(i) == '\uFFFD') {
+                    return true;
+                }
+            }
+            return false;
         }
 
         @Override
@@ -299,12 +582,23 @@ final class HtmlRewriter {
                 return;
             }
             String name = t.name(s);
-            if (!policy.element(name) && !(depth > 0 && policy.office(name))) {
+            HtmlTokenizer.Ns ns = t.ns();
+            boolean known = ns == HtmlTokenizer.Ns.HTML ? policy.element(name) || policy.officeElement(name, depth > 0)
+                    : policy.element(ns, name);
+            // An end tag a browser ignores (review M6-3-a F1: one that left foreign content, or one among the HTML children
+            // of an integration point) is HTML; its name stays in the output, so it must be a name of some table.
+            known |= t.endTag() && ns == HtmlTokenizer.Ns.HTML && policy.elementKnown(name);
+            if (!known) {
                 throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_FOREIGN_NAME, partIndex, ELEMENT);
+            }
+            AttrPolicy.Cls content = ns == HtmlTokenizer.Ns.HTML ? policy.officeContent(name) : null;
+            if (content != null && !t.endTag()) {
+                // review M6-3-a F2: the text of x:Fmla* (FORMULA) and o:FieldCodes (FIELD) is a kind not built in HTML
+                throw notBuilt(content);
             }
             note(name);
             for (HtmlTokenizer.Attr a : t.attrs()) {
-                attribute(name, t, a);
+                attribute(name, ns, t, a);
             }
         }
 
@@ -327,9 +621,15 @@ final class HtmlRewriter {
             }
         }
 
-        private void attribute(String element, HtmlTokenizer.Tag t, HtmlTokenizer.Attr a) throws SanitizeException {
+        private void attribute(String element, HtmlTokenizer.Ns ns, HtmlTokenizer.Tag t, HtmlTokenizer.Attr a)
+                throws SanitizeException {
             String name = s.substring(a.nameFrom(), a.nameTo()).toLowerCase(Locale.ROOT);
-            AttrPolicy.Rule r = policy.rule(element, name);
+            AttrPolicy.Rule r = ns == HtmlTokenizer.Ns.HTML ? policy.rule(element, name) : policy.rule(ns, element, name);
+            if (r == null && ns == HtmlTokenizer.Ns.HTML && element.indexOf(':') > 0
+                    && policy.officeElement(element, true)) {
+                AttrPolicy.Cls c = policy.officeRule(name);
+                r = c == null ? null : new AttrPolicy.Rule(c, null, 0, 0);
+            }
             if (r == null) {
                 throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_FOREIGN_NAME, partIndex, ATTRIBUTE);
             }
@@ -343,7 +643,27 @@ final class HtmlRewriter {
             boolean respell = a.quote() == '\0' || depth > 0;
             String decoded = CharRefs.decode(s, a.valueFrom(), a.valueTo(), true);
             switch (r.cls()) {
-                case TEXT, NAME, SCRIPT -> value(a.valueFrom(), a.valueTo(), true, true, respell);
+                case NAME -> {
+                    if (name.equals("class")) {
+                        classNames(a, decoded, respell);
+                    } else {
+                        value(a.valueFrom(), a.valueTo(), true, true, respell);
+                    }
+                }
+                case TEXT, SCRIPT -> value(a.valueFrom(), a.valueTo(), true, true, respell);
+                case STYLE -> rewritten(a, decoded, css.declarations(decoded), respell);
+                case CSSVALUE -> rewritten(a, decoded, css.value(decoded, name), respell);
+                case PATH -> rewritten(a, decoded, svg(SvgData.path(decoded, css, engine), "html.PATH"), respell);
+                case NUMBERS -> rewritten(a, decoded, svg(SvgData.numbers(decoded, css, engine), "html.NUMBERS"), respell);
+                case TRANSFORM -> rewritten(a, decoded, svg(SvgData.transform(decoded, css, engine), "html.TRANSFORM"),
+                        respell);
+                case NAMESPACE -> {
+                    if (Namespaces.known(decoded) || policy.xmlnsKnown(decoded)) {
+                        kept(a, decoded, "html.NAMESPACE");
+                    } else {
+                        rewritten(a, decoded, urls.url(decoded), respell);
+                    }
+                }
                 case META_CONTENT -> {
                     String equiv = element.equals("meta") ? httpEquiv(t) : null;
                     if ("content-type".equals(equiv) && AttrPolicy.contentType(decoded)) {
@@ -369,6 +689,56 @@ final class HtmlRewriter {
             }
         }
 
+        /**
+         * A {@code class} attribute: the class names of Office's own ({@link MsoClasses}) are kept, every other one is
+         * scrambled by the one engine, as the selector of a style sheet does ({@link CssEnv#className}).
+         */
+        private void classNames(HtmlTokenizer.Attr a, String decoded, boolean respell) throws SanitizeException {
+            boolean any = false;
+            for (String tok : decoded.split("[ \t\n\r\f]+")) {
+                any |= !tok.isEmpty() && MsoClasses.known(tok);
+            }
+            if (!any) {
+                value(a.valueFrom(), a.valueTo(), true, true, respell);
+                return;
+            }
+            StringBuilder b = new StringBuilder(decoded.length());
+            int i = 0;
+            while (i < decoded.length()) {
+                int j = i;
+                while (j < decoded.length() && HtmlTokenizer.isSpace(decoded.charAt(j))) {
+                    j++;
+                }
+                b.append(decoded, i, j);
+                int k = j;
+                while (k < decoded.length() && !HtmlTokenizer.isSpace(decoded.charAt(k))) {
+                    k++;
+                }
+                if (k > j) {
+                    String tok = decoded.substring(j, k);
+                    if (MsoClasses.known(tok)) {
+                        kept.keep(tok, "html.mso");
+                        b.append(tok);
+                    } else {
+                        b.append(engine.text(tok));
+                    }
+                }
+                i = k;
+            }
+            rewritten(a, decoded, b.toString(), respell);
+        }
+
+        /**
+         * A value an SVG grammar accepted ({@link SvgData}): what it keeps (command letters, transform names, bounded
+         * numbers) is recorded; null (no match) goes on, and the value is scrambled whole as text.
+         */
+        private String svg(String out, String kind) {
+            if (out != null) {
+                kept.keep(out, kind);
+            }
+            return out;
+        }
+
         /** A value kept as it is: written as the characters it decodes to when it was spelled with references. */
         private void kept(HtmlTokenizer.Attr a, String decoded, String kind) throws SanitizeException {
             kept.keep(decoded, kind);
@@ -386,8 +756,7 @@ final class HtmlRewriter {
          */
         private void rewritten(HtmlTokenizer.Attr a, String decoded, String out, boolean respell)
                 throws SanitizeException {
-            int opaque = s.indexOf('\uFFFD', a.valueFrom());
-            if (out == null || (opaque >= 0 && opaque < a.valueTo())) {
+            if (out == null || opaque(a.valueFrom(), a.valueTo())) {
                 value(a.valueFrom(), a.valueTo(), true, true, respell);
             } else if (!out.equals(decoded) || hasAmp(a.valueFrom(), a.valueTo())) {
                 // A value with a reference in it is written whole, so no reference keeps the spelling it had.
@@ -491,6 +860,13 @@ final class HtmlRewriter {
             if ((opening.equals("<!") && Conditional.downlevel(body))
                     || (opening.equals("<") && Conditional.xmlDeclaration(body))) {
                 kept.keep(body);
+                return;
+            }
+            if (opening.equals("<!") && body.startsWith("[CDATA[")) {
+                // A CDATA section in HTML content is a bogus comment for a browser; its marker is markup to an XML-minded
+                // reader (Python's html.parser reads an unknown declaration), so it stays and only the text changes.
+                kept.keep("[CDATA[");
+                value(from + 7, to, false, false);
                 return;
             }
             value(from, to, false, false);
@@ -790,8 +1166,11 @@ final class HtmlRewriter {
         }
         engine.revokeAllowlistWithinDenied(html);
         Writer w = new Writer(html);
+        Set<String> outer = documentAttributes;
+        documentAttributes = attributeNames(html);
         Pass pass = new Pass(html, w, level);
         HtmlTokenizer.run(html, 0, html.length(), pass);
+        documentAttributes = outer;
         w.finish();
         String out = w.expected();
         Pass again = new Pass(out, null, level);

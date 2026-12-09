@@ -36,7 +36,22 @@
 #                    kept, every other descriptor scrambled (M6-2).
 #   SCRIPT           script (an on* handler): scrambled as text, keywords included (3d) (M6-2).
 #   DOCUMENT         srcdoc: decoded, sanitized as an HTML document of its own, written back as an attribute value (M6-2).
-#   STYLE NAMESPACE  classes of the later item (M6-3): a non-empty value ends the run with exit 70.
+#   STYLE            a declaration list (the style attribute): docsan.css.CssRewriter (M6-3).
+#   NAMESPACE        xmlns and xmlns:PREFIX: kept when the value is one of the namespace URIs of docsan/xml/namespaces.txt or
+#                    the 'vocab xmlns' list below (W3C, Microsoft Office, XHTML, SVG, MathML, VML), else a URL placeholder (M6-3).
+#   CSSVALUE         the value of a CSS property: an SVG or MathML presentation attribute, read by CssRewriter.value (M6-3).
+#   PATH, NUMBERS, TRANSFORM  SVG path data, lists of numbers (points, viewBox, values, keyTimes, ...) and transform
+#                    lists: kept only when the value matches its grammar exactly (commands, transform names and bounded
+#                    numbers kept), else scrambled whole as text (M6-3, review M6-3-b F4).
+#   svg:NAME, math:NAME  an element or attribute of foreign content; svg:* and math:* list attributes of every element of the
+#                    namespace. Sources: SVG 2 (W3C Candidate Recommendation, 4 October 2018, section 2 and the attribute
+#                    index), Filter Effects Module Level 1, CSS Masking 1, SVG Animations (SMIL) and MathML Core (W3C
+#                    Candidate Recommendation) with the MathML 3 attributes Office and TeX converters still write. An attribute
+#                    listed under svg:* is accepted on every SVG element, which is looser than the specification (it ties each
+#                    attribute to its elements) and cannot leak: the name is fixed and the value is read by its class.
+#   officebody NAME...   Office elements accepted anywhere ([OFFICE] below), besides the VML elements of docsan/rules/vml.rules.
+#   officeattr CLASS NAME...  attribute names of Office elements; those of vml.rules are read from there (style is a declaration
+#                    list, href-like names are URLs, every other is text).
 # An empty value has nothing in it: it is kept whatever the class.
 # A kept class keeps a value only from a closed list (ENUM, ENUMS, BOOL, LANG, CHARSET) or at a bounded digit count (INT,
 # MEASURE, NUMLIST); nothing an author can type freely is kept (review M6-1).
@@ -455,8 +470,342 @@ attr meta charset CHARSET
 attr meta http-equiv ENUM httpequiv
 attr meta content META_CONTENT
 
-# Not built yet (M6-3): a non-empty value ends the run with exit 70.
 attr * style STYLE
 attr * xmlns NAMESPACE
 attr * xmlns:* NAMESPACE
 attr * xlink:href URL
+
+# ---- M6-3: Office HTML (Word, Excel and PowerPoint "Save as Web Page") ---------------------------------------------------
+# Elements Office writes outside conditional comments besides VML: the paragraph mark Word puts at the end of a paragraph.
+officebody o:p
+# The settings islands Word and Excel write inside <!--[if gte mso 9]><xml> ... </xml><![endif]-->, from Word's and
+# Excel's own output ("Office HTML and XML Reference"); admitted only inside conditional comments. Every value is text.
+office w:worddocument w:view w:zoom w:trackmoves w:trackformatting w:punctuationkerning w:validateagainstschemas
+office w:saveifxmlinvalid w:ignoremixedcontent w:alwaysshowplaceholdertext w:donotpromoteqf w:lidthemeother
+office w:lidthemeasian w:lidthemecomplexscript w:compatibility w:breakwrappedtables w:snaptogridincell
+office w:wraptextwithpunct w:useasianbreakrules w:dontgrowautofit w:splitpgbreakandparamark w:enableopentypekerning
+office w:dontflipmirrorindents w:overridetablestylehps w:browserlevel w:latentstyles w:lsdexception w:donotoptimizeforbrowser
+office w:allowpng w:donotembedsystemfonts w:displayhorizontaldrawinggridevery w:displayverticaldrawinggridevery
+office m:mathpr m:mathfont m:brkbin m:brkbinsub m:smallfrac m:dispdef m:lmargin m:rmargin m:defjc m:wrapindent m:intlim m:narylim
+office o:officedocumentsettings o:allowpng o:targetscreensize o:relyonvml o:pixelsperinch o:donotrelyoncss o:donotuserelyonvml
+office x:excelworkbook x:excelworksheets x:excelworksheet x:name x:worksheetoptions x:defaultrowheight x:print x:validprinterinfo
+office x:horizontalresolution x:verticalresolution x:selected x:protectcontents x:protectobjects x:protectscenarios
+office x:windowheight x:windowwidth x:windowtopx x:windowtopy x:protectstructure x:protectwindows x:activesheet
+office x:defaultcolwidth x:fittopages x:papersizeindex x:scale x:gridlines x:blackandwhite x:draftquality x:leftmargin
+office x:rightmargin x:topmargin x:bottommargin x:headermargin x:footermargin x:panes x:pane x:number x:activerow x:activecol
+office x:hidden x:zoom x:frozennosplit x:splithorizontal x:splitvertical x:toprowbottompane x:leftcolumnrightpane
+officeattr TEXT deflockedstate defunhidewhenused defsemihidden defqformat defpriority latentstylecount locked priority
+officeattr TEXT semihidden unhidewhenused qformat name
+
+# xmlns values kept: the namespaces Office HTML and XHTML declare besides those of namespaces.txt. [OFFICE]: the HTML 4 namespace
+# Word writes on the root element, the OMML namespace of Word 2003/2007 HTML, smart tags, and the datatypes namespace of Excel.
+vocab xmlns http://www.w3.org/TR/REC-html40 http://schemas.microsoft.com/office/2004/12/omml urn:schemas-microsoft-com:office:smarttags uuid:c2f41010-65b3-11d1-a29f-00aa00c14882 urn:schemas-microsoft-com:vml urn:schemas-microsoft-com:office:office urn:schemas-microsoft-com:office:word urn:schemas-microsoft-com:office:excel urn:schemas-microsoft-com:office:powerpoint
+
+# ---- M6-3: foreign content --------------------------------------------------------------------------------------------------
+# SVG 2 elements (the ones SVG 1.1 and 2 share; mesh gradients, hatches' extensions and the deprecated font elements are not
+# listed, so a document that uses them is refused).
+element svg:a svg:animate svg:animatemotion svg:animatetransform svg:circle svg:clippath svg:defs svg:desc svg:discard
+element svg:ellipse svg:feblend svg:fecolormatrix svg:fecomponenttransfer svg:fecomposite svg:feconvolvematrix
+element svg:fediffuselighting svg:fedisplacementmap svg:fedistantlight svg:fedropshadow svg:feflood svg:fefunca
+element svg:fefuncb svg:fefuncg svg:fefuncr svg:fegaussianblur svg:feimage svg:femerge svg:femergenode
+element svg:femorphology svg:feoffset svg:fepointlight svg:fespecularlighting svg:fespotlight svg:fetile
+element svg:feturbulence svg:filter svg:foreignobject svg:g svg:hatch svg:hatchpath svg:image svg:line
+element svg:lineargradient svg:marker svg:mask svg:metadata svg:mpath svg:path svg:pattern svg:polygon svg:polyline
+element svg:radialgradient svg:rect svg:script svg:set svg:stop svg:style svg:svg svg:switch svg:symbol svg:text
+element svg:textpath svg:title svg:tspan svg:use svg:view
+# MathML Core and the MathML 3 presentation elements.
+element math:math math:mi math:mn math:mo math:ms math:mtext math:mspace math:mrow math:mfrac math:msqrt math:mroot
+element math:mstyle math:merror math:mpadded math:mphantom math:mfenced math:menclose math:msub math:msup math:msubsup
+element math:munder math:mover math:munderover math:mmultiscripts math:mprescripts math:none math:mtable math:mtr math:mtd
+element math:mlabeledtr math:maction math:semantics math:annotation math:annotation-xml math:mglyph math:malignmark
+element math:maligngroup math:mscarries math:mscarry math:msgroup math:msline math:msrow math:mstack math:mlongdiv
+
+vocab xlinktype simple extended locator arc resource title none
+vocab xlinkshow new replace embed other none
+vocab xlinkactuate onload onrequest other none
+vocab mathenc mathml mathml-content mathml-presentation text/html application/xhtml+xml application/mathml+xml application/mathml-content+xml application/mathml-presentation+xml text/plain text/x-tex application/x-tex
+
+# Attributes read by the CSS value rule: presentation attributes (the SVG 2 properties that are attributes too), geometry,
+# paint servers, filter primitives, animation, conditional processing.
+attr svg:* alignment-baseline CSSVALUE
+attr svg:* baseline-shift CSSVALUE
+attr svg:* clip CSSVALUE
+attr svg:* clip-path CSSVALUE
+attr svg:* clip-rule CSSVALUE
+attr svg:* color CSSVALUE
+attr svg:* color-interpolation CSSVALUE
+attr svg:* color-interpolation-filters CSSVALUE
+attr svg:* color-rendering CSSVALUE
+attr svg:* cursor CSSVALUE
+attr svg:* direction CSSVALUE
+attr svg:* display CSSVALUE
+attr svg:* dominant-baseline CSSVALUE
+attr svg:* fill CSSVALUE
+attr svg:* fill-opacity CSSVALUE
+attr svg:* fill-rule CSSVALUE
+attr svg:* filter CSSVALUE
+attr svg:* flood-color CSSVALUE
+attr svg:* flood-opacity CSSVALUE
+attr svg:* font-family CSSVALUE
+attr svg:* font-size CSSVALUE
+attr svg:* font-size-adjust CSSVALUE
+attr svg:* font-stretch CSSVALUE
+attr svg:* font-style CSSVALUE
+attr svg:* font-variant CSSVALUE
+attr svg:* font-weight CSSVALUE
+attr svg:* image-rendering CSSVALUE
+attr svg:* isolation CSSVALUE
+attr svg:* letter-spacing CSSVALUE
+attr svg:* lighting-color CSSVALUE
+attr svg:* marker-end CSSVALUE
+attr svg:* marker-mid CSSVALUE
+attr svg:* marker-start CSSVALUE
+attr svg:* mask CSSVALUE
+attr svg:* mask-type CSSVALUE
+attr svg:* mix-blend-mode CSSVALUE
+attr svg:* opacity CSSVALUE
+attr svg:* overflow CSSVALUE
+attr svg:* paint-order CSSVALUE
+attr svg:* pointer-events CSSVALUE
+attr svg:* shape-rendering CSSVALUE
+attr svg:* stop-color CSSVALUE
+attr svg:* stop-opacity CSSVALUE
+attr svg:* stroke CSSVALUE
+attr svg:* stroke-dasharray CSSVALUE
+attr svg:* stroke-dashoffset CSSVALUE
+attr svg:* stroke-linecap CSSVALUE
+attr svg:* stroke-linejoin CSSVALUE
+attr svg:* stroke-miterlimit CSSVALUE
+attr svg:* stroke-opacity CSSVALUE
+attr svg:* stroke-width CSSVALUE
+attr svg:* text-anchor CSSVALUE
+attr svg:* text-decoration CSSVALUE
+attr svg:* text-overflow CSSVALUE
+attr svg:* text-rendering CSSVALUE
+attr svg:* transform TRANSFORM
+attr svg:* transform-box CSSVALUE
+attr svg:* transform-origin CSSVALUE
+attr svg:* unicode-bidi CSSVALUE
+attr svg:* vector-effect CSSVALUE
+attr svg:* visibility CSSVALUE
+attr svg:* white-space CSSVALUE
+attr svg:* word-spacing CSSVALUE
+attr svg:* writing-mode CSSVALUE
+attr svg:* x CSSVALUE
+attr svg:* y CSSVALUE
+attr svg:* width CSSVALUE
+attr svg:* height CSSVALUE
+attr svg:* cx CSSVALUE
+attr svg:* cy CSSVALUE
+attr svg:* r CSSVALUE
+attr svg:* rx CSSVALUE
+attr svg:* ry CSSVALUE
+attr svg:* x1 CSSVALUE
+attr svg:* x2 CSSVALUE
+attr svg:* y1 CSSVALUE
+attr svg:* y2 CSSVALUE
+attr svg:* fx CSSVALUE
+attr svg:* fy CSSVALUE
+attr svg:* fr CSSVALUE
+attr svg:* dx CSSVALUE
+attr svg:* dy CSSVALUE
+attr svg:* rotate CSSVALUE
+attr svg:* textlength CSSVALUE
+attr svg:* lengthadjust CSSVALUE
+attr svg:* viewbox NUMBERS
+attr svg:* preserveaspectratio CSSVALUE
+attr svg:* pathlength CSSVALUE
+attr svg:* offset CSSVALUE
+attr svg:* gradientunits CSSVALUE
+attr svg:* gradienttransform TRANSFORM
+attr svg:* spreadmethod CSSVALUE
+attr svg:* patternunits CSSVALUE
+attr svg:* patterncontentunits CSSVALUE
+attr svg:* patterntransform TRANSFORM
+attr svg:* clippathunits CSSVALUE
+attr svg:* maskunits CSSVALUE
+attr svg:* maskcontentunits CSSVALUE
+attr svg:* markerunits CSSVALUE
+attr svg:* markerwidth CSSVALUE
+attr svg:* markerheight CSSVALUE
+attr svg:* orient CSSVALUE
+attr svg:* refx CSSVALUE
+attr svg:* refy CSSVALUE
+attr svg:* filterunits CSSVALUE
+attr svg:* primitiveunits CSSVALUE
+attr svg:* in CSSVALUE
+attr svg:* in2 CSSVALUE
+attr svg:* result CSSVALUE
+attr svg:* stddeviation CSSVALUE
+attr svg:* type CSSVALUE
+attr svg:* mode CSSVALUE
+attr svg:* operator CSSVALUE
+attr svg:* k1 CSSVALUE
+attr svg:* k2 CSSVALUE
+attr svg:* k3 CSSVALUE
+attr svg:* k4 CSSVALUE
+attr svg:* order CSSVALUE
+attr svg:* divisor CSSVALUE
+attr svg:* bias CSSVALUE
+attr svg:* targetx CSSVALUE
+attr svg:* targety CSSVALUE
+attr svg:* edgemode CSSVALUE
+attr svg:* kernelunitlength CSSVALUE
+attr svg:* preservealpha CSSVALUE
+attr svg:* scale CSSVALUE
+attr svg:* xchannelselector CSSVALUE
+attr svg:* ychannelselector CSSVALUE
+attr svg:* surfacescale CSSVALUE
+attr svg:* diffuseconstant CSSVALUE
+attr svg:* specularconstant CSSVALUE
+attr svg:* specularexponent CSSVALUE
+attr svg:* limitingconeangle CSSVALUE
+attr svg:* azimuth CSSVALUE
+attr svg:* elevation CSSVALUE
+attr svg:* z CSSVALUE
+attr svg:* pointsatx CSSVALUE
+attr svg:* pointsaty CSSVALUE
+attr svg:* pointsatz CSSVALUE
+attr svg:* basefrequency CSSVALUE
+attr svg:* numoctaves CSSVALUE
+attr svg:* seed CSSVALUE
+attr svg:* stitchtiles CSSVALUE
+attr svg:* slope CSSVALUE
+attr svg:* intercept CSSVALUE
+attr svg:* amplitude CSSVALUE
+attr svg:* exponent CSSVALUE
+attr svg:* radius CSSVALUE
+attr svg:* method CSSVALUE
+attr svg:* spacing CSSVALUE
+attr svg:* startoffset CSSVALUE
+attr svg:* side CSSVALUE
+attr svg:* requiredextensions CSSVALUE
+attr svg:* requiredfeatures CSSVALUE
+attr svg:* systemlanguage CSSVALUE
+attr svg:* externalresourcesrequired CSSVALUE
+attr svg:* attributename CSSVALUE
+attr svg:* attributetype CSSVALUE
+attr svg:* begin CSSVALUE
+attr svg:* dur CSSVALUE
+attr svg:* end CSSVALUE
+attr svg:* min CSSVALUE
+attr svg:* max CSSVALUE
+attr svg:* restart CSSVALUE
+attr svg:* repeatcount CSSVALUE
+attr svg:* repeatdur CSSVALUE
+attr svg:* calcmode CSSVALUE
+attr svg:* from CSSVALUE
+attr svg:* to CSSVALUE
+attr svg:* by CSSVALUE
+attr svg:* additive CSSVALUE
+attr svg:* accumulate CSSVALUE
+attr svg:* version CSSVALUE
+attr svg:* baseprofile CSSVALUE
+attr svg:* zoomandpan CSSVALUE
+attr svg:* contentscripttype CSSVALUE
+attr svg:* contentstyletype CSSVALUE
+attr svg:* crossorigin ENUM crossorigin
+attr svg:* values NUMBERS
+attr svg:* keytimes NUMBERS
+attr svg:* keysplines NUMBERS
+attr svg:* keypoints NUMBERS
+attr svg:* points NUMBERS
+attr svg:* tablevalues NUMBERS
+attr svg:* kernelmatrix NUMBERS
+attr svg:* d PATH
+attr svg:* path PATH
+attr svg:* href URL
+attr svg:* xlink:href URL
+attr svg:* xml:base URL
+attr svg:* xlink:role URL
+attr svg:* xlink:arcrole URL
+attr svg:* xlink:title TEXT
+attr svg:* xlink:type ENUM xlinktype
+attr svg:* xlink:show ENUM xlinkshow
+attr svg:* xlink:actuate ENUM xlinkactuate
+attr svg:* xml:space ENUM xmlspace
+attr svg:a target ENUM target
+attr svg:a rel ENUMS rel
+attr svg:a hreflang LANG
+attr svg:a download TEXT
+attr svg:a ping URLS
+attr svg:a referrerpolicy ENUM referrerpolicy
+attr svg:style type ENUM styletype
+attr svg:style media TEXT
+attr svg:style title TEXT
+attr svg:script type ENUM scripttype
+
+# MathML: presentation attributes read as CSS values, the few URL and text ones apart.
+attr math:* displaystyle CSSVALUE
+attr math:* mathbackground CSSVALUE
+attr math:* mathcolor CSSVALUE
+attr math:* mathsize CSSVALUE
+attr math:* mathvariant CSSVALUE
+attr math:* scriptlevel CSSVALUE
+attr math:* dir ENUM dir
+attr math:* accent CSSVALUE
+attr math:* accentunder CSSVALUE
+attr math:* align CSSVALUE
+attr math:* bevelled CSSVALUE
+attr math:* close CSSVALUE
+attr math:* open CSSVALUE
+attr math:* separators CSSVALUE
+attr math:* columnalign CSSVALUE
+attr math:* columnlines CSSVALUE
+attr math:* columnspacing CSSVALUE
+attr math:* columnspan CSSVALUE
+attr math:* columnwidth CSSVALUE
+attr math:* depth CSSVALUE
+attr math:* display CSSVALUE
+attr math:* equalcolumns CSSVALUE
+attr math:* equalrows CSSVALUE
+attr math:* fence CSSVALUE
+attr math:* form CSSVALUE
+attr math:* frame CSSVALUE
+attr math:* framespacing CSSVALUE
+attr math:* height CSSVALUE
+attr math:* width CSSVALUE
+attr math:* largeop CSSVALUE
+attr math:* linethickness CSSVALUE
+attr math:* lspace CSSVALUE
+attr math:* rspace CSSVALUE
+attr math:* maxsize CSSVALUE
+attr math:* minsize CSSVALUE
+attr math:* movablelimits CSSVALUE
+attr math:* notation CSSVALUE
+attr math:* numalign CSSVALUE
+attr math:* denomalign CSSVALUE
+attr math:* rowalign CSSVALUE
+attr math:* rowlines CSSVALUE
+attr math:* rowspacing CSSVALUE
+attr math:* rowspan CSSVALUE
+attr math:* selection CSSVALUE
+attr math:* separator CSSVALUE
+attr math:* stretchy CSSVALUE
+attr math:* subscriptshift CSSVALUE
+attr math:* superscriptshift CSSVALUE
+attr math:* symmetric CSSVALUE
+attr math:* voffset CSSVALUE
+attr math:* actiontype CSSVALUE
+attr math:* side CSSVALUE
+attr math:* scriptminsize CSSVALUE
+attr math:* scriptsizemultiplier CSSVALUE
+attr math:* fontfamily CSSVALUE
+attr math:* fontsize CSSVALUE
+attr math:* fontstyle CSSVALUE
+attr math:* fontweight CSSVALUE
+attr math:* color CSSVALUE
+attr math:* background CSSVALUE
+attr math:* overflow CSSVALUE
+attr math:* altimg-width CSSVALUE
+attr math:* altimg-height CSSVALUE
+attr math:* altimg-valign CSSVALUE
+attr math:* href URL
+attr math:* xlink:href URL
+attr math:* src URL
+attr math:* altimg URL
+attr math:* definitionurl URL
+attr math:* alttext TEXT
+attr math:* cd TEXT
+attr math:* name TEXT
+attr math:* encoding ENUM mathenc

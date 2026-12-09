@@ -1,0 +1,368 @@
+# The CSS vocabulary (PLAN.md 3d "Style"; work item M6-3). Default-deny: a CSS token is kept only when it is a word of this
+# closed list; every other identifier, function name, at-rule name, property name, pseudo-class and unit is scrambled by the
+# engine, whatever it looks like. Matching is on the lower-cased, escape-decoded token (CSS is case-insensitive for these).
+#
+# Sources. Properties, descriptors, value keywords, colours, functions, pseudo-classes and pseudo-elements, at-rules and units
+# were extracted from the grammar snapshot of the MDN data project (github.com/mdn/data, css/*.json, December 2026), which
+# is generated from the CSS specifications (Values and Units 4, Color 4, Fonts 4, Selectors 4, Media Queries 5, Backgrounds
+# and Borders 3, Text 4, Grid 2, Flexbox 1, Animations 1, Transitions 1, Containment 3, Cascade 5, Masking 1, Paged Media 3,
+# Counter Styles 3, Compositing 1, Filter Effects 1, SVG 2); the lists were not edited word by word. Added by hand from the
+# named specification: the predefined counter styles (Counter Styles 3 section 6), media types and features and their values
+# (Media Queries 4/5, Appendix A for the deprecated types), the SVG keywords that SVG attributes take (SVG 2, Filter Effects
+# 1, CSS Masking 1; lower case), the MathML Core and MathML 3 keywords, the page margin boxes (Paged Media 3 section 4), and
+# the font formats and technologies of Fonts 4 (src descriptor). Office HTML (the "mso" names and the Word-only properties
+# below) follows the "Office HTML and XML Reference" and the markup Office writes; it is from memory and fail-closed.
+# Never in any list: behavior, -moz-binding, expression and every name containing them (script-capable CSS; PLAN 3d).
+# A vendor prefix (-webkit- -moz- -ms- -o- -khtml-) followed by a word of a list is accepted by the reader.
+# Format: SECTION word... (lines of one section are added together).
+format 1
+
+# Property names and descriptor names (at-rules: font-face, page, counter-style, property, ...), media feature names, mso-* and Word-only properties.
+property -moz-appearance -moz-border-bottom-colors -moz-border-left-colors -moz-border-right-colors
+property -moz-border-top-colors -moz-context-properties -moz-float-edge -moz-force-broken-image-icon -moz-orient
+property -moz-outline-radius -moz-outline-radius-bottomleft -moz-outline-radius-bottomright -moz-outline-radius-topleft
+property -moz-outline-radius-topright -moz-stack-sizing -moz-text-blink -moz-user-focus -moz-user-input -moz-user-modify
+property -moz-window-dragging -moz-window-shadow -ms-accelerator -ms-block-progression -ms-content-zoom-chaining
+property -ms-content-zoom-limit -ms-content-zoom-limit-max -ms-content-zoom-limit-min -ms-content-zoom-snap
+property -ms-content-zoom-snap-points -ms-content-zoom-snap-type -ms-content-zooming -ms-filter -ms-flow-from -ms-flow-into
+property -ms-grid-columns -ms-grid-rows -ms-high-contrast-adjust -ms-hyphenate-limit-chars -ms-hyphenate-limit-lines
+property -ms-hyphenate-limit-zone -ms-ime-align -ms-overflow-style -ms-scroll-chaining -ms-scroll-limit -ms-scroll-limit-x-max
+property -ms-scroll-limit-x-min -ms-scroll-limit-y-max -ms-scroll-limit-y-min -ms-scroll-rails -ms-scroll-snap-points-x
+property -ms-scroll-snap-points-y -ms-scroll-snap-type -ms-scroll-snap-x -ms-scroll-snap-y -ms-scroll-translation
+property -ms-scrollbar-3dlight-color -ms-scrollbar-arrow-color -ms-scrollbar-base-color -ms-scrollbar-darkshadow-color
+property -ms-scrollbar-face-color -ms-scrollbar-highlight-color -ms-scrollbar-shadow-color -ms-scrollbar-track-color
+property -ms-text-autospace -ms-touch-select -ms-user-select -ms-wrap-flow -ms-wrap-margin -ms-wrap-through -webkit-appearance
+property -webkit-border-after -webkit-border-after-color -webkit-border-after-style -webkit-border-after-width
+property -webkit-border-before -webkit-border-before-color -webkit-border-before-style -webkit-border-before-width
+property -webkit-border-end -webkit-border-end-color -webkit-border-end-style -webkit-border-end-width -webkit-border-start
+property -webkit-border-start-color -webkit-border-start-style -webkit-border-start-width -webkit-box-reflect
+property -webkit-line-clamp -webkit-mask -webkit-mask-attachment -webkit-mask-clip -webkit-mask-composite -webkit-mask-image
+property -webkit-mask-origin -webkit-mask-position -webkit-mask-position-x -webkit-mask-position-y -webkit-mask-repeat
+property -webkit-mask-repeat-x -webkit-mask-repeat-y -webkit-mask-size -webkit-overflow-scrolling -webkit-tap-highlight-color
+property -webkit-text-fill-color -webkit-text-stroke -webkit-text-stroke-color -webkit-text-stroke-width -webkit-touch-callout
+property -webkit-user-modify -webkit-user-select accent-color additive-symbols align-content align-items align-self
+property align-tracks alignment-baseline all anchor-name anchor-scope animation animation-composition animation-delay
+property animation-direction animation-duration animation-fill-mode animation-iteration-count animation-name
+property animation-play-state animation-range animation-range-end animation-range-start animation-timeline
+property animation-timing-function animation-trigger any-hover any-pointer appearance ascent-override aspect-ratio
+property backdrop-filter backface-visibility background background-attachment background-blend-mode background-clip
+property background-color background-image background-origin background-position background-position-x background-position-y
+property background-repeat background-size base-palette baseline-shift baseline-source bleed block-size border border-block
+property border-block-color border-block-end border-block-end-color border-block-end-style border-block-end-width
+property border-block-start border-block-start-color border-block-start-style border-block-start-width border-block-style
+property border-block-width border-bottom border-bottom-color border-bottom-left-radius border-bottom-right-radius
+property border-bottom-style border-bottom-width border-collapse border-color border-end-end-radius border-end-start-radius
+property border-image border-image-outset border-image-repeat border-image-slice border-image-source border-image-width
+property border-inline border-inline-color border-inline-end border-inline-end-color border-inline-end-style
+property border-inline-end-width border-inline-start border-inline-start-color border-inline-start-style
+property border-inline-start-width border-inline-style border-inline-width border-left border-left-color border-left-style
+property border-left-width border-radius border-right border-right-color border-right-style border-right-width border-shape
+property border-spacing border-start-end-radius border-start-start-radius border-style border-top border-top-color
+property border-top-left-radius border-top-right-radius border-top-style border-top-width border-width bottom box-align
+property box-decoration-break box-direction box-flex box-flex-group box-lines box-ordinal-group box-orient box-pack box-shadow
+property box-sizing break-after break-before break-inside caption-side caret caret-animation caret-color caret-shape clear clip
+property clip-path clip-rule color color-gamut color-index color-interpolation color-interpolation-filters color-scheme
+property column-count column-fill column-gap column-height column-rule column-rule-color column-rule-style column-rule-width
+property column-span column-width column-wrap columns contain contain-intrinsic-block-size contain-intrinsic-height
+property contain-intrinsic-inline-size contain-intrinsic-size contain-intrinsic-width container container-name container-type
+property content content-visibility corner-block-end-shape corner-block-start-shape corner-bottom-left-shape
+property corner-bottom-right-shape corner-bottom-shape corner-end-end-shape corner-end-start-shape corner-inline-end-shape
+property corner-inline-start-shape corner-left-shape corner-right-shape corner-shape corner-start-end-shape
+property corner-start-start-shape corner-top-left-shape corner-top-right-shape corner-top-shape counter-increment counter-reset
+property counter-set cursor cx cy d descent-override device-aspect-ratio device-height device-width direction display
+property display-mode dominant-baseline dynamic-range dynamic-range-limit empty-cells fallback field-sizing fill fill-opacity
+property fill-rule filter flex flex-basis flex-direction flex-flow flex-grow flex-line-count flex-shrink flex-wrap flip float
+property flood-color flood-opacity font font-display font-family font-feature-settings font-kerning font-language-override
+property font-optical-sizing font-palette font-size font-size-adjust font-smooth font-stretch font-style font-synthesis
+property font-synthesis-position font-synthesis-small-caps font-synthesis-style font-synthesis-weight font-variant
+property font-variant-alternates font-variant-caps font-variant-east-asian font-variant-emoji font-variant-ligatures
+property font-variant-numeric font-variant-position font-variation-settings font-weight font-width forced-color-adjust
+property forced-colors frame-sizing gap grid grid-area grid-auto-columns grid-auto-flow grid-auto-rows grid-column
+property grid-column-end grid-column-gap grid-column-start grid-gap grid-row grid-row-end grid-row-gap grid-row-start
+property grid-template grid-template-areas grid-template-columns grid-template-rows hanging-punctuation height
+property horizontal-viewport-segments hover hyphenate-character hyphenate-limit-chars hyphens image-orientation image-rendering
+property image-resolution ime-mode inherits initial-letter initial-letter-align initial-value inline-size inset inset-block
+property inset-block-end inset-block-start inset-inline inset-inline-end inset-inline-start interactivity interest-delay
+property interest-delay-end interest-delay-start interpolate-size inverted-colors isolation justify-content justify-items
+property justify-self justify-tracks layout-flow layout-grid layout-grid-char layout-grid-line layout-grid-mode
+property layout-grid-type left letter-spacing lighting-color line-break line-clamp line-gap-override line-height
+property line-height-step link-parameters list-style list-style-image list-style-position list-style-type margin margin-block
+property margin-block-end margin-block-start margin-bottom margin-inline margin-inline-end margin-inline-start margin-left
+property margin-right margin-top margin-trim marker marker-end marker-mid marker-start marks mask mask-border mask-border-mode
+property mask-border-outset mask-border-repeat mask-border-slice mask-border-source mask-border-width mask-clip mask-composite
+property mask-image mask-mode mask-origin mask-position mask-repeat mask-size mask-type masonry-auto-flow math-depth math-shift
+property math-style max-block-size max-height max-inline-size max-lines max-width min-block-size min-height min-inline-size
+property min-width mix-blend-mode monochrome mso-add-space mso-ansi-font-size mso-ansi-font-style mso-ansi-font-weight
+property mso-ansi-language mso-ascii-font-family mso-ascii-theme-font mso-background-source mso-bidi-font-family
+property mso-bidi-font-size mso-bidi-font-style mso-bidi-font-weight mso-bidi-language mso-bidi-theme-font mso-bookmark
+property mso-border-alt mso-border-between mso-border-between-alt mso-border-bottom-alt mso-border-bottom-themecolor
+property mso-border-left-alt mso-border-left-themecolor mso-border-right-alt mso-border-right-themecolor mso-border-shadow
+property mso-border-themecolor mso-border-themeshade mso-border-themetint mso-border-top-alt mso-border-top-themecolor
+property mso-break-type mso-cellspacing mso-char-indent-count mso-char-type mso-color-alt mso-column-break-before mso-columns
+property mso-comment-date mso-comment-reference mso-contextual-alternates mso-data-placement mso-default-props
+property mso-direction-alt mso-displayed-decimal-separator mso-displayed-thousand-separator mso-effects mso-element
+property mso-element-anchor-horizontal mso-element-anchor-lock mso-element-anchor-vertical mso-element-frame-height
+property mso-element-frame-hspace mso-element-frame-vspace mso-element-frame-width mso-element-left mso-element-top
+property mso-element-wrap mso-endnote-id mso-endnote-numbering-restart mso-endnote-numbering-start mso-endnote-numbering-style
+property mso-endnote-position mso-even-footer mso-even-header mso-fareast-font-family mso-fareast-hint mso-fareast-language
+property mso-fareast-theme-font mso-first-footer mso-first-header mso-fit-shape-to-text mso-fit-text-to-shape mso-font-alt
+property mso-font-charset mso-font-kerning mso-font-pitch mso-font-signature mso-footer mso-footer-margin mso-footnote-id
+property mso-footnote-numbering-restart mso-footnote-numbering-start mso-footnote-numbering-style mso-footnote-position
+property mso-generic-font-family mso-gutter-margin mso-hansi-font-family mso-hansi-theme-font mso-header mso-header-margin
+property mso-height-alt mso-height-percent mso-height-relative mso-height-rule mso-height-source mso-hide mso-highlight
+property mso-hyphenate mso-ignore mso-lang mso-layout-flow-alt mso-layout-grid-align mso-left-percent mso-level-legacy
+property mso-level-legacy-indent mso-level-legacy-space mso-level-number-format mso-level-number-position mso-level-start-at
+property mso-level-style-link mso-level-suffix mso-level-tab-stop mso-level-text mso-ligatures mso-line-height-alt
+property mso-line-height-rule mso-line-numbers-count-by mso-line-numbers-distance mso-line-numbers-restart
+property mso-line-numbers-start-at mso-list mso-margin-bottom-alt mso-margin-top-alt mso-next-textbox mso-no-break mso-no-proof
+property mso-number-format mso-number-forms mso-number-spacing mso-outline-level mso-padding-alt mso-padding-bottom-alt
+property mso-padding-left-alt mso-padding-right-alt mso-padding-top-alt mso-page-border-alignment mso-page-border-display
+property mso-page-border-offset-from mso-page-border-surround-footer mso-page-border-surround-header mso-page-border-zorder
+property mso-page-orientation mso-pagination mso-paper-source mso-para-margin mso-para-margin-bottom mso-para-margin-left
+property mso-para-margin-right mso-para-margin-top mso-pattern mso-position-horizontal mso-position-horizontal-relative
+property mso-position-vertical mso-position-vertical-relative mso-protection mso-rotate mso-shading-color mso-shading-pattern
+property mso-spacerun mso-special-character mso-special-format mso-style-id mso-style-link mso-style-locked mso-style-name
+property mso-style-next mso-style-noshow mso-style-parent mso-style-priority mso-style-qformat mso-style-type mso-style-unhide
+property mso-style-update mso-stylistic-set mso-tab-alignment mso-tab-count mso-tab-leader mso-tab-stop
+property mso-table-anchor-horizontal mso-table-anchor-vertical mso-table-bspace mso-table-dir mso-table-layout-alt
+property mso-table-left mso-table-lspace mso-table-overlap mso-table-rspace mso-table-top mso-table-tspace mso-table-wrap
+property mso-text-animation mso-text-control mso-text-orientation mso-text-raise mso-text-scale mso-text-shadow mso-themecolor
+property mso-themeshade mso-themetint mso-title-page mso-top-percent mso-tstyle-border-bottom mso-tstyle-border-insideh
+property mso-tstyle-border-insidev mso-tstyle-border-left mso-tstyle-border-right mso-tstyle-border-top mso-tstyle-colband-size
+property mso-tstyle-rowband-size mso-tstyle-shading mso-tstyle-vert-align mso-width-alt mso-width-percent mso-width-relative
+property mso-width-source mso-wrap-distance-bottom mso-wrap-distance-left mso-wrap-distance-right mso-wrap-distance-top
+property mso-wrap-edited mso-wrap-style mso-yfti-cnfc mso-yfti-firstrow mso-yfti-iridoc mso-yfti-irow mso-yfti-lastrow
+property mso-yfti-row mso-yfti-tbllook mso-yfti-tbllookfirstcolumn mso-yfti-tbllookfirstrow mso-yfti-tbllooklastcolumn
+property mso-yfti-tbllooklastrow mso-yfti-tbllooknocolband mso-yfti-tbllooknorowband nav-controls navigation negative
+property object-fit object-position object-view-box offset offset-anchor offset-distance offset-path offset-position
+property offset-rotate opacity order orientation orphans outline outline-color outline-offset outline-style outline-width
+property overflow overflow-anchor overflow-block overflow-clip-box overflow-clip-margin overflow-inline overflow-wrap
+property overflow-x overflow-y overlay override-colors pad padding padding-block padding-block-end padding-block-start
+property padding-bottom padding-inline padding-inline-end padding-inline-start padding-left padding-right padding-top page
+property page-break-after page-break-before page-break-inside page-margin-safety page-orientation paint-order path-length
+property perspective perspective-origin place-content place-items place-self pointer pointer-events position position-anchor
+property position-area position-try position-try-fallbacks position-try-order position-visibility prefers-color-scheme
+property prefers-contrast prefers-reduced-data prefers-reduced-motion prefers-reduced-transparency prefix print-color-adjust
+property punctuation-trim punctuation-wrap quotes r range reading-flow reading-order resize resolution right rotate rotation
+property row-gap ruby-align ruby-merge ruby-overhang ruby-position rx ry scale scan scripting scroll-axis-lock
+property scroll-initial-target scroll-margin scroll-margin-block scroll-margin-block-end scroll-margin-block-start
+property scroll-margin-bottom scroll-margin-inline scroll-margin-inline-end scroll-margin-inline-start scroll-margin-left
+property scroll-margin-right scroll-margin-top scroll-marker-group scroll-padding scroll-padding-block scroll-padding-block-end
+property scroll-padding-block-start scroll-padding-bottom scroll-padding-inline scroll-padding-inline-end
+property scroll-padding-inline-start scroll-padding-left scroll-padding-right scroll-padding-top scroll-snap-align
+property scroll-snap-coordinate scroll-snap-destination scroll-snap-points-x scroll-snap-points-y scroll-snap-stop
+property scroll-snap-type scroll-snap-type-x scroll-snap-type-y scroll-target-group scroll-timeline scroll-timeline-axis
+property scroll-timeline-name scrollbar-color scrollbar-gutter scrollbar-width shape-image-threshold shape-margin shape-outside
+property shape-rendering size size-adjust speak-as src stop-color stop-opacity stroke stroke-color stroke-dasharray
+property stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit stroke-opacity stroke-width suffix symbols syntax
+property system tab-interval tab-size tab-stops table-layout text-align text-align-last text-anchor text-autospace
+property text-autospace-size text-box text-box-edge text-box-trim text-combine-upright text-decoration text-decoration-color
+property text-decoration-inset text-decoration-line text-decoration-skip text-decoration-skip-ink text-decoration-skip-spaces
+property text-decoration-style text-decoration-thickness text-emphasis text-emphasis-color text-emphasis-position
+property text-emphasis-style text-fit text-indent text-justify text-justify-trim text-kashida text-kashida-space
+property text-line-through text-orientation text-overflow text-rendering text-shadow text-size-adjust text-spacing-trim
+property text-transform text-underline text-underline-offset text-underline-position text-wrap text-wrap-mode text-wrap-style
+property timeline-scope timeline-trigger timeline-trigger-activation-range timeline-trigger-activation-range-end
+property timeline-trigger-activation-range-start timeline-trigger-active-range timeline-trigger-active-range-end
+property timeline-trigger-active-range-start timeline-trigger-name timeline-trigger-source top touch-action transform
+property transform-box transform-origin transform-style transition transition-delay transition-duration transition-property
+property transition-timing-function translate trigger-scope types unicode-bidi unicode-range update user-select
+property v-rotate-letters v-same-letter-heights v-text-align v-text-anchor v-text-kern v-text-reverse v-text-spacing
+property v-text-spacing-mode vector-effect vertical-align vertical-viewport-segments video-dynamic-range view-timeline
+property view-timeline-axis view-timeline-inset view-timeline-name view-transition-class view-transition-name
+property view-transition-scope visibility white-space white-space-collapse widows width will-change window-drag word-break
+property word-spacing word-wrap writing-mode x y z-index zoom
+
+# Value keywords: all keyword values of all properties, named colours, system colours, media types and values, counter styles, Office values.
+word -apple-pay-button -infinity -moz-mac-unified-toolbar -moz-win-borderless-glass -moz-win-browsertabbar-toolbox
+word -moz-win-communications-toolbox -moz-win-communicationstext -moz-win-exclude-glass -moz-win-glass
+word -moz-win-media-toolbox -moz-win-mediatext -moz-window-button-box -moz-window-button-box-maximized
+word -moz-window-button-close -moz-window-button-maximize -moz-window-button-minimize -moz-window-button-restore
+word -moz-window-frame-bottom -moz-window-frame-left -moz-window-frame-right -moz-window-titlebar
+word -moz-window-titlebar-maximized -ms-autohiding-scrollbar -n -n- a a3 a4 a5 a98-rgb above absolute accent1 accent2
+word accent3 accent4 accent5 accent6 accentcolor accentcolortext accumulate active activeborder activecaption activetext
+word actuarial add additive after after-edge alias aliceblue all all-petite-caps all-scroll all-small-caps allow-discrete
+word allow-end allow-keywords alpha alphabetic alt alternate alternate-reverse always anchor-center anchors-valid
+word anchors-visible and angle animate animatecolor animatemotion animatetransform annotation antiquewhite any anywhere
+word appworkspace aqua aquamarine arabic-indic arcs arithmetic armenian around at at-least atop aural auto auto-add
+word auto-fill auto-fit auto-flow auto-phrase auto-start-reverse avoid avoid-column avoid-page avoid-region axis azure b b4
+word b5 background background1 background2 backgroundalpha backgroundimage backwards balance bar baseline before
+word before-edge beige below bengali bevel bevelled bidi-override bisque black blanchedalmond blank blink block block-axis
+word block-end block-start blue blueviolet bold bold-fraktur bold-italic bold-sans-serif bold-script bolder border
+word border-area border-box both both-edges bottom bottom-center bottom-left bottom-left-corner bottom-right
+word bottom-right-corner bottom-to-top bottomleft bottomright box box-decoration braille break-all break-spaces break-word
+word brown browser bt bullets burlywood butt button button-arrow-down button-arrow-next button-arrow-previous
+word button-arrow-up button-bevel button-focus buttonborder buttonface buttonhighlight buttonshadow buttontext cadetblue
+word cambodian canvas canvastext cap cap-height capitalize caption captiontext caret cell center central ch ch-width
+word chained char character-variant chartreuse checkbox checkbox-container checkbox-label checkmenuitem chocolate circle
+word cjk-decimal cjk-earthly-branch cjk-heavenly-stem cjk-ideographic clamp clear clip clone close-quote closest-corner
+word closest-side cm coarse col-resize collapse color color-burn color-dodge column column-reverse comment comment-list
+word common-ligatures compact condensed consistent constrained contain content content-block-size content-box
+word content-height content-inline-size content-width contents context context-fill context-menu context-stroke contextual
+word copy coral cornflowerblue cornsilk cover crimson crisp-edges crispedges crop cross crosshair currentcolor cursive
+word custom cyan cyclic dark dark1 dark2 darkblue darkcyan darken darkgoldenrod darkgray darkgreen darkgrey darkkhaki
+word darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray
+word darkslategrey darkturquoise darkviolet dashed decimal decimal-leading-zero decimalpoint decorative decreasing deeppink
+word deepskyblue default default-button definite-first deg dense destination-atop destination-in destination-out
+word destination-over devanagari diagonal-fractions difference digits dilate dimgray dimgrey disabled disc
+word disclosure-closed disclosure-open discrete discretionary-ligatures display-p3 display-p3-linear dodgerblue dot dotted
+word double double-circle double-struck down downdiagonalstrike drag dualbutton duplicate e e-resize each-line ease ease-in
+word ease-in-out ease-out economy edges element ellipse ellipsis em embed embossed emoji enabled end endnote-list entry
+word entry-crossing erode ethiopic-numeric even evenodd ew-resize ex ex-height exact exactly exclude exclusion exit
+word exit-crossing expanded export-only extends extra-condensed extra-expanded fallback false fangsong fantasy
+word farthest-corner farthest-side fast field field-begin field-end field-separator fieldtext fill fill-box fill-opacity
+word filled fillpaint fine firebrick first first-letter fit-content fixed fixed-position flat flex flex-end flex-flow
+word flex-start flex-visual flip flip-block flip-inline flip-start floralwhite flow flow-root followedhyperlink footnote
+word footnote-list force-end forestgreen forwards fractalnoise fraktur frame freeze frequency from from-font from-image
+word fuchsia full-size-kana full-width fullscreen g gainsboro gamma geometricprecision georgian ghostwhite gold goldenrod
+word grab grabbing grad grammar-error gray graytext green greenyellow grey grid grid-columns grid-order grid-rows grippers
+word groove groupbox grow gujarati gurmukhi handheld hanging hard-light hebrew height help hidden hide high highlight
+word highlighttext hiragana hiragana-iroha historical-forms historical-ligatures honeydew horizontal horizontal-ideographic
+word horizontal-tb horizontalstrike hotpink hover hsl hue huerotate hwb hyperlink hz i ic ic-height ic-width icon identity
+word ideograph-alpha ideograph-numeric ideograph-parenthesis ideograph-space ideographic ideographic-ink ignore important
+word in inactive inactiveborder inactivecaption inactivecaptiontext increasing indefinite indianred indigo inert infinite
+word infinity infix infobackground infotext inherit initial initial-only inline inline-axis inline-block inline-end
+word inline-flex inline-grid inline-list-item inline-size inline-start inline-table inner-spin-button inset inside integer
+word inter-character inter-word interlace intersect isolate isolate-override italic ivory japanese-formal japanese-informal
+word jis-b4 jis-b5 jis04 jis78 jis83 jis90 jump-both jump-end jump-none jump-start justify kannada katakana katakana-iroha
+word keep-all khaki khmer khz korean-hangul-formal korean-hanja-formal korean-hanja-informal lab landscape lao large larger
+word last lavender lavenderblush lawngreen layer layout lch leading-spaces ledger left left-bottom left-middle left-top
+word legacy legal lemonchiffon length lengthadjust less letter lh light light1 light2 lightblue lightcoral lightcyan
+word lighten lighter lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue
+word lightslategray lightslategrey lightsteelblue lightyellow lime limegreen limited line line-break line-through linear
+word linearrgb linen lines-together lining-nums linktext list list-item listbox listitem literal-punctuation local longdiv
+word longer looped loose lower-alpha lower-armenian lower-greek lower-latin lower-roman lowercase lr lr-tb ltr luminance
+word luminancetoalpha luminosity madruwb magenta major-ascii major-bidi major-fareast major-hansi major-latin malayalam
+word mandatory manipulation manual margin margin-box mark markers marktext maroon match-element match-parent match-source
+word math math-auto mathematical matrix max-content maximum media media-controls-background
+word media-controls-fullscreen-background media-current-time-display media-enter-fullscreen-button
+word media-exit-fullscreen-button media-fullscreen-button media-mute-button media-overlay-play-button media-play-button
+word media-seek-back-button media-seek-forward-button media-slider media-sliderthumb media-time-remaining-display
+word media-toggle-closed-captions-button media-volume-slider media-volume-slider-container media-volume-sliderthumb medium
+word mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise
+word mediumvioletred meet menu menuarrow menubar menucheckbox menuimage menuitem menuitemtext menulist menulist-button
+word menulist-text menulist-textfield menupopup menuradio menuseparator menutext message-box meter meterbar meterchunk
+word middle midnightblue min-content minimal-ui minor-ascii minor-bidi minor-fareast minor-hansi minor-latin mintcream
+word mistyrose miter miter-clip mixed mm moccasin modern mongolian monospace more most-block-size most-height
+word most-inline-size most-width move ms multiple multiply myanmar n n- n-resize nan navajowhite navy ne-resize nearest
+word nesw-resize never next no no-change no-clip no-close-quote no-common-ligatures no-contextual
+word no-discretionary-ligatures no-drag no-drop no-historical-ligatures no-limit no-line-numbers no-open-quote no-overflow
+word no-preference no-punctuation no-repeat no-wrap-beside non-rotation non-scaling-size non-scaling-stroke none nonzero
+word normal nostitch not not-allowed notch nowrap ns-resize number numbers numeric numeric-only nw-resize nwse-resize
+word objectboundingbox objects oblique odd of off oklab oklch oldlace oldstyle-nums olive olivedrab on only open open-quote
+word optimizelegibility optimizespeed optional or orange orangered orchid ordered ordinal orient oriya ornaments outset
+word outside over overlay overline p3 pack pad padding padding-box page page-break paged paint painted palegoldenrod
+word palegreen paleturquoise palevioletred pan-down pan-left pan-right pan-up pan-x pan-y papayawhip para-border-div
+word paragraph pause paused pc peachpuff per-line per-line-all persian personal personal-compose personal-reply peru
+word petite-caps phasorangle pi picture-in-picture pinch-zoom pink pixelated plaintext play play-backwards play-forwards
+word play-once plum plus-darker plus-lighter pointer portrait position postfix powderblue pre pre-line pre-wrap prefix
+word preserve preserve-3d preserve-breaks preserve-parent-color preserve-spaces pretty print progress progress-bar
+word progress-bar-value progressbar progressbar-vertical progresschunk progresschunk-vertical progressive projection
+word prophoto-rgb proportional-nums proportional-width proximity pt purple push-button px q r rad radical radio
+word radio-container radio-label radiomenuitem railed range range-thumb raw-string read-only read-write
+word read-write-plaintext-only rebeccapurple rec2020 recto red reduce reflect region relative rem remove repeat repeat-x
+word repeat-y replace replay reset reset-size resizer resizerpanel reverse revert revert-layer ridge right right-bottom
+word right-middle right-top rl rl-tb rlh roman root rosybrown rotate rotate-left rotate-right round roundedbox row
+word row-resize row-reverse royalblue rtl ruby ruby-base ruby-base-container ruby-text ruby-text-container run-in running s
+word s-resize saddlebrown safe salmon sandybrown sans-serif sans-serif-bold-italic sans-serif-italic saturate saturation
+word scale scale-down scale-horizontal scale-vertical scalethumb-horizontal scalethumb-vertical scalethumbend
+word scalethumbstart scalethumbtick scoop screen script scroll scroll-position scroll-state scrollbar scrollbarbutton-down
+word scrollbarbutton-left scrollbarbutton-right scrollbarbutton-up scrollbarthumb-horizontal scrollbarthumb-vertical
+word scrollbartrack-horizontal scrollbartrack-vertical se-resize seagreen searchfield searchfield-cancel-button
+word searchfield-decoration searchfield-results-button searchfield-results-decoration seashell section-break select
+word select-after select-all select-before select-menu select-same selecteditem selecteditemtext self self-block
+word self-block-end self-block-start self-end self-inline self-inline-end self-inline-start self-start semi-condensed
+word semi-expanded separate separator serif sesame set sheet shorter show shrink sides sideways sideways-lr sideways-rl
+word sienna silver simp-chinese-formal simp-chinese-informal simplified single size skewx skewy skyblue slashed-zero
+word slateblue slategray slategrey slice slider-horizontal slider-vertical sliderthumb-horizontal sliderthumb-vertical slow
+word small small-caps small-caption smaller smooth snap snow soft-light solid source-atop source-in source-order source-out
+word source-over sourcealpha sourcegraphic space space-all space-around space-between space-evenly space-first spaces
+word spacing spacingandglyphs span span-all span-block-end span-block-start span-bottom span-end span-inline-end
+word span-inline-start span-left span-right span-self-block-end span-self-block-start span-self-end span-self-inline-end
+word span-self-inline-start span-self-start span-start span-top span-x-end span-x-self-end span-x-self-start span-x-start
+word span-y-end span-y-self-end span-y-self-start span-y-start speech spell-out spelling-error spinner spinner-downbutton
+word spinner-textfield spinner-upbutton splitter spread springgreen square square-button squircle srgb srgb-linear stable
+word stacked-fractions standalone standard start static status-bar statusbar statusbarpanel statusline steelblue step-end
+word step-start sticky stitch stretch stretch-to-fit stretched strict string stroke stroke-box stroke-opacity strokepaint
+word style styleset stylistic sub subgrid subtract sum super supports sw-resize swap swash swiss symbol symbolic system-ui
+word tab tab-scroll-arrow-back tab-scroll-arrow-forward table table-caption table-cell table-column table-column-group
+word table-footer-group table-header-group table-row table-row-group tabpanel tabpanels tabular-nums tailed tamil tan tb
+word tb-rl teal telugu text text-after-edge text-before-edge text-bottom text-top text1 text2 textarea textfield
+word textfield-multiline textlength thai thick thin thistle threeddarkshadow threedface threedhighlight threedlightshadow
+word threedshadow tibetan time titling-caps to to-zero toggle tomato toolbar toolbarbutton toolbarbutton-dropdown
+word toolbargripper toolbox tooltip top top-center top-left top-left-corner top-right top-right-corner top-to-bottom
+word topleft topright touch trad-chinese-formal trad-chinese-informal traditional trailing-spaces translate transparent
+word treeheader treeheadercell treeheadersortarrow treeitem treeline treetwisty treetwistyopen treeview triangle trim-both
+word trim-end trim-start true tty turbulence turn turquoise tv ui-monospace ui-rounded ui-sans-serif ui-serif
+word ultra-condensed ultra-expanded under underline underscore unicase unicode unsafe unset up updiagonalarrow
+word updiagonalstrike upper-alpha upper-armenian upper-latin upper-roman uppercase upright url use-script userspaceonuse
+word variable vb verso vertical vertical-ideographic vertical-lr vertical-rl vertical-text vertical-to-horizontal
+word verticalstrike vh vi view-box violet visible visiblefill visiblepainted visiblestroke visitedtext vmax vmin vw
+word w-resize wait wavy weight wheat white whitesmoke widow-orphan width window window-controls-overlay windowframe
+word windowtext words wrap wrap-reverse write-only x x-end x-large x-self-end x-self-start x-small x-start xmaxymax
+word xmaxymid xmaxymin xmidymax xmidymid xmidymin xminymax xminymid xminymin xor xx-large xx-small xxx-large xyz xyz-d50
+word xyz-d65 y y-end y-self-end y-self-start y-start yellow yellowgreen yes z zoom zoom-in zoom-out
+
+# Function names (value functions, pseudo-class functions, at-rule functions).
+function -moz-any -webkit-any abs acos active-view-transition-type add alpha anchor anchor-size annotation asin atan
+function atan2 attr blur brightness calc calc-size character-variant circle clamp color color-mix conic-gradient contrast cos
+function counter counters cross-fade cubic-bezier cue cue-region current dir drop-shadow dynamic-range-limit-mix element
+function ellipse env exp fit-content font-format font-tech format future global grayscale has highlight host host-context hsl
+function hsla hue-rotate hwb hypot image image-set inset invert is lab lang layer lch leader light-dark linear linear-gradient
+function local log matches matrix matrix3d max min minmax mod not nth-child nth-col nth-last-child nth-last-col
+function nth-last-of-type nth-of-type oklab oklch opacity ornaments paint palette-mix param part past path perspective polygon
+function pow radial-gradient ray rect rem repeat repeating-conic-gradient repeating-linear-gradient repeating-radial-gradient
+function reversed rgb rgba rotate rotate3d rotatex rotatey rotatez round saturate scale scale3d scalex scaley scalez scope
+function scroll scroll-state selector sepia shape sign sin skew skewx skewy slotted snapinterval snaplist sqrt src state steps
+function style styleset stylistic superellipse supports swash symbols tan target-counter target-counters target-text tech
+function translate translate3d translatex translatey translatez type url var view view-transition-group
+function view-transition-image-pair view-transition-new view-transition-old where xywh
+
+# Units of CSS dimensions (Values 4 section 6 to 8, Containment 3, Resolution).
+unit cap ch cm cqb cqh cqi cqmax cqmin cqw deg dpcm dpi dppx dvb dvh dvi dvmax dvmin dvw em ex fr grad hz ic in khz lh
+unit lvb lvh lvi lvmax lvmin lvw mm ms pc pt px q rad rcap rch rem rex ric rlh s svb svh svi svmax svmin svw turn vb vh vi
+unit vmax vmin vw x
+
+# Pseudo-class and pseudo-element names (without the colons).
+pseudo -moz-progress-bar -moz-range-progress -moz-range-thumb -moz-range-track -ms-browse -ms-check -ms-clear
+pseudo -ms-expand -ms-fill -ms-fill-lower -ms-fill-upper -ms-reveal -ms-thumb -ms-ticks-after -ms-ticks-before -ms-tooltip
+pseudo -ms-track -ms-value -webkit-progress-bar -webkit-progress-inner-value -webkit-progress-value
+pseudo -webkit-slider-runnable-track -webkit-slider-thumb active active-view-transition active-view-transition-type after
+pseudo any-link autofill backdrop before blank buffering checked checkmark cue cue-region current default defined
+pseudo details-content dir disabled empty enabled file-selector-button first first-child first-letter first-line
+pseudo first-of-type focus focus-visible focus-within fullscreen future grammar-error has has-slotted highlight host
+pseudo host-context hover in-range indeterminate invalid is lang last-child last-of-type left link local-link marker modal
+pseudo muted not nth-child nth-last-child nth-last-of-type nth-of-type only-child only-of-type open optional out-of-range
+pseudo part past paused picker picker-icon picture-in-picture placeholder placeholder-shown playing popover-open read-only
+pseudo read-write required right root scope scroll-marker scroll-marker-group seeking selection slotted spelling-error
+pseudo stalled state target target-current target-text target-within user-invalid user-valid valid view-transition
+pseudo view-transition-group view-transition-image-pair view-transition-new view-transition-old visited volume-locked where
+pseudo xr-overlay
+
+# At-rule names (without the @), and the page margin boxes.
+atrule annotation bottom-center bottom-left bottom-left-corner bottom-right bottom-right-corner character-variant
+atrule charset container counter-style custom-media document font-face font-feature-values font-palette-values
+atrule historical-forms import keyframes layer left-bottom left-middle left-top media namespace ornaments page position-try
+atrule property right-bottom right-middle right-top scope starting-style styleset stylistic supports swash top-center
+atrule top-left top-left-corner top-right top-right-corner view-transition viewport
+
+# Media and container query features (also with the min- and max- prefix).
+mediafeature any-hover any-pointer aspect-ratio block-size color color-gamut color-index device-aspect-ratio
+mediafeature device-height device-width display-mode dynamic-range forced-colors grid height horizontal-viewport-segments hover
+mediafeature inline-size inverted-colors monochrome nav-controls orientation overflow-block overflow-inline pointer
+mediafeature prefers-color-scheme prefers-contrast prefers-reduced-data prefers-reduced-motion prefers-reduced-transparency
+mediafeature resolution scan scripting update vertical-viewport-segments video-dynamic-range width
+
+# Generic font families, kept in a font family list (Fonts 4 section 2.1.1): every other family name is scrambled.
+generic cursive emoji fangsong fantasy math monospace sans-serif serif system-ui ui-monospace ui-rounded ui-sans-serif
+generic ui-serif
+
+# CSS-wide keywords.
+cssglobal inherit initial revert revert-layer unset
+
+# format() strings (Fonts 4 section 4.3.2).
+fontformat collection embedded-opentype opentype svg truetype woff woff2
+
+# tech() keywords (Fonts 4 section 4.3.3).
+fonttech color-cbdt color-colrv0 color-colrv1 color-sbix color-svg features-aat features-graphite features-opentype
+fonttech incremental palettes variations

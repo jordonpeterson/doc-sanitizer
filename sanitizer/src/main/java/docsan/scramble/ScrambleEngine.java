@@ -684,12 +684,21 @@ public final class ScrambleEngine {
         return o.toByteArray();
     }
 
+    /**
+     * Above this many bytes of {@code prefix ‖ body ‖ 0x00 ‖ attempt}, a stream MACs them once and clones that state for
+     * each block (review M6-3-b 5c: one unit of 2 MB took minutes, every block re-reading the whole unit). The values
+     * are the same either way.
+     */
+    private static final int CLONE_ABOVE = 512;
+
     /** {@code HMAC(key, prefix ‖ body ‖ 0x00 ‖ attempt ‖ counter)}, read two bytes at a time. */
     private final class Stream implements IntSupplier {
         private final byte[] head;
         private final byte[] block = new byte[32];
         private int counter;
         private int pos = 32;
+        /** The MAC state after {@code head}, for a long head; null when the head is MACed again for every block. */
+        private Mac after;
 
         Stream(byte[] prefix, byte[] body, int attempt) {
             head = new byte[prefix.length + body.length + 5];
@@ -701,18 +710,36 @@ public final class ScrambleEngine {
             head[at + 2] = (byte) (attempt >>> 16);
             head[at + 3] = (byte) (attempt >>> 8);
             head[at + 4] = (byte) attempt;
+            if (head.length > CLONE_ABOVE) {
+                try {
+                    Mac m = (Mac) mac.clone();
+                    m.update(head);
+                    after = m;
+                } catch (CloneNotSupportedException e) {
+                    after = null;                                   // a provider that cannot clone: the plain way
+                }
+            }
         }
 
         @Override
         public int getAsInt() {
             if (pos == 32) {
-                mac.update(head);
-                mac.update((byte) (counter >>> 24));
-                mac.update((byte) (counter >>> 16));
-                mac.update((byte) (counter >>> 8));
-                mac.update((byte) counter);
+                Mac m = mac;
+                if (after != null) {
+                    try {
+                        m = (Mac) after.clone();
+                    } catch (CloneNotSupportedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                } else {
+                    m.update(head);
+                }
+                m.update((byte) (counter >>> 24));
+                m.update((byte) (counter >>> 16));
+                m.update((byte) (counter >>> 8));
+                m.update((byte) counter);
                 try {
-                    mac.doFinal(block, 0);
+                    m.doFinal(block, 0);
                 } catch (ShortBufferException e) {
                     throw new IllegalStateException(e);
                 }

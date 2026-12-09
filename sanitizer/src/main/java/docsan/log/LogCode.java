@@ -192,7 +192,8 @@ public enum LogCode {
      * Markup with no rule inside a claimed part, under {@code --strictness strict} (D6): a known element or attribute
      * name where no rule expects it, a text node where none expects text, or a markup-compatibility list entry with
      * an undeclared prefix or an unknown name. Numbers: the part's index, what it is (1 element, 2 attribute, 3 text,
-     * 6 list entry).
+     * 6 list entry; in HTML 7 markup inside a body a browser reads as text or raw text, 8 a tag whose effect on foreign
+     * content depends on the part of the HTML tree the tool does not track, review M6-3-a F1).
      */
     MARKUP_NO_RULE(610),
     /**
@@ -316,7 +317,8 @@ public enum LogCode {
     SCRAMBLE_SPACE_EXHAUSTED(7009),
     /**
      * A changed character cannot be encoded in the text's encoding (a legacy charset, PLAN.md 3f): the run is
-     * refused rather than writing a substitute. Number: the item index in the text.
+     * refused rather than writing a substitute. Number: the item index in the text, never the character (a character
+     * of the input in a log line would be content; review M6-3-a F3).
      */
     TEXT_UNENCODABLE(7010),
     /** An encoded text does not decode back to the same items in its own encoding. Number: the first item index. */

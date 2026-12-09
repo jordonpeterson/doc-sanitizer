@@ -215,24 +215,27 @@ public class HtmlRunTest {
 
     @Test
     public void kindsOfHtmlThatAreNotBuiltEndTheRun() throws Exception {
-        // M6-2 built the URL, name, script and srcdoc classes; style (M6-3), namespaces (M6-3) and data: URLs (M6-4) remain.
-        refused("a.html", "<p style=\"color: red\">x</p>", 70, "E7014");
-        refused("a.html", "<style>.quillborne { color: red }</style>", 70, "E7014");
-        refused("a.html", "<html xmlns=\"http://www.w3.org/1999/xhtml\"><p>x</p></html>", 70, "E7014");
+        // M6-2 built the URL, name, script and srcdoc classes and M6-3 style and namespaces; data: URLs (M6-4) remain,
+        // in a style sheet and in a srcdoc as everywhere else.
         refused("a.html", "<img src=\"data:image/png;base64,AAAA\">", 70, "E7014");
-        refused("a.html", "<iframe srcdoc=\"&lt;p style=&quot;color:red&quot;&gt;x&lt;/p&gt;\"></iframe>", 70, "E7014");
+        refused("a.html", "<style>.quillborne { background: url(data:image/png;base64,AAAA) }</style>", 70, "E7014");
+        refused("a.html", "<p style=\"background: url(data:image/png;base64,AAAA)\">x</p>", 70, "E7014");
+        refused("a.html", "<iframe srcdoc=\"&lt;img src=&quot;data:image/png;base64,AAAA&quot;&gt;\"></iframe>", 70, "E7014");
     }
 
     @Test
     public void unknownMarkupIsRefusedWithoutContent() throws Exception {
         refused("a.html", "<quillborne>x</quillborne>", 6, "E0611");
         refused("a.html", "<p quillborne=\"x\">x</p>", 6, "E0611");
-        refused("a.html", "<svg><text>quillborne</text></svg>", 6, "E0611");
+        refused("a.html", "<svg><quillborne>x</quillborne></svg>", 6, "E0611");
+        refused("a.html", "<svg><text quillborne=\"x\">y</text></svg>", 6, "E0611");
+        refused("a.html", "<math><quillborne>x</quillborne></math>", 6, "E0611");
         refused("a.html", "<x-quillborne>y</x-quillborne>", 6, "E0611");
         refused("a.html", "</p quillborne=\"x\">", 6, "E0611");
         refused("a.html", "<textarea>quillborne <b>x</b></textarea>", 6, "E0610");
         refused("a.html", "<xmp>quillborne <i>x</i></xmp>", 6, "E0610");
-        refused("a.html", "<p>x</p><o:p>quillborne</o:p>", 6, "E0611");
+        refused("a.html", "<p>x</p><o:quillborne>quillborne</o:quillborne>", 6, "E0611");
+        refused("a.html", "<p>x</p><w:quillborne>quillborne</w:quillborne>", 6, "E0611");
     }
 
     @Test

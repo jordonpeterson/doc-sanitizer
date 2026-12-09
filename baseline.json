@@ -4,37 +4,7 @@
  "entries": [
   {
    "check": "*",
-   "fixture": "html/H08-style.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H09-svg.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
    "fixture": "html/H10-data-uri.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H11-hidden.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H13-office-html.htm",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H19-cdata-pi.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/H20-id-class-name.html",
    "location": "*"
   },
   {

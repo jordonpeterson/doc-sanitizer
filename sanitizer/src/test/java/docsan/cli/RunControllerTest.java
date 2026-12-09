@@ -28,7 +28,7 @@ public class RunControllerTest {
 
     /** An HTML page holding the words of the sample text, with a {@code style} attribute: a kind (M6-3) that is not built. */
     static byte[] page() {
-        return ("<!doctype html><p style=\"color: red\">Quillborne Vantreck ordered seventeen marrowpins from the Ostrelline "
+        return ("<!doctype html><p><img src=\"data:image/png;base64,AAAA\">Quillborne Vantreck ordered seventeen marrowpins from the Ostrelline "
                 + "depot. Invoice 4471902, filed under Brannoway.</p>\n").getBytes(StandardCharsets.UTF_8);
     }
 
@@ -44,7 +44,7 @@ public class RunControllerTest {
             Check.eq(Boolean.TRUE, ((Map<?, ?>) m.get("config")).get("seeded"), "seeded");
             Check.isTrue(m.containsKey("output") && m.get("output") == null, "output null");
             Check.eq("", r.stdout(), "stdout");
-            Check.eq("docsan: E7014 110\n", r.stderr(), "logged: a kind not built (a style class, 100 + 10)");
+            Check.eq("docsan: E7014 " + (100 + docsan.html.AttrPolicy.Cls.DATA_URI.ordinal()) + "\n", r.stderr(), "logged: a kind not built (a data: URL)");
             Check.eq(List.of(), docsan.testkit.TestPaths.listing(s.out), "output dir empty");
             Check.eq(List.of(), s.strays(), "stray writes");
             Check.isTrue(s.inputUnchanged(), "input unchanged");

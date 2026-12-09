@@ -35,12 +35,13 @@ public class AttrPolicyTest {
 
     @Test
     public void laterItemsClassesAreNeverText() {
+        // M6-3 built these classes; they are still never kept as written by the plain-value rule.
         String[][] later = {{"style", "STYLE"}, {"xmlns", "NAMESPACE"}, {"xmlns:o", "NAMESPACE"}};
         for (String[] a : later) {
             AttrPolicy.Rule r = P.rule("div", a[0]);
             Check.isTrue(r != null, a[0] + " has a rule");
             Check.eq(a[1], r.cls().name(), a[0] + " class");
-            Check.isFalse(r.cls().built(), a[0] + " is not built");
+            Check.isTrue(r.cls().built(), a[0] + " is built");
             Check.isFalse(P.keeps(r, a[0], "x"), a[0] + " is never kept");
         }
     }
@@ -50,7 +51,7 @@ public class AttrPolicyTest {
         Check.isTrue(P.rule("p", "quillborne") == null, "unknown");
         Check.isTrue(P.rule("p", "onquillborne") == null, "an event handler that is not one");
         Check.isTrue(P.rule("p", "value") != null && P.rule("p", "value").cls() == AttrPolicy.Cls.TEXT, "value is text");
-        Check.isTrue(P.rule("p", "xmlns") != null && !P.rule("p", "xmlns").cls().built(), "namespaces are later");
+        Check.isTrue(P.rule("p", "xmlns") != null && P.rule("p", "xmlns").cls() == AttrPolicy.Cls.NAMESPACE, "namespaces");
     }
 
     @Test
@@ -152,7 +153,7 @@ public class AttrPolicyTest {
         for (AttrPolicy.Cls c : AttrPolicy.Cls.values()) {
             boolean built = switch (c) {
                 case TEXT, ENUM, BOOL, INT, MEASURE, LANG, CHARSET, META_CONTENT, URL, NAME, SCRIPT, DOCUMENT, ENUMS,
-                        URLS, SRCSET, NUMLIST -> true;
+                        URLS, SRCSET, NUMLIST, STYLE, NAMESPACE, CSSVALUE, PATH, NUMBERS, TRANSFORM -> true;
                 default -> false;
             };
             Check.eq(built, c.built(), c.name());

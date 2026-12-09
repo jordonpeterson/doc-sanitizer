@@ -1,6 +1,8 @@
 package docsan.html;
 
+import docsan.core.ExitCode;
 import docsan.core.SanitizeException;
+import docsan.log.LogCode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,8 +23,10 @@ import java.util.Set;
  * ({@code title}, {@code textarea}), raw text ({@code style}, {@code xmp}, {@code iframe}, {@code noembed},
  * {@code noframes}), script data with its escaped and double-escaped states, {@code plaintext}, comments in all end
  * forms ({@code -->}, {@code --!>}, {@code <!-->}, {@code <!--->}), bogus comments ({@code <! ... >}, {@code <? ... >},
- * {@code </ ... >}) and the document type declaration. Not handled: foreign content (a {@code <![CDATA[} section is a
- * bogus comment, as in HTML content); the handler refuses {@code svg} and {@code math} until M6-3.
+ * {@code </ ... >}) and the document type declaration. Foreign content (M6-3; review M6-3-a F1): {@link ForeignTree}
+ * decides the namespace of every tag as the tree builder does, a {@code <![CDATA[} section is reported as such when the
+ * adjusted current node is foreign, and the bodies of a foreign {@code style} or {@code script} are read in the data
+ * state; a tag whose effect cannot be resolved ends the run ({@link Sink#unresolved}).
  */
 public final class HtmlTokenizer {
     private HtmlTokenizer() {
@@ -37,11 +41,20 @@ public final class HtmlTokenizer {
 
     /** A start or end tag: {@code [start, end)} is the whole tag, with its brackets. */
     public record Tag(int start, int end, int nameFrom, int nameTo, List<Attr> attrs, boolean selfClosing,
-                      boolean endTag) {
+                      boolean endTag, Ns ns) {
         /** The tag name, lower case (ASCII). */
         public String name(CharSequence s) {
             return s.subSequence(nameFrom, nameTo).toString().toLowerCase(Locale.ROOT);
         }
+
+        Tag in(Ns where) {
+            return new Tag(start, end, nameFrom, nameTo, attrs, selfClosing, endTag, where);
+        }
+    }
+
+    /** The namespace of the element a tag belongs to (M6-3): HTML, or foreign content under {@code svg} or {@code math}. */
+    public enum Ns {
+        HTML, SVG, MATH
     }
 
     /** What the tokenizer reports. Spans are in the text given to {@link #run}. */
@@ -73,15 +86,43 @@ public final class HtmlTokenizer {
 
         /** {@code </>}: markup that a browser drops. Nothing to rewrite. */
         void ignored(int from, int to) throws SanitizeException;
+
+        /**
+         * A CDATA section in foreign content ({@code svg}, {@code math}): {@code [from, to)} is its text, without
+         * {@code <![CDATA[} and {@code ]]>}. In HTML content it is a bogus comment, as the HTML Standard says.
+         */
+        default void cdata(int from, int to) throws SanitizeException {
+            text(from, to);
+        }
+
+        /**
+         * The body of a {@code style} or {@code script} element of foreign content (review M6-3-a F5, M6-3-b F1): a
+         * browser reads it in the data state, so text, character references, CDATA sections and tags are what they are
+         * anywhere else. {@code [from, to)} runs to the element's end tag outside CDATA sections ({@link #foreignParts}).
+         */
+        default void foreignBody(int from, int to, String element) throws SanitizeException {
+            rawText(from, to, element);
+        }
+
+        /**
+         * A tag whose effect on foreign content depends on the part of the HTML tree the tool does not track
+         * ({@link ForeignTree}): the run ends with exit 6. {@code at} is where the tag starts.
+         */
+        default void unresolved(int at) throws SanitizeException {
+            throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.MARKUP_NO_RULE, 0, UNRESOLVED);
+        }
     }
+
+    /** The number {@code MARKUP_NO_RULE} logs for a tag whose effect on foreign content cannot be resolved. */
+    public static final int UNRESOLVED = 8;
 
     private static final Set<String> RCDATA = Set.of("title", "textarea");
     private static final Set<String> RAWTEXT = Set.of("style", "xmp", "iframe", "noembed", "noframes");
-
     /** Tokenizes {@code s[from, to)} from the data state. */
     public static void run(CharSequence s, int from, int to, Sink sink) throws SanitizeException {
         int i = from;
         int textStart = from;
+        ForeignTree tree = new ForeignTree();
         while (i < to) {
             if (s.charAt(i) != '<') {
                 i++;
@@ -94,11 +135,33 @@ public final class HtmlTokenizer {
                     break;                                          // never closed: the rest is text
                 }
                 flush(sink, textStart, i);
+                String name = t.name(s);
+                Ns ns;
+                try {
+                    ns = tree.start(name, t.selfClosing(),
+                            name.equals("font") && hasAnyAttr(s, t, "color", "face", "size"),
+                            name.equals("annotation-xml") && htmlEncoding(s, t));
+                } catch (ForeignTree.Unresolved u) {
+                    sink.unresolved(i);
+                    throw new IllegalStateException("unresolved foreign content was not refused");
+                }
+                t = t.in(ns);
                 sink.startTag(t);
                 i = t.end();
                 textStart = i;
-                String name = t.name(s);
-                if (RCDATA.contains(name) || RAWTEXT.contains(name) || name.equals("script")) {
+                boolean html = ns == Ns.HTML;
+                if (!html) {
+                    // Foreign content: no RCDATA and no raw text. A style or script element's body is read as a browser
+                    // reads it (the data state), to its end tag outside CDATA sections; a self-closing one has none.
+                    if ((name.equals("style") || name.equals("script")) && !t.selfClosing()) {
+                        int end = foreignBodyEnd(s, i, to, name);
+                        if (end > i) {
+                            sink.foreignBody(i, end, name);
+                        }
+                        i = end;
+                        textStart = i;
+                    }
+                } else if (RCDATA.contains(name) || RAWTEXT.contains(name) || name.equals("script")) {
                     int end = bodyEnd(s, i, to, name);
                     if (end > i) {
                         if (RCDATA.contains(name)) {
@@ -124,6 +187,12 @@ public final class HtmlTokenizer {
                         break;
                     }
                     flush(sink, textStart, i);
+                    try {
+                        t = t.in(tree.end(t.name(s)));
+                    } catch (ForeignTree.Unresolved u) {
+                        sink.unresolved(i);
+                        throw new IllegalStateException("unresolved foreign content was not refused");
+                    }
                     sink.endTag(t);
                     i = t.end();
                     textStart = i;
@@ -150,6 +219,12 @@ public final class HtmlTokenizer {
                     sink.doctype(i + 2, end);
                     i = gt < 0 ? to : gt + 1;
                     textStart = i;
+                } else if (tree.cdataAllowed() && starts(s, i + 2, to, "[CDATA[")) {
+                    flush(sink, textStart, i);
+                    int close = indexOf(s, "]]>", i + 9, to);
+                    sink.cdata(i + 9, close < 0 ? to : close);
+                    i = close < 0 ? to : close + 3;
+                    textStart = i;
                 } else {
                     i = bogus(s, sink, textStart, i, i + 2, to, "<!");
                     textStart = i;
@@ -162,6 +237,30 @@ public final class HtmlTokenizer {
             }
         }
         flush(sink, textStart, to);
+    }
+
+    private static boolean hasAnyAttr(CharSequence s, Tag t, String... names) {
+        for (Attr a : t.attrs()) {
+            String n = s.subSequence(a.nameFrom(), a.nameTo()).toString().toLowerCase(Locale.ROOT);
+            for (String w : names) {
+                if (n.equals(w)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** {@code annotation-xml} whose {@code encoding} says HTML: its children are HTML ([WHATWG] 13.2.6.5). */
+    private static boolean htmlEncoding(CharSequence s, Tag t) {
+        for (Attr a : t.attrs()) {
+            String n = s.subSequence(a.nameFrom(), a.nameTo()).toString().toLowerCase(Locale.ROOT);
+            if (n.equals("encoding") && a.hasValue()) {
+                String v = s.subSequence(a.valueFrom(), a.valueTo()).toString().strip().toLowerCase(Locale.ROOT);
+                return v.equals("text/html") || v.equals("application/xhtml+xml");
+            }
+        }
+        return false;
     }
 
     private static void flush(Sink sink, int from, int to) throws SanitizeException {
@@ -228,7 +327,7 @@ public final class HtmlTokenizer {
             }
             char c = s.charAt(j);
             if (c == '>') {
-                return new Tag(start, j + 1, nameFrom, nameTo, attrs, selfClosing, end);
+                return new Tag(start, j + 1, nameFrom, nameTo, attrs, selfClosing, end, Ns.HTML);
             }
             if (c == '/') {                                         // "/>"
                 selfClosing = true;
@@ -331,6 +430,104 @@ public final class HtmlTokenizer {
         return to;
     }
 
+    /**
+     * Where the body of foreign element {@code name} ({@code style} or {@code script}) that starts at {@code from} ends,
+     * as a browser reads it: the first {@code </name} outside a CDATA section, or the end of the text.
+     */
+    static int foreignBodyEnd(CharSequence s, int from, int to, String name) {
+        int i = from;
+        while (i + 1 < to) {
+            if (s.charAt(i) == '<') {
+                if (starts(s, i, to, "<![CDATA[")) {
+                    int close = indexOf(s, "]]>", i + 9, to);
+                    if (close < 0) {
+                        return to;
+                    }
+                    i = close + 3;
+                    continue;
+                }
+                if (s.charAt(i + 1) == '/' && endTagAt(s, i, to, name)) {
+                    return i;
+                }
+            }
+            i++;
+        }
+        return to;
+    }
+
+    /** One part of a foreign body: text (character references are decoded by a browser) or a CDATA section's text. */
+    public record Part(int from, int to, boolean cdata) {
+    }
+
+    /**
+     * The parts of the foreign body {@code s[from, to)} ({@link Sink#foreignBody}), or null when it holds markup a
+     * browser would read as such (a tag, an end tag, a comment, a bogus comment, a processing instruction): only text
+     * and CDATA sections are accepted there. A CDATA section's part is its text, without {@code <![CDATA[} and
+     * {@code ]]>}.
+     */
+    public static List<Part> foreignParts(CharSequence s, int from, int to) {
+        List<Part> parts = new ArrayList<>();
+        int textStart = from;
+        int i = from;
+        while (i < to) {
+            char c = s.charAt(i);
+            if (c == '<' && i + 1 < to) {
+                if (starts(s, i, to, "<![CDATA[")) {
+                    if (i > textStart) {
+                        parts.add(new Part(textStart, i, false));
+                    }
+                    int close = indexOf(s, "]]>", i + 9, to);
+                    int end = close < 0 ? to : close;
+                    parts.add(new Part(i + 9, end, true));
+                    i = close < 0 ? to : close + 3;
+                    textStart = i;
+                    continue;
+                }
+                char n = s.charAt(i + 1);
+                if (isAlpha(n) || n == '/' || n == '!' || n == '?') {
+                    return null;
+                }
+            }
+            i++;
+        }
+        if (to > textStart) {
+            parts.add(new Part(textStart, to, false));
+        }
+        return parts;
+    }
+
+    /**
+     * What a browser sees in the foreign body {@code s[from, to)} besides text, for the output check: {@code K} for a
+     * CDATA section, {@code T} for markup (a tag, an end tag, a comment, a declaration or instruction), {@code &} for a
+     * character reference that could be one ({@code &} followed by a letter, a digit or {@code #}) outside CDATA.
+     */
+    public static String foreignSkeleton(CharSequence s, int from, int to) {
+        StringBuilder b = new StringBuilder();
+        int i = from;
+        while (i < to) {
+            char c = s.charAt(i);
+            if (c == '<' && starts(s, i, to, "<![CDATA[")) {
+                int close = indexOf(s, "]]>", i + 9, to);
+                b.append(close < 0 ? "K" : "Kk");
+                i = close < 0 ? to : close + 3;
+                continue;
+            }
+            if (c == '<' && i + 1 < to) {
+                char n = s.charAt(i + 1);
+                if (isAlpha(n) || n == '/' || n == '!' || n == '?') {
+                    b.append('T');
+                }
+            } else if (c == '&' && i + 1 < to) {
+                char n = s.charAt(i + 1);
+                if (isAlpha(n) || (n >= '0' && n <= '9') || n == '#') {
+                    b.append('&');
+                }
+            }
+            i++;
+        }
+        return b.toString();
+    }
+
     /** {@code </name} followed by white space, {@code /} or {@code >}, in any case, at {@code at}. */
     private static boolean endTagAt(CharSequence s, int at, int to, String name) {
         int e = at + 2 + name.length();
@@ -382,6 +579,15 @@ public final class HtmlTokenizer {
             }
         }
         return true;
+    }
+
+    private static int indexOf(CharSequence s, String what, int from, int to) {
+        for (int i = from; i + what.length() <= to; i++) {
+            if (starts(s, i, to, what)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static int indexOf(CharSequence s, char c, int from, int to) {
