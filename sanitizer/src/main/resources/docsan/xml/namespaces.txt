@@ -106,6 +106,8 @@ http://schemas.microsoft.com/office/spreadsheetml/2017/richdata2
 http://schemas.microsoft.com/office/spreadsheetml/2016/pivotdefaultlayout
 http://schemas.microsoft.com/office/excel/2006/main
 http://schemas.microsoft.com/office/powerpoint/2015/09/main
+# [MS-PPTX] 2.7: the namespace of the Revision Information part (work item H-1a).
+http://schemas.microsoft.com/office/powerpoint/2015/10/main
 http://schemas.microsoft.com/office/powerpoint/2018/8/main
 # [MS-PPTX] 2.12 and [MS-ODRAWXML] 2.29: the PowerPoint and DrawingML moniker namespaces of modern comment anchors
 # (work item M5-2).
@@ -148,3 +150,6 @@ http://schemas.microsoft.com/office/2019/extlst
 http://schemas.microsoft.com/office/mac/office/2008/main
 urn:schemas-microsoft-com:mac:vml
 http://schemas.libreoffice.org/
+# [OBS] PowerPoint 2007 to 365 (work item H-1a): the ActiveX activation namespace the root of every VML drawing part
+# of a presentation declares, unused. Declared only; its names have no rules.
+urn:schemas-microsoft-com:office:activation

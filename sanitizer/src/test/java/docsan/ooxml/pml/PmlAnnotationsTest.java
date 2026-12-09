@@ -169,14 +169,16 @@ public class PmlAnnotationsTest {
         Check.isTrue(r.knows(new QName(AC, "txMkLst"), new QName(AC, "txMk")), "a text range in its list");
         Check.isFalse(r.knows(new QName(AC, "deMkLst"), new QName(AC, "txMk")), "not in a drawing-element list");
         Check.isFalse(r.knowsName(new QName(AC, "tcMk")), "table-cell monikers are not admitted");
-        Check.isFalse(r.knowsName(new QName(P14, "creationId")), "other p14 markup is still not covered (H-1)");
+        // H-1a admitted p14:creationId and p15:threadingInfo (PmlExtensionsTest); the names it does not admit:
+        Check.isFalse(r.knowsName(new QName(P14, "laserTraceLst")), "other p14 markup is still not covered");
         Check.isFalse(r.knowsName(new QName("http://schemas.microsoft.com/office/powerpoint/2012/main",
-                "threadingInfo")), "no p15 markup is admitted");
+                "prstTrans")), "p15 markup H-1a does not admit");
         QName none = null;
         Rule uri = r.attrRule(none, ext, new QName("", "uri"));
         Check.isTrue(uri.kind() == Kind.IDENT && uri.vocabulary().contains("{521415D9-36F7-43E2-AB2F-B90AF26B5E84}")
                 && uri.vocabulary().contains("{6950BFC3-D8DA-4A85-94F7-54DA5524770B}")
-                && uri.vocabulary().size() == 2, "exactly the two extension URIs whose content is covered");
+                && uri.vocabulary().equals(PmlExtensionsTest.PML_URIS),
+                "exactly the extension URIs whose content is covered (H-1a added its own)");
         Rule assigned = r.attrRule(new QName(P188, "cmLst"), new QName(P188, "cm"), new QName("", "assignedTo"));
         Check.isTrue(assigned.kind() == Kind.IDENT && assigned.list(), "assignedTo: a list of GUIDs");
         Check.eq("author", r.attrRule(new QName(P188, "authorLst"), new QName(P188, "author"),
@@ -376,11 +378,12 @@ public class PmlAnnotationsTest {
 
     @Test
     public void markupNoRuleAdmitsIsRefused() throws Exception {
+        // H-1a admitted p15:threadingInfo; a p15 name it does not admit stands in its place
         String threaded = resource("comment1.xml").replace("</p:text>", "</p:text><p:extLst><p:ext uri=\"{C676402C-"
-                + "5697-4E1C-873F-D02D1690AC5C}\"><p15:threadingInfo xmlns:p15=\"http://schemas.microsoft.com/office/"
-                + "powerpoint/2012/main\" timeZoneBias=\"-60\"/></p:ext></p:extLst>");
+                + "5697-4E1C-873F-D02D1690AC5C}\"><p15:prstTrans xmlns:p15=\"http://schemas.microsoft.com/office/"
+                + "powerpoint/2012/main\" prst=\"fallOver\"/></p:ext></p:extLst>");
         SanitizeException e = refused("comment1.xml", threaded);
-        Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "p15 comment threading is not admitted");
+        Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "p15 markup H-1a does not admit");
         Check.eq(LogCode.MARKUP_FOREIGN_NAME, e.reason(), "a foreign name");
         String loose = resource("annotated-presentation.xml").replace("<p:extLst><p:ext uri=\"{521415D9-36F7-43E2-"
                 + "AB2F-B90AF26B5E84}\">", "").replace("</p:ext></p:extLst>", "");
@@ -394,9 +397,9 @@ public class PmlAnnotationsTest {
                 "<ac:tcMk rowId=\"1\" colId=\"2\"/><ac:txMk cp=\"0\" len=\"8\">"));
         Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "a moniker no rule admits");
         e = refused("authors.xml", resource("authors.xml").replace("providerId=\"None\"/>",
-                "providerId=\"None\"><p188:extLst><p:ext uri=\"{19B8F6BF-5375-455C-9EA6-DF929625EA0E}\"><p15:presenceInfo"
-                        + " xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" userId=\"x\" "
-                        + "providerId=\"None\"/></p:ext></p188:extLst></p188:author>"));
+                "providerId=\"None\"><p188:extLst><p:ext uri=\"{19B8F6BF-5375-455C-9EA6-DF929625EA0E}\"><p15:isNarration"
+                        + " xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" val=\"1\"/>"
+                        + "</p:ext></p188:extLst></p188:author>"));
         Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "extension content no rule admits, inside an admitted list");
     }
 

@@ -26,7 +26,8 @@ import java.util.stream.Stream;
  * forms (presentation, template and slide show, each also macro-enabled), slides, slide layouts, slide masters, notes
  * slides, the notes master, the handout master, presentation properties, view properties, table styles (a DrawingML
  * part) and slide synchronization data; and (work item M5-2) comment authors, comments and tags, and the modern
- * comments and authors parts of PowerPoint 365 ([MS-PPTX] 2.1). Claimed by content type (ECMA-376 Part 1, clause 13,
+ * comments and authors parts of PowerPoint 365 ([MS-PPTX] 2.1), and (work item H-1a) the Revision Information part
+ * ([MS-PPTX] 2.1.2). Claimed by content type (ECMA-376 Part 1, clause 13,
  * the PresentationML part types; [MS-PPTX] for the macro-enabled main types and the modern comment parts), whatever
  * relationship points at them. The theme parts every master carries are
  * {@link docsan.ooxml.common.DrawingParts.Theme}'s; media, embedded packages, OLE objects, properties and the
@@ -87,7 +88,9 @@ public final class PmlParts implements PartHandler {
             PML + "tags+xml",
             // added in M5-2: modern comments and their authors ([MS-PPTX] 2.1)
             "application/vnd.ms-powerpoint.authors+xml",
-            "application/vnd.ms-powerpoint.comments+xml")
+            "application/vnd.ms-powerpoint.comments+xml",
+            // added in H-1a: the Revision Information part ([MS-PPTX] 2.1.2; root p1510:revInfo, 2.7)
+            "application/vnd.ms-powerpoint.revisioninfo+xml")
             .map(t -> t.toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
 
     /** The rule set of PresentationML parts: base, DrawingML, VML, graphic objects, then {@code pml.rules}. */

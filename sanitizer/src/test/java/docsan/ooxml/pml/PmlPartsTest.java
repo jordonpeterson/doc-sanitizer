@@ -152,7 +152,8 @@ public class PmlPartsTest {
         Check.eq(Kind.TEXT, r.attrRule(none, p("font"), a("typeface")).kind(), "embedded font names");
         Check.eq(Kind.KEEP_INT, r.attrRule(none, p("transition"), new QName(P14, "dur")).kind(),
                 "p14:dur on a transition");
-        Check.isFalse(r.knowsName(new QName(P14, "creationId")), "other p14 markup is not covered (H-1)");
+        // H-1a admitted p14:creationId (PmlExtensionsTest); p14 names it does not admit are still not covered
+        Check.isFalse(r.knowsName(new QName(P14, "laserTraceLst")), "other p14 markup is not covered");
     }
 
     @Test
@@ -482,11 +483,11 @@ public class PmlPartsTest {
 
     @Test
     public void extensionsNotCoveredAreRefused() throws Exception {
-        String slide = resource("slide2.xml").replace("</p:sld>", "<p:extLst><p:ext uri=\"{BB962C8B-B14F-4D97-AF65-"
-                + "F5344CB8AC3E}\"><p14:creationId xmlns:p14=\"" + P14 + "\" val=\"1234567890\"/></p:ext></p:extLst>"
-                + "</p:sld>");
+        // H-1a admitted p14:creationId; a p14 extension it does not admit (laser traces, [MS-PPTX] 2.2.6) stands in
+        String slide = resource("slide2.xml").replace("</p:sld>", "<p:extLst><p:ext uri=\"{3A86A75C-4F4B-4683-9AE1-"
+                + "C65F6400EC91}\"><p14:laserTraceLst xmlns:p14=\"" + P14 + "\"/></p:ext></p:extLst></p:sld>");
         SanitizeException e = refused("slide2.xml", slide);
-        Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "PowerPoint 2010 extension markup is not covered yet (H-1)");
+        Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "PowerPoint extension markup H-1a does not admit");
         Check.eq(LogCode.MARKUP_FOREIGN_NAME, e.reason(), "foreign name");
         String protectedPres = resource("presentation.xml").replace("</p:presentation>",
                 "<p:modifyVerifier cryptProviderType=\"rsaAES\" cryptAlgorithmClass=\"hash\" cryptAlgorithmType="

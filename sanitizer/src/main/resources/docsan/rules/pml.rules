@@ -15,9 +15,11 @@ format 1
 # each rule names the schema type that justifies it, and for a rule the specification's text decides, the element of
 # ECMA-376 Part 1 whose clause gives the value its meaning. xml:space and the markup-compatibility attributes come
 # from xml.rules and mc.rules. The extension namespaces PowerPoint 2010 and later write (p14, p15, p159, p188, ...)
-# are not covered yet (exit 6, H-1), but for the blocks at the end: p14:dur on p:transition (M5-1), sections (p14,
-# M5-2) and modern comments and their authors (p188 with the pc and ac monikers, M5-2). Nothing here is taken from
-# the gate's allowlist or written for a fixture.
+# are covered only by the blocks at the end: p14:dur on p:transition (M5-1), sections (p14, M5-2), modern comments
+# and their authors (p188 with the pc and ac monikers, M5-2), and (work item H-1a) the p14, p15 and p1510 extensions
+# PowerPoint 2010 to 365 write on presentations, slides, masters, layouts, shapes and legacy comments, and the
+# Revision Information part. Every other extension name is still refused (exit 6). Nothing here is taken from the
+# gate's allowlist or written for a fixture.
 #
 # How a schema type becomes a kind:
 #   xsd:boolean                                       KEEP_BOOL
@@ -77,8 +79,36 @@ vocab pml.tl-indefinite indefinite
 # specification gives it, so these constants are kept; any other URI is regenerated in shape. From [MS-PPTX]
 # (2024-08-20) 2.2.5 Section Extensions and the slide extension table that lists p188:commentRel:
 #   {521415D9-36F7-43E2-AB2F-B90AF26B5E84}  p14:sectionLst (presentation)
-#   {6950BFC3-D8DA-4A85-94F7-54DA5524770B}  p188:commentRel (slide)
+#   {6950BFC3-D8DA-4A85-94F7-54DA5524770B}  p188:commentRel (slide; 2.2.10)
+# and (work item H-1a), from the extension tables of [MS-PPTX] (2024-08-20) 2.2.4, 2.2.6, 2.2.7, 2.2.9, 2.2.10, 2.2.11
+# and 2.2.12, one URI per admitted extension (the holder in brackets):
+#   {DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}  p14:media (nvPr; 2.2.4)
+#   {2FDB2607-1784-4EEB-B798-7EB5836EED8A}  p14:showMediaCtrls (showPr; 2.2.4)
+#   {EC167BDD-8182-4AB7-AECC-EB403E3ABB37}  p14:laserClr (showPr; 2.2.6)
+#   {E76CE94A-603C-4142-B9EB-6D1370010A27}  p14:discardImageEditData (presentationPr; 2.2.7)
+#   {D31A062A-798A-4329-ABDD-BBA856620510}  p14:defaultImageDpi (presentationPr; 2.2.7)
+#   {D42A27DB-BD31-4B8C-83A1-F6EECF244321}  p14:modId (nvPr; 2.2.9)
+#   {BB962C8B-B14F-4D97-AF65-F5344CB8AC3E}  p14:creationId (cSld; 2.2.9)
+#   {19B8F6BF-5375-455C-9EA6-DF929625EA0E}  p15:presenceInfo (cmAuthor; 2.2.10)
+#   {C676402C-5697-4E1C-873F-D02D1690AC5C}  p15:threadingInfo (cm; 2.2.10)
+#   {EFAFB233-063F-42B5-8137-9DF3F51BA10A}  p15:sldGuideLst (presentation; 2.2.11)
+#   {2D200454-40CA-4A62-9FC3-DE9A4176ACB9}  p15:notesGuideLst (presentation; 2.2.11)
+#   {DCECCB84-F9BA-43D5-87BE-67443E8EF086}  p15:sldGuideLst (sldLayout; 2.2.11)
+#   {27BBF7A9-308A-43DC-89C8-2F10F3537804}  p15:sldGuideLst (sldMaster; 2.2.11)
+#   {56416CCD-93CA-4268-BC5B-53C4BB910035}  p15:sldGuideLst (handoutMaster; 2.2.11)
+#   {620B2872-D7B9-4A21-9093-7833F8D536E1}  p15:sldGuideLst (notesMaster; 2.2.11)
+#   {FD5EFAAD-0ECE-453E-9831-46B23BE46B34}  p15:chartTrackingRefBased (presentationPr; 2.2.12)
+# The URIs of extensions this table does not admit (browse mode, laser traces, show events, design elements, zoom,
+# narration, ...) are not listed: such a URI is regenerated, and its content is refused anyway.
 vocab pml.ext-uri {521415D9-36F7-43E2-AB2F-B90AF26B5E84} {6950BFC3-D8DA-4A85-94F7-54DA5524770B}
+vocab pml.ext-uri {DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230} {2FDB2607-1784-4EEB-B798-7EB5836EED8A}
+vocab pml.ext-uri {EC167BDD-8182-4AB7-AECC-EB403E3ABB37} {E76CE94A-603C-4142-B9EB-6D1370010A27}
+vocab pml.ext-uri {D31A062A-798A-4329-ABDD-BBA856620510} {D42A27DB-BD31-4B8C-83A1-F6EECF244321}
+vocab pml.ext-uri {BB962C8B-B14F-4D97-AF65-F5344CB8AC3E} {19B8F6BF-5375-455C-9EA6-DF929625EA0E}
+vocab pml.ext-uri {C676402C-5697-4E1C-873F-D02D1690AC5C} {EFAFB233-063F-42B5-8137-9DF3F51BA10A}
+vocab pml.ext-uri {2D200454-40CA-4A62-9FC3-DE9A4176ACB9} {DCECCB84-F9BA-43D5-87BE-67443E8EF086}
+vocab pml.ext-uri {27BBF7A9-308A-43DC-89C8-2F10F3537804} {56416CCD-93CA-4268-BC5B-53C4BB910035}
+vocab pml.ext-uri {620B2872-D7B9-4A21-9093-7833F8D536E1} {FD5EFAAD-0ECE-453E-9831-46B23BE46B34}
 # the hash algorithms a write-protection password hash may name (ECMA-376 Part 1, 19.2.1.19 modifyVerifier:
 # algorithmName, the names its clause lists, as for SpreadsheetML's protection elements); any other value is scrambled
 vocab pml.hash-algorithm MD2 MD4 MD5 RIPEMD-128 RIPEMD-160 SHA-1 SHA-256 SHA-384 SHA-512 WHIRLPOOL
@@ -1396,3 +1426,120 @@ attr ac:txMkLst/ac:txMk len KEEP_INT -2147483648..2147483647   # xsd:int: the ra
 element ac:txMk/ac:context
 attr ac:txMk/ac:context len KEEP_INT 0..4294967295   # xsd:unsignedInt: the context's length
 attr ac:txMk/ac:context hash IDENT uint32   # xsd:unsignedInt: a hash of the original text; regenerated, never kept
+
+# ---- PowerPoint 2010 to 365 extensions (work item H-1a) ---------------------------------------------------------------
+# The extensions every PowerPoint 2010+ package carries, from [MS-PPTX] (2024-08-20): the element sections 2.3.1
+# (p14), 2.4.1 (p15), 2.7.1 (p1510), the complex types 2.3.3, 2.4.3, 2.7.3, and the schemas of Appendix A 5.1, 5.2
+# and 5.5; each is held by the p:ext whose URI 2.2 gives it (kept, pml.ext-uri above). The rule language names one
+# parent, so each extension element is admitted under any p:ext (as the M5-2 blocks are): an element in another
+# extension than its own is still rewritten by its rules, never copied. Every other p14, p15 or p1510 name (the
+# p14 transitions, browse mode, laser traces, show events, content parts, p15:prstTrans, p15:isNarration, ...) is
+# still refused (exit 6).
+#
+# Kinds. Random ids PowerPoint draws (p14:creationId, p14:modId: CT_RandomId, xsd:unsignedInt) are IDENT uint32,
+# regenerated in their digit count, the same original the same output in every part, so a modern comment's
+# pc:sldMk/@cId (M5-2) still names its slide's p14:creationId. Flags are KEEP_BOOL. Numbers whose type is wider than
+# what PowerPoint writes are kept only within five digits (below the six-digit run the gate tokenizes; the precedent
+# of gate-issues/023), anything else is scrambled digit by digit: the image resolution (defaultImageDpi: PowerPoint
+# writes 0, 96, 150, 220, 330 or 32767), guide ids (PowerPoint numbers them from 1) and guide positions (eighths of a
+# point: a slide is at most 32256 wide), and the revision counters of the Revision Information part. A guide's
+# colour and the laser pointer's colour are a:CT_Color, whose colour elements are DrawingML's (KEEP_COLOR there).
+# Names and ids an author or a sign-in gives (a guide's name, a media bookmark's name, a comment author's user id)
+# are TEXT or NAME author (one person, one name, as p:cmAuthor/@name and p188:author/@userId). Time offsets
+# (p14:ST_UniversalTimeOffset 2.3.4.6: a number and an optional unit) have a grammar no kind builds: TEXT (a trimmed
+# or faded media clip may play differently; fidelity only).
+ns p15 http://schemas.microsoft.com/office/powerpoint/2012/main
+ns p1510 http://schemas.microsoft.com/office/powerpoint/2015/10/main
+
+# p14:creationId ([MS-PPTX] 2.3.1.4: p14:CT_RandomId 2.3.3.21), in the extension list of p:cSld (2.2.9)
+element p:ext/p14:creationId
+attr p:ext/p14:creationId val IDENT uint32   # xsd:unsignedInt: a random id drawn when the slide is created; regenerated, never kept
+# p14:modId ([MS-PPTX] 2.3.1.19: p14:CT_RandomId 2.3.3.21), in the extension list of a shape's p:nvPr (2.2.9)
+element p:ext/p14:modId
+attr p:ext/p14:modId val IDENT uint32   # xsd:unsignedInt: a random id drawn on every change of the shape; regenerated, never kept
+# p14:defaultImageDpi ([MS-PPTX] 2.3.1.5: p14:CT_DefaultImageDpi 2.3.3.3), in p:presentationPr's extension list (2.2.7)
+element p:ext/p14:defaultImageDpi
+attr p:ext/p14:defaultImageDpi val KEEP_INT 0..99999   # xsd:unsignedInt: dots per inch; kept within five digits
+# p14:discardImageEditData ([MS-PPTX] 2.3.1.6: p14:CT_DiscardImageEditData 2.3.3.4), in p:presentationPr's (2.2.7)
+element p:ext/p14:discardImageEditData
+attr p:ext/p14:discardImageEditData val KEEP_BOOL   # xsd:boolean
+# p14:showMediaCtrls ([MS-PPTX] 2.3.1.27: p14:CT_ShowMediaControls 2.3.3.29), in p:showPr's extension list (2.2.4)
+element p:ext/p14:showMediaCtrls
+attr p:ext/p14:showMediaCtrls val KEEP_BOOL   # xsd:boolean
+# p14:laserClr ([MS-PPTX] 2.3.1.16: a:CT_Color), in p:showPr's extension list (2.2.6); its colour child is DrawingML's
+element p:ext/p14:laserClr
+# p14:media ([MS-PPTX] 2.3.1.18: p14:CT_Media 2.3.3.14, a:AG_Blob), in the extension list of a shape's p:nvPr (2.2.4).
+# The media part an embed points at is refused (D4, M5-3); a link goes through the relationship rewriting.
+element p:ext/p14:media
+attr p:ext/p14:media r:embed KEEP_REF rel   # r:ST_RelationshipId (a:AG_Blob)
+attr p:ext/p14:media r:link KEEP_REF rel   # r:ST_RelationshipId (a:AG_Blob)
+# p14:trim: p14:CT_MediaTrim 2.3.3.18
+element p14:media/p14:trim
+attr p14:media/p14:trim st TEXT   # p14:ST_UniversalTimeOffset (2.3.4.6): a grammar no kind builds
+attr p14:media/p14:trim end TEXT   # p14:ST_UniversalTimeOffset (2.3.4.6)
+# p14:fade: p14:CT_MediaFade 2.3.3.15
+element p14:media/p14:fade
+attr p14:media/p14:fade in TEXT   # p14:ST_UniversalTimeOffset (2.3.4.6)
+attr p14:media/p14:fade out TEXT   # p14:ST_UniversalTimeOffset (2.3.4.6)
+# p14:bmkLst: p14:CT_MediaBookmarkList 2.3.3.12; p14:bmk: p14:CT_MediaBookmark 2.3.3.11
+element p14:media/p14:bmkLst
+element p14:bmkLst/p14:bmk
+attr p14:bmkLst/p14:bmk name TEXT   # xsd:string: a bookmark's name (content)
+attr p14:bmkLst/p14:bmk time TEXT   # p14:ST_UniversalTimeOffset (2.3.4.6)
+# p14:extLst: p:CT_ExtensionList (CT_Media)
+element p14:media/p14:extLst
+
+# p15:chartTrackingRefBased ([MS-PPTX] 2.4.1.1: p15:CT_ChartTrackingRefBased 2.4.3.1), in p:presentationPr's (2.2.12)
+element p:ext/p15:chartTrackingRefBased
+attr p:ext/p15:chartTrackingRefBased val KEEP_BOOL   # xsd:boolean
+# p15:sldGuideLst, p15:notesGuideLst ([MS-PPTX] 2.4.1.6, 2.4.1.3: p15:CT_ExtendedGuideList 2.4.3.4), in the extension
+# list of the presentation, a slide layout, a slide master, the handout master or the notes master (2.2.11)
+element p:ext/p15:sldGuideLst
+element p:ext/p15:notesGuideLst
+element p15:sldGuideLst/p15:extLst
+element p15:notesGuideLst/p15:extLst
+# p15:guide: p15:CT_ExtendedGuide 2.4.3.3
+element p15:sldGuideLst/p15:guide
+attr p15:sldGuideLst/p15:guide id KEEP_INT 0..99999   # xsd:unsignedInt: the guide's number; kept within five digits
+attr p15:sldGuideLst/p15:guide name TEXT   # xsd:string: a name an author can give the guide
+attr p15:sldGuideLst/p15:guide orient KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+attr p15:sldGuideLst/p15:guide pos KEEP_INT -99999..99999   # a:ST_Coordinate32: eighths of a point; kept within five digits
+attr p15:sldGuideLst/p15:guide userDrawn KEEP_BOOL   # xsd:boolean
+# p15:guide in the notes guide list: p15:CT_ExtendedGuide 2.4.3.3, as above
+element p15:notesGuideLst/p15:guide
+attr p15:notesGuideLst/p15:guide id KEEP_INT 0..99999   # xsd:unsignedInt: the guide's number; kept within five digits
+attr p15:notesGuideLst/p15:guide name TEXT   # xsd:string: a name an author can give the guide
+attr p15:notesGuideLst/p15:guide orient KEEP_ENUM pml.p.ST_Direction   # p:ST_Direction
+attr p15:notesGuideLst/p15:guide pos KEEP_INT -99999..99999   # a:ST_Coordinate32: eighths of a point; kept within five digits
+attr p15:notesGuideLst/p15:guide userDrawn KEEP_BOOL   # xsd:boolean
+# p15:clr: a:CT_Color (CT_ExtendedGuide), the guide's colour; its colour child is DrawingML's
+element p15:guide/p15:clr
+# p15:extLst: p:CT_ExtensionList (CT_ExtendedGuide)
+element p15:guide/p15:extLst
+# p15:presenceInfo ([MS-PPTX] 2.4.1.4: p15:CT_PresenceInfo 2.4.3.7), in a legacy comment author's p:cmAuthor (2.2.10)
+element p:ext/p15:presenceInfo
+attr p:ext/p15:presenceInfo userId NAME author   # xsd:string: the author's sign-in name (C9), mapped as the author's name is
+attr p:ext/p15:presenceInfo providerId KEEP_ENUM pml.p188.provider   # xsd:string: the identity provider (None, AD; else scrambled)
+# p15:threadingInfo ([MS-PPTX] 2.4.1.7: p15:CT_CommentThreading 2.4.3.2), in a legacy comment's p:cm (2.2.10)
+element p:ext/p15:threadingInfo
+attr p:ext/p15:threadingInfo timeZoneBias KEEP_INT -1440..1440   # xsd:int: minutes from UTC; a bias beyond a day is scrambled
+# p15:parentCm: p15:CT_ParentCommentIdentifier 2.4.3.6, the comment answered: its author's p:cmAuthor/@id and its
+# p:cm/@idx, kept as those are (pml.rules: KEEP_INT over xsd:unsignedInt)
+element p15:threadingInfo/p15:parentCm
+attr p15:threadingInfo/p15:parentCm authorId KEEP_INT 0..4294967295   # xsd:unsignedInt (p:cmAuthor/@id)
+attr p15:threadingInfo/p15:parentCm idx KEEP_INT 0..4294967295   # xsd:unsignedInt (p:cm/@idx)
+
+# p1510:revInfo ([MS-PPTX] 2.7.1.1: p1510:CT_RevisionInfo 2.7.3.3), the root of the Revision Information part (2.1.2,
+# application/vnd.ms-powerpoint.revisioninfo+xml). The rule language has no root anchor, so (as p188:authorLst) it is
+# declared plainly.
+element p1510:revInfo
+# p1510:revLst: p1510:CT_ClientRevisionList 2.7.3.2
+element p1510:revInfo/p1510:revLst
+# p1510:client: p1510:CT_ClientRevision 2.7.3.1, one editing client's revision of the file
+element p1510:revLst/p1510:client
+attr p1510:revLst/p1510:client id IDENT guid   # p1510:ST_ClientID (2.7.4.1, xsd:string; PowerPoint writes a GUID): regenerated in shape, else scrambled as text
+attr p1510:revLst/p1510:client v KEEP_INT 0..99999   # p1510:ST_ClientRevisionNumber (2.7.4.2, xsd:unsignedInt): kept within five digits
+attr p1510:revLst/p1510:client vWet KEEP_INT 0..99999   # p1510:ST_ClientRevisionNumber (2.7.4.2)
+attr p1510:revLst/p1510:client dt DATE   # xsd:dateTime
+# p1510:extLst: p:CT_ExtensionList (CT_RevisionInfo)
+element p1510:revInfo/p1510:extLst
