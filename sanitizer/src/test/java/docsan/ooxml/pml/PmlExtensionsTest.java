@@ -195,6 +195,14 @@ public class PmlExtensionsTest {
 
     /** The sample presentation; {@code replace} maps a resource name to other content for it. */
     static byte[] sample(Map<String, String> replace) throws IOException {
+        return sample(replace, false);
+    }
+
+    /**
+     * The sample presentation; with {@code comments} (review H-1a) also a second slide, the legacy comment authors
+     * and one legacy comments part on each slide.
+     */
+    static byte[] sample(Map<String, String> replace, boolean comments) throws IOException {
         ZipMaker z = new ZipMaker();
         z.add("[Content_Types].xml", "<Types xmlns=\"" + PmlPartsTest.CT_NS + "\">"
                 + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
@@ -208,14 +216,22 @@ public class PmlExtensionsTest {
                 + over("/ppt/presProps.xml", PML + "presProps+xml")
                 + over("/ppt/revisionInfo.xml", "application/vnd.ms-powerpoint.revisioninfo+xml")
                 + over("/ppt/theme/theme1.xml", "application/vnd.openxmlformats-officedocument.theme+xml")
+                + (comments ? over("/ppt/slides/slide2.xml", PML + "slide+xml")
+                        + over("/ppt/commentAuthors.xml", PML + "commentAuthors+xml")
+                        + over("/ppt/comments/comment1.xml", PML + "comments+xml")
+                        + over("/ppt/comments/comment2.xml", PML + "comments+xml") : "")
                 + "</Types>");
         z.add("_rels/.rels", rels(rel("rId1", "officeDocument", "ppt/presentation.xml")));
-        z.add("ppt/presentation.xml", part(replace, "ext-presentation.xml"));
+        z.add("ppt/presentation.xml", comments ? part(replace, "ext-presentation.xml").replace(
+                "<p:sldId id=\"256\" r:id=\"rId2\"/>", "<p:sldId id=\"256\" r:id=\"rId2\"/><p:sldId id=\"257\" "
+                        + "r:id=\"rId6\"/>") : part(replace, "ext-presentation.xml"));
         z.add("ppt/_rels/presentation.xml.rels", rels(rel("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
                 rel("rId2", "slide", "slides/slide1.xml"), rel("rId3", "presProps", "presProps.xml"),
                 rel("rId4", "theme", "theme/theme1.xml"),
                 "<Relationship Id=\"rId5\" Type=\"" + MS + "2015/10/relationships/revisionInfo\" "
-                        + "Target=\"revisionInfo.xml\"/>"));
+                        + "Target=\"revisionInfo.xml\"/>",
+                comments ? rel("rId6", "slide", "slides/slide2.xml")
+                        + rel("rId7", "commentAuthors", "commentAuthors.xml") : ""));
         z.add("ppt/slideMasters/slideMaster1.xml", resource("slideMaster1.xml"));
         z.add("ppt/slideMasters/_rels/slideMaster1.xml.rels", rels(
                 rel("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"),
@@ -229,7 +245,16 @@ public class PmlExtensionsTest {
                 rel("rId2", "vmlDrawing", "../drawings/vmlDrawing1.vml"),
                 "<Relationship Id=\"rId3\" Type=\"" + PmlPartsTest.T + "video\" Target=\"file:///C:/Users/Thrushleigh/"
                         + "Wickerstane.mp4\" TargetMode=\"External\"/>",
-                rel("rId4", "image", "../media/image1.png")));
+                rel("rId4", "image", "../media/image1.png"),
+                comments ? rel("rId5", "comments", "../comments/comment1.xml") : ""));
+        if (comments) {
+            z.add("ppt/slides/slide2.xml", resource("slide2.xml"));
+            z.add("ppt/slides/_rels/slide2.xml.rels", rels(rel("rId1", "slideLayout",
+                    "../slideLayouts/slideLayout1.xml"), rel("rId2", "comments", "../comments/comment2.xml")));
+            z.add("ppt/commentAuthors.xml", part(replace, "ext-commentAuthors.xml"));
+            z.add("ppt/comments/comment1.xml", part(replace, "ext-comment1.xml"));
+            z.add("ppt/comments/comment2.xml", part(replace, "ext-comment2.xml"));
+        }
         z.add("ppt/drawings/vmlDrawing1.vml", part(replace, "ext-vmlDrawing.vml"));
         z.add("ppt/presProps.xml", part(replace, "ext-presProps.xml"));
         z.add("ppt/revisionInfo.xml", part(replace, "revisionInfo.xml"));
@@ -356,6 +381,45 @@ public class PmlExtensionsTest {
         String cm = r.part("ppt/comments/comment1.xml");
         Check.eq(List.of("-60"), attrs(cm, "p15:threadingInfo", "timeZoneBias"), "the time zone bias kept");
         Check.eq(List.of("1"), attrs(cm, "p15:parentCm", "authorId"), "the parent comment's author kept");
+    }
+
+    /**
+     * Review H-1a: the five legacy comment numbers that link authors, comments and replies (p:cmAuthor/@id and
+     * @lastIdx, p:cm/@authorId and @idx, p15:parentCm/@authorId and @idx) keep a value within five digits; a longer
+     * one is regenerated, the same original to the same output in every part, so replies keep their parent and
+     * authors keep their comments.
+     */
+    @Test
+    public void legacyCommentNumbersKeepFiveDigitsAndTheirLinks() throws Exception {
+        PmlPartsTest.Run r = PmlPartsTest.run(sample(Map.of(), true), Options.Strictness.STRICT);
+        Check.isTrue(r.check().passed(), "pass 3 passes");
+        for (Map.Entry<String, String> e : r.members().entrySet()) {
+            for (String n : List.of("192837465", "918273645", "564738291", "caddenmoor", "ashlingrove", "brindleshaw")) {
+                Check.isFalse(e.getValue().toLowerCase(Locale.ROOT).contains(n), "original in " + e.getKey() + ": " + n);
+            }
+        }
+        String authors = r.part("ppt/commentAuthors.xml");
+        String c1 = r.part("ppt/comments/comment1.xml");
+        String c2 = r.part("ppt/comments/comment2.xml");
+        List<String> ids = attrs(authors, "p:cmAuthor", "id");
+        List<String> last = attrs(authors, "p:cmAuthor", "lastIdx");
+        Check.eq("3", ids.get(1), "a small author id kept");
+        Check.eq("2", last.get(1), "a small last index kept");
+        String big = ids.get(0);
+        String bigIdx = last.get(0);
+        String other = attrs(c2, "p:cm", "idx").get(1);
+        for (String v : List.of(big, bigIdx, other)) {
+            Check.isTrue(v.matches("[1-9]\\d{8}"), "regenerated in its digit count, beyond five digits: " + v);
+        }
+        Check.isTrue(!big.equals(bigIdx) && !bigIdx.equals(other) && !big.equals(other), "distinct originals stay distinct");
+        Check.eq(List.of(big, "3"), attrs(c1, "p:cm", "authorId"), "comments keep their authors (part 1)");
+        Check.eq(List.of(bigIdx, "1"), attrs(c1, "p:cm", "idx"), "and their indexes");
+        Check.eq(List.of("3", big), attrs(c2, "p:cm", "authorId"), "comments keep their authors (part 2)");
+        Check.eq(List.of("2", other), attrs(c2, "p:cm", "idx"), "and their indexes");
+        Check.eq(List.of(big, "3"), attrs(c2, "p15:parentCm", "authorId"), "replies keep their parent's author");
+        Check.eq(List.of(bigIdx, "1"), attrs(c2, "p15:parentCm", "idx"), "and their parent's index, across parts");
+        Check.eq(r.members(), PmlPartsTest.run(sample(Map.of(), true), Options.Strictness.STANDARD).members(),
+                "standard gives the same output");
     }
 
     static SanitizeException refused(String part, String content) {
