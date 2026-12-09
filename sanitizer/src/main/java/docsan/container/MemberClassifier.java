@@ -93,9 +93,10 @@ public final class MemberClassifier implements LayerWalker.Members {
         // member's extension is checked against its format's list (M3-4, gate-issues/019), so a content-bearing
         // extension on an image never survives under the default options.
         String ext = TypeDetector.extension(name);
+        // An XML member's extension is checked too (M6-4): .xml only.
         boolean mismatch = t == DetectedType.IMAGE
                 ? ImageFormat.sniff(content.read(0, 64)).mismatches(ext)
-                : t.supported() && t.mismatches(ext);
+                : (t.supported() || t == DetectedType.XML) && t.mismatches(ext);
         if (mismatch) {
             if (options.strictness() == Options.Strictness.STRICT) {
                 return new ArchivePlan.Decision(t, failure(new SanitizeException(ExitCode.UNSUPPORTED_TYPE,

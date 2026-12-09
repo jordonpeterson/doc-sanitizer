@@ -38,7 +38,7 @@ public class HandlerRegistryTest {
     public void typesNotBuiltYetAreInternalErrorsAtStepSix() {
         for (DetectedType t : DetectedType.values()) {
             if (t == DetectedType.TXT || t == DetectedType.HTML || t == DetectedType.ZIP || t == DetectedType.IMAGE
-                    || t.office() || t.refused()) {
+                    || t == DetectedType.XML || t.office() || t.refused()) {
                 continue;
             }
             SanitizeException e = Check.fails(SanitizeException.class, () -> HandlerRegistry.standard().handlerFor(t),
@@ -56,6 +56,15 @@ public class HandlerRegistryTest {
         Check.isTrue(h instanceof docsan.html.HtmlHandler, "html handler");
         Check.eq("text", h.id(), "id");
         Check.eq(java.util.Set.of(), ReportVocabulary.unknownWords(h.id()), "id is a report word");
+    }
+
+    /** M6-4: an XML member goes to the generic XML handler (D3 b), reported with words of the schema. */
+    @Test
+    public void xmlGoesToTheXmlMemberHandler() throws Exception {
+        Handler h = HandlerRegistry.standard().handlerFor(DetectedType.XML);
+        Check.isTrue(h instanceof XmlMemberHandler, "xml member handler");
+        Check.eq(docsan.report.PartRecord.Action.SCRAMBLED, h.action(), "reported scrambled");
+        Check.eq(java.util.Set.of(), ReportVocabulary.unknownWords(h.id()), "a report word: " + h.id());
     }
 
     /** M3-4: an image member goes to the image handler, reported with words of the schema. */

@@ -134,6 +134,25 @@ public final class ScrambleEngine {
         return lists;
     }
 
+    /** Cut points by unit (review M6-4), code point offsets; see {@link #cuts}. */
+    private Map<String, int[]> cuts = Map.of();
+    /** The cut points of the unit being drawn, or null. */
+    private int[] cutsNow;
+
+    /**
+     * Added in review M6-4: where a unit's output will be read in two pieces. A base64 body wrapped into lines is
+     * decoded line by line by a leak checker, so a word that straddles a line end is read as the part before the
+     * break and the part after it. For a unit with cut points, a draw is accepted by the token rule only when, at
+     * every cut, neither the part before nor the part after holds an input token (the same re-draw as for the whole
+     * output: {@link #solve}). Called once, after pass 1 and before any draw.
+     */
+    public void cuts(Map<String, int[]> byUnit) {
+        if (drawn) {
+            throw new IllegalStateException("cuts after the first draw");
+        }
+        cuts = byUnit;
+    }
+
     /** Whether a value contains a deny-list entry: a handler must not keep such a value as structural. */
     public boolean denied(CharSequence value) {
         return lists.denied(value);
@@ -262,7 +281,13 @@ public final class ScrambleEngine {
                 : lone ? n -> !n.equals(self) : n -> true;
         Predicate<String> soft = injective ? n -> true
                 : n -> !(plan.positions >= 2 && n.equals(self)) && !(unique && used.contains(n));
-        String res = solve(plan, new byte[0], utf8(unit), injective || lone, hard, soft);
+        cutsNow = cuts.get(unit);
+        String res;
+        try {
+            res = solve(plan, new byte[0], utf8(unit), injective || lone, hard, soft);
+        } finally {
+            cutsNow = null;
+        }
         memo.put(unit, res);
         used.add(Uni.norm(res));
         perShape.merge(plan.shape, 1, Integer::sum);
@@ -271,7 +296,22 @@ public final class ScrambleEngine {
 
     /** Whether a result breaks a token rule: an input token, a deny-list entry or a URL scheme word. */
     private boolean tokenOk(String res, String normalized) {
-        return !avoid.hitBy(res) && !lists.deniedNormalized(normalized) && !SCHEMES.contains(normalized);
+        if (avoid.hitBy(res) || lists.deniedNormalized(normalized) || SCHEMES.contains(normalized)) {
+            return false;
+        }
+        if (cutsNow != null) {
+            int n = res.codePointCount(0, res.length());
+            for (int k : cutsNow) {
+                if (k <= 0 || k >= n) {
+                    continue;
+                }
+                int i = res.offsetByCodePoints(0, k);
+                if (avoid.hitBy(res.substring(0, i)) || avoid.hitBy(res.substring(i))) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**

@@ -46,6 +46,8 @@ public final class HandlerRegistry {
         m.put(DetectedType.ZIP, new ArchiveHandler());
         // M3-4: an image member of an archive gets a placeholder (D3).
         m.put(DetectedType.IMAGE, new ImageHandler());
+        // M6-4: a well-formed XML member, every value scrambled (D3 b).
+        m.put(DetectedType.XML, new XmlMemberHandler());
         // M3-2: every Office package type goes to the package handler; its parts are claimed by part handlers.
         OpcHandler opc = new OpcHandler();
         for (DetectedType t : DetectedType.values()) {

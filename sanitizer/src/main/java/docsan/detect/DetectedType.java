@@ -28,8 +28,11 @@ public enum DetectedType {
 
     /** Member only: PNG, JPEG, GIF, BMP, TIFF, EMF or WMF. */
     IMAGE("image"),
-    /** Member only: well-formed XML without a document type declaration. */
-    XML("xml"),
+    /**
+     * Member only: well-formed XML without a document type declaration. Its extension (M6-4, the acceptance item of
+     * M2-2): {@code .xml}, the one RFC 7303 registers for {@code application/xml} and {@code text/xml}.
+     */
+    XML("xml", ".xml"),
 
     /** Exit 3. */
     UNSUPPORTED("unsupported"),
@@ -76,7 +79,7 @@ public enum DetectedType {
         };
     }
 
-    /** The extensions, lower case with the dot, that match this type. Empty for members-only types and refusals. */
+    /** The extensions, lower case with the dot, that match this type. Empty for refusals and images (see ImageFormat). */
     public List<String> extensions() {
         return extensions;
     }

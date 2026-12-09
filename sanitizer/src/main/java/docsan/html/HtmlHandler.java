@@ -13,8 +13,9 @@ import java.io.IOException;
  * An HTML document (PLAN.md 3d, 3f; CONTRACT F4, F5, F10; work item M6-1): a whole file or a package part. The text,
  * the title, the comments, the conditional comments that hold markup and the values of text attributes are scrambled
  * by the run's one engine, in the encoding the page was read in ({@link HtmlEncoding}); every markup byte stays. URLs,
- * names, scripts and {@code srcdoc} are M6-2's ({@link HtmlRewriter}, {@link HtmlUrls}). What the later items build
- * (style, namespaces, {@code data:} URLs, Office HTML, SVG) ends the run with exit 70 or 6; nothing is passed through.
+ * names, scripts and {@code srcdoc} are M6-2's ({@link HtmlRewriter}, {@link HtmlUrls}); style, namespaces, Office HTML
+ * and SVG M6-3's; {@code data:} URLs M6-4's. What no item builds ends the run with exit 70 or 6; nothing is passed
+ * through.
  *
  * <p>The size ceiling is the plain-text one ({@link TxtHandler#MAX_BYTES}): the page is held whole, with its decoded
  * items, like a text.

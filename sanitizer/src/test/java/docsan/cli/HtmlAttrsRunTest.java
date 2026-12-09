@@ -209,8 +209,9 @@ public class HtmlAttrsRunTest {
     public void refusals() throws Exception {
         refused("<p onquillborne=\"x\">y</p>", 6, "E0611");
         refused("<div name=\"quillborne\">y</div>", 6, "E0611");
-        refused("<a href=\"data:text/plain;base64,AAAA\">y</a>", 70, "E7014");
-        refused("<p><img src=\"data:image/png;base64,AAAA\"></p>", 70, "E7014");
+        // M6-4: a data: URL is decoded; one that does not decode, or whose payload is not its type, is refused.
+        refused("<a href=\"data:text/plain;base64,AAAAA\">y</a>", 5, "E0527");
+        refused("<p><img src=\"data:image/png;base64,AAAA\"></p>", 6, "E0616");
         refused("<p quillborne:style=\"color:red\">y</p>", 6, "E0611");
         refused("<meta name=\"quillborne\" content=\"x\" quillborne=\"y\">", 6, "E0611");
         refused("<p aria-quillborne=\"x\">y</p>", 6, "E0611");

@@ -21,6 +21,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -141,6 +142,8 @@ public final class LayerWalker {
     private final Readings pins;
     /** Digests of generated binary placeholders ({@link #withGenerated}); null: none. */
     private final java.util.function.Predicate<String> generated;
+    /** Pass 3: the base64 runs the tool wrote, by the digest of the layer they stand in ({@link #withBlanks}). */
+    private final java.util.function.Function<String, List<KeptTokens.Span>> blanks;
     /**
      * Most bytes of leniently read local entries (strays, headers inside other data) one walk reads, over all its
      * archives and layers; exit 8 beyond. The gate reads no layer above 64 MiB either.
@@ -232,17 +235,19 @@ public final class LayerWalker {
      *             (PLAN.md 3f step 2), as the HTML handler will
      */
     public LayerWalker(boolean html) {
-        this(html, DERIVED_FLOOR, null, null, null, null, null);
+        this(html, DERIVED_FLOOR, null, null, null, null, null, null);
     }
 
     /** With another floor for the decoded-bytes bound, for tests. */
     LayerWalker(boolean html, long derivedFloor) {
-        this(html, derivedFloor, null, null, null, null, null);
+        this(html, derivedFloor, null, null, null, null, null, null);
     }
 
     private LayerWalker(boolean html, long derivedFloor, TextCodec.Encoding pinned, Members members,
-                        ReadingSink recorder, Readings pins, java.util.function.Predicate<String> generated) {
+                        ReadingSink recorder, Readings pins, java.util.function.Predicate<String> generated,
+                        java.util.function.Function<String, List<KeptTokens.Span>> blanks) {
         this.generated = generated;
+        this.blanks = blanks;
         this.html = html;
         this.derivedFloor = derivedFloor;
         this.pinned = pinned;
@@ -252,16 +257,26 @@ public final class LayerWalker {
     }
 
     /**
+     * Added in review M6-4 (pass 3): the same walker, reading the layer whose bytes' SHA-256 is {@code d} with the
+     * byte spans {@code byDigest.apply(d)} blanked for its token readings: the base64 runs the tool wrote there as
+     * the encoding of a sanitized payload, each long and mixed enough that a leak checker blanks it too
+     * ({@link KeptTokens#encoded}). What the runs encode is still decoded from the unblanked bytes.
+     */
+    public LayerWalker withBlanks(java.util.function.Function<String, List<KeptTokens.Span>> byDigest) {
+        return new LayerWalker(html, derivedFloor, pinned, members, recorder, pins, generated, byDigest);
+    }
+
+    /**
      * The same walker, reading a part or member whose bytes' SHA-256 (lower-case hex) {@code digests} accepts as
      * {@link LayerKind#GENERATED}: a binary placeholder the tool generated (pass 3, M3-4).
      */
     public LayerWalker withGenerated(java.util.function.Predicate<String> digests) {
-        return new LayerWalker(html, derivedFloor, pinned, members, recorder, pins, digests);
+        return new LayerWalker(html, derivedFloor, pinned, members, recorder, pins, digests, blanks);
     }
 
     /** The same walker, telling {@code m} about every archive member before it is read. */
     public LayerWalker withMembers(Members m) {
-        return new LayerWalker(html, derivedFloor, pinned, m, recorder, pins, generated);
+        return new LayerWalker(html, derivedFloor, pinned, m, recorder, pins, generated, blanks);
     }
 
     /**
@@ -269,7 +284,7 @@ public final class LayerWalker {
      * input down (pass 1, M2-2): HTML or not, and the encoding it detected.
      */
     public LayerWalker recordingTo(ReadingSink r) {
-        return new LayerWalker(html, derivedFloor, pinned, members, r, pins, generated);
+        return new LayerWalker(html, derivedFloor, pinned, members, r, pins, generated, blanks);
     }
 
     /**
@@ -278,7 +293,7 @@ public final class LayerWalker {
      * is read as before: HTML by its name, its encoding detected.
      */
     public LayerWalker pinningMembers(Readings r) {
-        return new LayerWalker(html, derivedFloor, pinned, members, recorder, r, generated);
+        return new LayerWalker(html, derivedFloor, pinned, members, recorder, r, generated, blanks);
     }
 
     /**
@@ -288,7 +303,7 @@ public final class LayerWalker {
      * byte-order mark. Null gives a walker that detects.
      */
     public LayerWalker pinnedTo(TextCodec.Encoding enc) {
-        return new LayerWalker(html, derivedFloor, enc, members, recorder, pins, generated);
+        return new LayerWalker(html, derivedFloor, enc, members, recorder, pins, generated, blanks);
     }
 
     /**
@@ -618,6 +633,8 @@ public final class LayerWalker {
          */
         void layer(byte[] d, LayerKind kind, Mode mode, boolean viaBase64, int depth, long origin, boolean aligned)
                 throws SanitizeException {
+            boolean noContainer = noContainerNext;
+            noContainerNext = false;
             String hex = java.util.HexFormat.of().formatHex(sha.digest(d));
             String key = hex + (viaBase64 ? "b" : "");
             if (depth == 0 && generated != null && generated.test(hex)) {
@@ -638,7 +655,7 @@ public final class LayerWalker {
                 }
             }
             budget.tick();
-            if (!flat && ZipReader.container(d)) {
+            if (!flat && !noContainer && ZipReader.container(d)) {
                 // A container's content is its members; its own bytes are compressed noise plus their names.
                 try {
                     archive(Blob.of(d), part, sink, budget, true, depth == 0 ? memberPath : null);
@@ -647,7 +664,11 @@ public final class LayerWalker {
                 }
                 return;
             }
-            read(d, kind, mode, viaBase64, depth == 0, origin, aligned);
+            // Pass 3 (review M6-4): the base64 runs the tool wrote in this layer are blanked for the token readings and
+            // what is derived from them by unescaping; decodings (base64, data: URLs, streams) use the bytes as they are.
+            List<KeptTokens.Span> bl = blanks == null ? null : blanks.apply(hex);
+            byte[] t = bl == null || bl.isEmpty() ? d : KeptTokens.blank(d, bl);
+            read(t, kind, mode, viaBase64, depth == 0, origin, aligned);
             if (depth >= MAX_DEPTH || d.length > MAX_DERIVE) {
                 return;
             }
@@ -659,7 +680,7 @@ public final class LayerWalker {
                 localEntries(d, viaBase64, next, origin);
                 locals = false;
             }
-            byte[] wide = Decoders.utf16(d);
+            byte[] wide = Decoders.utf16(t);
             if (wide != null) {
                 child(wide, LayerKind.UTF16, mode, viaBase64, next, origin);
                 return;
@@ -680,15 +701,15 @@ public final class LayerWalker {
                 child(gz.data(), LayerKind.INFLATED, mode == Mode.ENCODED ? Mode.ENCODED : Mode.PLAIN, viaBase64, next,
                         origin);
             }
-            byte[] ent = Decoders.unescape(d);
+            byte[] ent = Decoders.unescape(t);
             if (ent != null) {
                 child(ent, LayerKind.ENTITY, mode, viaBase64, next, origin);
             }
-            byte[] pct = Decoders.unpercent(d);
+            byte[] pct = Decoders.unpercent(t);
             if (pct != null) {
                 child(pct, LayerKind.PERCENT, mode, viaBase64, next, origin);
             }
-            byte[] bsl = Decoders.unbackslash(d);
+            byte[] bsl = Decoders.unbackslash(t);
             if (bsl != null) {
                 child(bsl, LayerKind.BACKSLASH, mode, viaBase64, next, origin);
             }
@@ -697,10 +718,39 @@ public final class LayerWalker {
                 // checker scans for them. They only add words to the avoid set.
                 localEntries(d, viaBase64, next, origin);
             }
+            // data: URLs (review M6-4-a F1, F2): each body decoded whole, as the handler decodes it, its payload read with
+            // the real sink (an archive opened, a declared charset honoured), the line breaks of a wrapped base64 body
+            // reported as cuts. A line of such a body is still read as a base64 run, as a leak checker reads it, but is
+            // never opened as an archive: alone it is a piece of one.
+            List<DataUrls.Found> urls = DataUrls.find(d);
+            for (DataUrls.Found f : urls) {
+                if (f.charset() != null && !f.charset().equals(java.nio.charset.StandardCharsets.UTF_8)
+                        && TextCodec.usable(f.charset())) {
+                    sink.legacy(f.charset());
+                }
+                DataUrls.cuts(f, sink);
+                noContainerNext = !f.archive();
+                child(f.payload(), f.base64() ? LayerKind.BASE64 : LayerKind.PERCENT, encoded, f.base64(), next, origin);
+                noContainerNext = false;
+                byte[] utf8 = DataUrls.asUtf8(f);
+                if (utf8 != null) {
+                    child(utf8, f.base64() ? LayerKind.BASE64 : LayerKind.PERCENT, encoded, f.base64(), next, origin);
+                }
+            }
+            int u = 0;
             for (Decoders.Decoded r = Decoders.nextBase64Run(d, 0); r != null; r = Decoders.nextBase64Run(d, r.end())) {
+                while (u < urls.size() && urls.get(u).end() <= r.start()) {
+                    u++;
+                }
+                noContainerNext = u < urls.size() && r.start() >= urls.get(u).bodyStart();
                 child(r.data(), LayerKind.BASE64, encoded, true, next, aligned ? r.start() : origin);
+                noContainerNext = false;
             }
         }
+
+        /** Set right before a child that must not be opened as an archive; read and cleared by {@link #layer}. */
+        private boolean noContainerNext;
+
 
         /** Every local entry in {@code d}, read leniently with its name and extra field. */
         private void localEntries(byte[] d, boolean viaBase64, int next, long origin) throws SanitizeException {

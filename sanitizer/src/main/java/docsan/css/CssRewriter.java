@@ -1259,7 +1259,7 @@ public final class CssRewriter {
         }
     }
 
-    /** What a URL written in CSS becomes: the host's rewriting (a {@code data:} URL is exit 70 there, review M6-3-b F6). */
+    /** What a URL written in CSS becomes: the host's rewriting (a {@code data:} URL is decoded and sanitized there, M6-4). */
     private String url(String decoded) throws SanitizeException {
         if (decoded.isBlank()) {
             return decoded;

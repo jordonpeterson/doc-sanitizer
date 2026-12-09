@@ -151,6 +151,13 @@ public enum LogCode {
      * Number: the part's index in its package.
      */
     SML_SHARED_STRING_INDEX(526),
+    /**
+     * A {@code data:} URL whose content cannot be decoded (M6-4, PLAN.md 3h; CONTRACT 1.2: corrupt, no salvage, never
+     * copied). Number: 1 no comma after the media type, 2 a {@code %} not followed by two hexadecimal digits, 3 base64
+     * that is not valid (a character outside the alphabet, both alphabets, padding inside or a length of 4n+1), 4 bytes
+     * that are not valid in the payload's charset, 5 a character that is not a scalar value (a lone surrogate).
+     */
+    DATA_URI_INVALID(527),
 
     // 6xx: policy violations, exit 6.
     /**
@@ -226,6 +233,14 @@ public enum LogCode {
      * its package.
      */
     EMBEDDED_MEDIA(615),
+    /**
+     * A {@code data:} URL the tool cannot sanitize (M6-4, PLAN.md 3h, C7). Number: 1 a media type no handler takes,
+     * 2 a media type that does not parse, 3 a charset the payload cannot be decoded in or written back in, 4 an image
+     * whose content is not the format its type names, 5 an archive in which a member would be left out (the report
+     * cannot list it), 6 a payload with bytes outside ASCII, no charset, and not UTF-8, 7 an archive type whose content
+     * is no plain archive or Office package.
+     */
+    DATA_URI_UNSUPPORTED(616),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**

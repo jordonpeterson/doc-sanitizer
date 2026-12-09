@@ -84,9 +84,13 @@ public final class ArchiveHandler implements Handler {
         String[] outputs = new String[n];
         MemberNames names = new MemberNames(ctx.engine(), ctx.kept());
         for (int i = 0; i < n; i++) {
+            originals[i] = z.name(members.get(i));
+        }
+        // M6-4: every name is known before the first is drawn, so a page's companion folder follows the page.
+        names.expect(java.util.Arrays.asList(originals));
+        for (int i = 0; i < n; i++) {
             ZipMember m = members.get(i);
             reread.tick();
-            originals[i] = z.name(m);
             if (!m.directory()) {
                 decisions[i] = plan.decision(ctx.path().child(m.index()));
                 if (decisions[i] != null && decisions[i].omitted()) {
@@ -141,7 +145,8 @@ public final class ArchiveHandler implements Handler {
             plan.placed(mp, written);
             Blob result;
             try {
-                result = h.transform(content, ctx.member(index, rec, siblings));
+                // M6-4: the member sees the names from where it stands, so its links to other members follow them.
+                result = h.transform(content, ctx.member(index, rec, siblings.at(originals[i])));
             } catch (SanitizeException e) {
                 ArchivePlan.Omission o = MemberClassifier.failure(e, options);
                 plan.displaced(mp);

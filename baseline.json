@@ -1,21 +1,5 @@
 {
  "version": 1,
  "comment": "Known failures. May only shrink. '*' covers every check/location of a fixture that has no output yet.",
- "entries": [
-  {
-   "check": "*",
-   "fixture": "html/H10-data-uri.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "html/all.html",
-   "location": "*"
-  },
-  {
-   "check": "*",
-   "fixture": "zip/Z11-web-page-export.zip",
-   "location": "*"
-  }
- ]
+ "entries": []
 }

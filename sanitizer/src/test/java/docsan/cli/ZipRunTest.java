@@ -62,9 +62,10 @@ public class ZipRunTest {
     public void aValidArchiveIsReadAndThenNotBuilt() throws Exception {
         ZipMaker z = new ZipMaker();
         z.add("notes/a.txt", text());
-        z.add("page.html", "<!doctype html><p><img src=\"data:image/png;base64,AAAA\">quillborne</p>".getBytes(StandardCharsets.UTF_8));
+        z.add("page.html", ("<!doctype html><p><!--[if gte vml 1]><v:shape o:gfxdata=\"UEsDBBQABgAIAAAAIQ==\"></v:shape>"
+                + "<![endif]-->quillborne</p>").getBytes(StandardCharsets.UTF_8));
         z.add("inner.zip", zip("deep.txt"));
-        Map<?, ?> m = run("bundle.zip", z.bytes(), 70, "E7014");   // a data: URL: the HTML kind of M6-4 is not built
+        Map<?, ?> m = run("bundle.zip", z.bytes(), 70, "E7014");   // VML base64 data: a kind not built in HTML
         Check.eq("zip", ((Map<?, ?>) m.get("input")).get("detected_type"), "detected");
     }
 

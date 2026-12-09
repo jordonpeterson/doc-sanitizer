@@ -118,15 +118,18 @@ public class HtmlUrlsTest {
     }
 
     @Test
-    public void aDataUrlIsLeftToTheLaterItem() {
+    public void aDataUrlIsDecodedAndSanitized() throws SanitizeException {
+        // M6-4 built data: URLs. Without a document around the URL only text payloads are taken; HTML is exit 6.
         HtmlUrls u = urls(new KeptTokens());
-        for (String t : new String[] {"data:text/plain;base64,AAAA", " DATA:text/html,%3Cp%3E", "da\nta:,x"}) {
-            try {
-                u.url(t);
-                Check.isTrue(false, "no exit for " + t);
-            } catch (SanitizeException e) {
-                Check.eq(70, e.code().code(), "exit 70 for " + t);
-            }
+        Check.eq("data:text/plain;base64,AAAA", u.url("data:text/plain;base64,AAAA"), "three NUL bytes: no unit");
+        String o = u.url("da\nta:,quillborne");
+        Check.isTrue(o.startsWith("data:,") && o.length() == "data:,quillborne".length(), "text scrambled: " + o);
+        noWords(o, "a text payload");
+        try {
+            u.url(" DATA:text/html,%3Cp%3E");
+            Check.isTrue(false, "no exit for an HTML payload without a document");
+        } catch (SanitizeException e) {
+            Check.eq(6, e.code().code(), "exit 6 for an HTML payload with no HTML handler");
         }
     }
 

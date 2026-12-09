@@ -70,6 +70,42 @@ public class MemberNamesTest {
     }
 
     @Test
+    public void aCompanionFolderFollowsItsPageWhicheverComesFirst() throws Exception {
+        // M6-4, H16: <stem>_files beside <stem>.htm is named <page's output stem>_files, whatever the order.
+        String[] in = {"Quillborne_files/", "Quillborne_files/image001.png", "Quillborne_files/filelist.xml",
+                "Quillborne.htm", "sub/Vantreck_files/x.png", "sub/Vantreck.html", "Marrowpins_files/y.png",
+                "Brannoway_files.txt"};
+        KeptTokens kept = new KeptTokens();
+        MemberNames names = new MemberNames(engine("companions", String.join(" ", in)), kept);
+        names.expect(List.of(in));
+        List<String> out = new ArrayList<>();
+        for (String n : in) {
+            out.add(names.name(n));
+        }
+        String page = out.get(3);
+        String stem = page.substring(0, page.length() - ".htm".length());
+        Check.eq(stem + "_files/", out.get(0), "folder entry named after the page");
+        Check.isTrue(out.get(1).startsWith(stem + "_files/") && out.get(2).startsWith(stem + "_files/"),
+                "members inside it: " + out);
+        String sub = out.get(5);
+        String subStem = sub.substring(sub.indexOf('/') + 1, sub.length() - ".html".length());
+        Check.isTrue(out.get(4).startsWith(sub.substring(0, sub.indexOf('/') + 1) + subStem + "_files/"),
+                "in a sub-folder, with .html: " + out);
+        Check.isFalse(out.get(6).contains("_files/"), "no page, no companion: " + out.get(6));
+        Check.isFalse(out.get(7).contains("_files"), "a file is no companion folder: " + out.get(7));
+        Check.isTrue(kept.test("files"), "the convention's word is kept");
+        for (String o : out) {
+            String low = o.toLowerCase(java.util.Locale.ROOT);
+            Check.isFalse(low.contains("quillborne") || low.contains("vantreck") || low.contains("marrowpins"),
+                    "names scrambled: " + o);
+        }
+        // Without the list of members, no folder is a companion.
+        MemberNames plain = new MemberNames(engine("companions", String.join(" ", in)), new KeptTokens());
+        Check.isFalse(plain.name("Quillborne_files/a.png").startsWith(plain.name("Quillborne.htm")
+                .replace(".htm", "") + "_files/"), "the suffix is scrambled like any word");
+    }
+
+    @Test
     public void namesAreUniqueAfterCaseFoldingEvenWhenShortUnitsCollide() throws Exception {
         // One-digit stems have eight or nine outputs; the engine lets them share once half are taken.
         for (String seed : List.of("a", "b", "c", "d", "e")) {

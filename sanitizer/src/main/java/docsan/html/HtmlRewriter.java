@@ -42,8 +42,9 @@ import java.util.Set;
  * closed vocabulary.
  *
  * <p>Default-deny. An element or attribute name that {@link AttrPolicy} does not list cannot be rewritten and ends the
- * run with exit 6; a construct of a later item (style bodies and attributes, namespace declarations, {@code data:} URLs)
- * ends it with exit 70, never with a stopgap scramble. A text that is not markup but looks like it (a tag inside a
+ * run with exit 6; a kind no item builds in HTML (VML base64, formula and field text) ends it with exit 70, never with a
+ * stopgap scramble. A {@code data:} URL is decoded and its payload sanitized by its media type (M6-4,
+ * {@link docsan.url.DataUri}, {@link DataPayloads}); one the tool cannot read is exit 5 or 6, never copied. A text that is not markup but looks like it (a tag inside a
  * raw-text or RCDATA body, which a parser that does not know the element reads as markup) is refused with exit 6.
  *
  * <p>Two checks run before the output is returned: it decodes, in the input's encoding, to exactly the text that was
@@ -64,7 +65,7 @@ final class HtmlRewriter {
     private final ScrambleEngine engine;
     private final KeptTokens kept;
     private final AttrPolicy policy = AttrPolicy.standard();
-    private final HtmlUrls urls;
+    private HtmlUrls urls;
     private final int partIndex;
     private final Set<String> names = new HashSet<>();
     private final CssRewriter css;
@@ -73,7 +74,7 @@ final class HtmlRewriter {
         this.ctx = ctx;
         this.engine = ctx.engine();
         this.kept = ctx.kept();
-        this.urls = new HtmlUrls(ctx.engine(), ctx.kept());
+        this.urls = new HtmlUrls(ctx.engine(), ctx.kept(), ctx.budget(), new DataPayloads(), ctx.siblings());
         this.partIndex = RuleVisitor.policy(ctx).partIndex();
         this.css = new CssRewriter(engine, kept, CssVocabulary.standard(), new CssEnv(), ctx.budget());
     }
@@ -82,7 +83,7 @@ final class HtmlRewriter {
     private static final Set<String> OFFICE_PREFIXES = Set.of("v", "o", "w", "x", "m", "w10", "pvml", "p", "st1");
 
     /** What the CSS rewriter asks of the page: URLs, class names, the element and attribute names the tool knows. */
-    private final class CssEnv implements CssRewriter.Env {
+    private class CssEnv implements CssRewriter.Env {
         @Override
         public String url(String decoded) throws SanitizeException {
             String out = urls.url(decoded);
@@ -130,6 +131,99 @@ final class HtmlRewriter {
 
     /** The attribute names (lower case) of the document being rewritten: the page, or a srcdoc while it is rewritten. */
     private Set<String> documentAttributes = Set.of();
+    /** Whether the last document {@link #attributeNames} read has a {@code base} element with an {@code href} (M6-4). */
+    private boolean baseHref;
+
+    /**
+     * What a {@code data:} URL's payload becomes, by its kind (M6-4, PLAN.md 3h): each in a context of its own, with no
+     * archive names around it (a document in a {@code data:} URL has an opaque base, so it links to no member) and a
+     * report entry of its own that is not part of the report (a payload is content of this part, not a member).
+     */
+    private final class DataPayloads implements docsan.url.DataUri.Payloads {
+        private HandlerContext nested() {
+            return ctx.child(new docsan.report.PartRecord(0, "", HtmlHandler.ID, docsan.report.PartRecord.Action.SCRAMBLED),
+                    docsan.container.RenameMap.EMPTY);
+        }
+
+        @Override
+        public String css(String sheet, java.util.function.IntPredicate encodable) throws SanitizeException {
+            CssEnv env = new CssEnv() {
+                @Override
+                public boolean encodable(int cp) {
+                    return encodable.test(cp);
+                }
+            };
+            return new CssRewriter(engine, kept, CssVocabulary.standard(), env, ctx.budget()).stylesheet(sheet);
+        }
+
+        @Override
+        public byte[] html(byte[] payload) throws SanitizeException {
+            docsan.txt.TxtHandler.checkSize(payload.length);
+            return new HtmlRewriter(nested()).rewrite(payload);
+        }
+
+        @Override
+        public byte[] xml(byte[] payload) throws SanitizeException {
+            try {
+                return docsan.container.XmlMemberHandler.rewrite(docsan.core.Blob.of(payload), nested()).bytes();
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("memory blob", e);
+            }
+        }
+
+        @Override
+        public byte[] image(byte[] payload, docsan.image.ImageFormat format) throws SanitizeException {
+            docsan.image.ImageFormat found = docsan.image.ImageFormat.sniff(java.util.Arrays.copyOf(payload,
+                    Math.min(payload.length, 64)));
+            boolean svg = format == docsan.image.ImageFormat.SVG;
+            if (svg ? found != null : found != format) {
+                throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.DATA_URI_UNSUPPORTED, 4);
+            }
+            try {
+                return docsan.image.ImageHandler.replace(docsan.core.Blob.of(payload), nested(), svg).bytes();
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("memory blob", e);
+            }
+        }
+
+        @Override
+        public byte[] archive(byte[] payload) throws SanitizeException {
+            try {
+                docsan.core.Blob in = docsan.core.Blob.of(payload);
+                docsan.detect.Detection d = docsan.detect.TypeDetector.detect(in, "",
+                        docsan.detect.TypeDetector.Level.MEMBER, ctx.options().limits());
+                docsan.detect.DetectedType type = d.type();
+                if (type.refused()) {
+                    throw new SanitizeException(type.exitCode(), d.reason(), d.numbers());
+                }
+                if (type != docsan.detect.DetectedType.ZIP && !type.office()) {
+                    throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.DATA_URI_UNSUPPORTED, 7);
+                }
+                // Pass 1 may not have read this archive (a wrapped or escaped base64 body is not one run), and the
+                // container handlers re-read without counting: read it once here under the run's limits.
+                new docsan.leak.LayerWalker(false).walk(in, new docsan.leak.LayerSink() {
+                    @Override
+                    public void text(CharSequence decoded, docsan.leak.LayerKind kind, int partIndex, long offset) {
+                    }
+
+                    @Override
+                    public void legacy(java.nio.charset.Charset cs) {
+                    }
+                }, ctx.budget());
+                long before = ctx.archives().omissions();
+                // The payload is one nesting level (DataUri entered it); a container handler that enters a level for
+                // the archive itself (one below the input) enters that same level, not another (review M6-4-b F3b).
+                byte[] out = ctx.handlerFor(type).transform(in,
+                        docsan.container.LevelContext.sameLevel(nested())).bytes();
+                if (ctx.archives().omissions() != before) {
+                    throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.DATA_URI_UNSUPPORTED, 5);
+                }
+                return out;
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("memory blob", e);
+            }
+        }
+    }
 
     /**
      * The attribute names of every tag of {@code text} (lower case), conditional comments included as the pass reads
@@ -154,8 +248,11 @@ final class HtmlRewriter {
 
             @Override
             public void startTag(HtmlTokenizer.Tag t) {
+                boolean base = t.ns() == HtmlTokenizer.Ns.HTML && t.name(text).equals("base");
                 for (HtmlTokenizer.Attr a : t.attrs()) {
-                    found.add(text.substring(a.nameFrom(), a.nameTo()).toLowerCase(Locale.ROOT));
+                    String n = text.substring(a.nameFrom(), a.nameTo()).toLowerCase(Locale.ROOT);
+                    found.add(n);
+                    baseHref |= base && n.equals("href");
                 }
             }
 
@@ -191,6 +288,7 @@ final class HtmlRewriter {
                         HtmlTokenizer.UNRESOLVED);
             }
         };
+        baseHref = false;
         HtmlTokenizer.run(text, 0, text.length(), sink);
         return found;
     }
@@ -200,12 +298,17 @@ final class HtmlRewriter {
 
     /** The sanitized bytes of {@code data}, a document in HTML. */
     byte[] rewrite(byte[] data) throws SanitizeException {
+        int mark = kept.mark();
         ByteText t = HtmlEncoding.decode(data);
         String s = t.text();
         pageCharset = t.encoding().form() == TextCodec.Form.LEGACY ? new TextCodec.Strict(t.encoding().charset()) : null;
         engine.revokeAllowlistWithinDenied(s);
         Writer w = new Writer(t, s);
         documentAttributes = attributeNames(s);
+        if (baseHref) {
+            // A base URL changes what a relative link resolves to: links are not followed to members (M6-4).
+            urls = new HtmlUrls(engine, kept, ctx.budget(), new DataPayloads(), null);
+        }
         Pass pass = new Pass(s, w, 0);
         HtmlTokenizer.run(s, 0, s.length(), pass);
         w.finish();
@@ -222,6 +325,10 @@ final class HtmlRewriter {
         if (!java.util.Arrays.equals(pass.digest(), again.digest())) {
             throw new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.HTML_OUTPUT_CHECK, 2);
         }
+        // The base64 runs the data: URLs of this document wrote are placed in its bytes, so pass 3 blanks them there
+        // and nowhere else (review M6-4-b F1, a-F4).
+        boolean wide = enc.form() == TextCodec.Form.UTF_16LE || enc.form() == TextCodec.Form.UTF_16BE;
+        kept.place(result, mark, wide ? 2 : 1, enc.form() == TextCodec.Form.UTF_16LE);
         return result;
     }
 

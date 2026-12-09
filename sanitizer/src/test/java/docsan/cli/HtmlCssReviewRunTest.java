@@ -168,11 +168,17 @@ public class HtmlCssReviewRunTest {
     // ---- b-F6: data: in @import -----------------------------------------------------------------------------------------
 
     @Test
-    public void aDataUrlInAnImportIsNotBuilt() throws Exception {
-        String code = "E7014 " + (100 + docsan.html.AttrPolicy.Cls.DATA_URI.ordinal());
-        refused(page("<style>@import url(data:text/css,p{color:red});</style>"), 70, code);
-        refused(page("<style>@import \"data:text/css,p{color:red}\";</style>"), 70, code);
-        refused(page("<style>@import url(x.css) supports(background:url(data:,x));</style>"), 70, code);
+    public void aDataUrlInAnImportIsSanitized() throws Exception {
+        // M6-4 built data: URLs: the style sheet of an @import is rewritten like any other, a text payload scrambled.
+        for (String css : new String[] {"<style>@import url(data:text/css,.quillborne{color:red});</style>",
+            "<style>@import \"data:text/css,.quillborne{color:red}\";</style>",
+            "<style>@import url(x.css) supports(background:url(data:,quillborne));</style>"}) {
+            String out = sanitize(page(css));
+            absent(out, "quillborne");
+            Check.isTrue(out.contains("data:"), "still a data: URL: " + out);
+        }
+        Check.isTrue(sanitize(page("<style>@import url(data:text/css,.quillborne{color:red});</style>"))
+                .contains("{color:red}"), "the sheet in the URL keeps its vocabulary");
     }
 
     // ---- judgement 7: VML only where Office writes it -------------------------------------------------------------------

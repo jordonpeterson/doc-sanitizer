@@ -1,0 +1,16 @@
+format 1
+# The file list of an Office "Web Page" export (M6-4, D3, hiding place H16): Word, Excel and PowerPoint save a
+# document as page.htm plus a folder page_files/ that holds the images, the theme and filelist.xml, which lists the
+# files of the folder; the page points at it with <link rel=File-List>. Source: Microsoft Office HTML and XML
+# Reference (Office 2000), the file-list section, and the files Word writes; from memory, so the table fails closed:
+# any other element or attribute in an XML member is exit 6. Read by docsan.container.XmlMemberHandler, which
+# scrambles every value but the links (URL), which follow the archive's member names.
+# The root element, xml in no namespace, is declared in vml.rules, which is loaded before this file.
+ns o urn:schemas-microsoft-com:office:office
+
+# o:MainFile: the page the folder belongs to. HRef: its path, relative to the folder.
+element o:MainFile
+attr o:MainFile HRef URL
+# o:File: one file of the folder. HRef: its path, relative to the folder.
+element o:File
+attr o:File HRef URL

@@ -106,7 +106,7 @@ public final class SelfLeakCheck {
      */
     public Result check(Blob output, LayerWalker walker, Budget budget, long exhausted) throws SanitizeException, IOException {
         Finder f = new Finder();
-        LayerWalker w = kept instanceof KeptTokens k ? walker.withGenerated(k::isGenerated) : walker;
+        LayerWalker w = kept instanceof KeptTokens k ? walker.withGenerated(k::isGenerated).withBlanks(k::blanks) : walker;
         w.pinnedTo(original.encoding()).walk(output, f, budget);
         return new Result(original.size(), f.distinct.size(), exhausted, f.locations);
     }

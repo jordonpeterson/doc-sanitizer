@@ -71,6 +71,7 @@ final class Pipeline implements RunController.Stages {
         ScrambleEngine engine = new ScrambleEngine(run.key(), original.avoidSet(), lists,
                 run.options().numbers(), run.options().dates());
         engine.restrictTo(original.legacyCharsets());
+        engine.cuts(original.cuts());
 
         // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6); an archive's or a
         // package's members are the parts, one per central-directory entry, added by its handler.

@@ -1,10 +1,11 @@
 package docsan.html;
 
-import docsan.core.ExitCode;
+import docsan.container.RenameMap;
+import docsan.core.Budget;
 import docsan.core.SanitizeException;
 import docsan.leak.KeptTokens;
-import docsan.log.LogCode;
 import docsan.scramble.ScrambleEngine;
+import docsan.url.DataUri;
 import docsan.url.UrlRewriter;
 
 import java.util.regex.Pattern;
@@ -21,9 +22,11 @@ import java.util.regex.Pattern;
  *       names a folder still does); a relative reference stays relative with every name scrambled, so it still resolves
  *       against a rewritten {@code base} the way the original resolved against the original. A fragment is scrambled
  *       as text, so it still names the element whose {@code id} is the same text. {@code javascript:} keeps its scheme
- *       word (a fixed keyword) and the body is scrambled as text, like an {@code on*} handler. {@code data:} is the
- *       later item M6-4's and ends the run with exit 70. Any other scheme (tel, ftp, file, ...) is not a fetchable
- *       original location either way and goes to the placeholder host with its scheme dropped (3i).</li>
+ *       word (a fixed keyword) and the body is scrambled as text, like an {@code on*} handler. {@code data:} is decoded,
+ *       sanitized by its media type and encoded again ({@link DataUri}, M6-4). Any other scheme (tel, ftp, file, ...)
+ *       is not a fetchable original location either way and goes to the placeholder host with its scheme dropped (3i).
+ *       In an archive member (M6-4), a relative reference that leads to another member is rewritten to that member's
+ *       output name ({@link UrlRewriter#member}), so links between members still resolve.</li>
  *   <li>{@link #urls}: URLs separated by white space ({@code ping}, {@code itemtype}, {@code archive}).</li>
  *   <li>{@link #srcset}: the image candidate list ("parse a srcset attribute", HTML Standard 4.8.4) parsed as a browser parses it; the
  *       descriptor grammar ({@code 2x}, {@code 100w}) is kept for values of at most 4 digits (2.2 for {@code x}), any
@@ -39,17 +42,25 @@ final class HtmlUrls {
     private final ScrambleEngine engine;
     private final KeptTokens kept;
     private final UrlRewriter urls;
+    private final DataUri data;
+    /** The archive's names seen from this document's member; null: links are not resolved to members. */
+    private final RenameMap links;
 
+    /** URLs of a document with no archive around it whose {@code data:} URLs may hold text only (tests). */
     HtmlUrls(ScrambleEngine engine, KeptTokens kept) {
+        this(engine, kept, Budget.unlimited(), DataUri.TEXT_ONLY, null);
+    }
+
+    /**
+     * @param payloads what sanitizes the payload of a {@code data:} URL by its kind (M6-4)
+     * @param links    the archive's member names seen from this document (null or a map with no {@code self}: none)
+     */
+    HtmlUrls(ScrambleEngine engine, KeptTokens kept, Budget budget, DataUri.Payloads payloads, RenameMap links) {
         this.engine = engine;
         this.kept = kept;
         this.urls = new UrlRewriter(engine, kept);
-    }
-
-    /** The exception a {@code data:} URL ends the run with until M6-4 builds the kind. */
-    static SanitizeException dataUri() {
-        return new SanitizeException(ExitCode.INTERNAL_ERROR, LogCode.RULE_KIND_NOT_BUILT,
-                100 + AttrPolicy.Cls.DATA_URI.ordinal());
+        this.data = new DataUri(engine, kept, budget, urls, payloads);
+        this.links = links == null || links.self() == null ? null : links;
     }
 
     /** One URL (see the class comment). White space only is returned as it is. */
@@ -64,10 +75,16 @@ final class HtmlUrls {
             return "javascript:" + engine.text(t.substring(t.indexOf(':') + 1));
         }
         if ("data".equals(scheme)) {
-            throw dataUri();
+            return data.rewrite(value);
         }
         if (UrlRewriter.absolute(t)) {
             return urls.external(t, true);
+        }
+        if (links != null) {
+            String m = urls.member(t, links.self(), links::outputNameFolding);
+            if (m != null) {
+                return m;
+            }
         }
         return urls.relative(t);
     }

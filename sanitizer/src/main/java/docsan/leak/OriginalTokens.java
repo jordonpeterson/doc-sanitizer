@@ -111,6 +111,29 @@ public final class OriginalTokens implements LayerSink {
         legacy.put(cs.name(), cs);
     }
 
+    /** Cut points by unit (review M6-4): see {@link LayerSink#cut}. Only looked up, never iterated for output. */
+    private final java.util.Map<String, java.util.TreeSet<Integer>> cuts = new java.util.HashMap<>();
+    private long cutCount;
+
+    @Override
+    public void cut(String unit, int offset) {
+        if (cuts.computeIfAbsent(unit, u -> new java.util.TreeSet<>()).add(offset) && ++cutCount > MAX_CUTS) {
+            throw new TooMany();
+        }
+    }
+
+    /** Most cut points kept (each is a line break inside a word of a wrapped payload); exit 8 beyond. */
+    static final long MAX_CUTS = 4L << 20;
+
+    /** The cut points of every unit, for {@code ScrambleEngine#cuts}. */
+    public java.util.Map<String, int[]> cuts() {
+        java.util.Map<String, int[]> out = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, java.util.TreeSet<Integer>> e : cuts.entrySet()) {
+            out.put(e.getKey(), e.getValue().stream().mapToInt(Integer::intValue).toArray());
+        }
+        return out;
+    }
+
     /** Distinct tokens ({@code self_leak_check.original_tokens}). */
     public int size() {
         return tokens.size();

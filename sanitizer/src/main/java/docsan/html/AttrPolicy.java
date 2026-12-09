@@ -53,8 +53,6 @@ public final class AttrPolicy {
         PATH(true),
         /** M6-3: a list of numbers ({@code points}, {@code values}, {@code keyTimes}, ...). */
         NUMBERS(true),
-        /** Not an attribute class: what a {@code data:} URL ends the run with until M6-4 builds it. */
-        DATA_URI(false),
         /** VML base64 data ({@code o:gfxdata}, {@code o:ink/@i}; review M6-3-a F2): not built, exit 70. */
         BASE64(false),
         /** The text of a spreadsheet formula element in VML client data ({@code x:Fmla*}): not built in HTML, exit 70. */

@@ -215,12 +215,15 @@ public class HtmlRunTest {
 
     @Test
     public void kindsOfHtmlThatAreNotBuiltEndTheRun() throws Exception {
-        // M6-2 built the URL, name, script and srcdoc classes and M6-3 style and namespaces; data: URLs (M6-4) remain,
-        // in a style sheet and in a srcdoc as everywhere else.
-        refused("a.html", "<img src=\"data:image/png;base64,AAAA\">", 70, "E7014");
-        refused("a.html", "<style>.quillborne { background: url(data:image/png;base64,AAAA) }</style>", 70, "E7014");
-        refused("a.html", "<p style=\"background: url(data:image/png;base64,AAAA)\">x</p>", 70, "E7014");
-        refused("a.html", "<iframe srcdoc=\"&lt;img src=&quot;data:image/png;base64,AAAA&quot;&gt;\"></iframe>", 70, "E7014");
+        // M6-2 built the URL, name, script and srcdoc classes, M6-3 style and namespaces, M6-4 data: URLs. What remains
+        // is VML data in conditional comments (base64, formulas, field codes).
+        refused("a.html", "<!--[if gte vml 1]><v:shape o:gfxdata=\"cXVpbGxib3JuZQ==\"></v:shape><![endif]-->", 70, "E7014");
+        // A data: URL is decoded wherever it stands (M6-4); one whose payload is not what its type says is refused, in a
+        // style sheet and in a srcdoc as everywhere else, never copied.
+        refused("a.html", "<img src=\"data:image/png;base64,AAAA\">", 6, "E0616");
+        refused("a.html", "<style>.quillborne { background: url(data:image/png;base64,AAAA) }</style>", 6, "E0616");
+        refused("a.html", "<p style=\"background: url(data:image/png;base64,AAAA)\">x</p>", 6, "E0616");
+        refused("a.html", "<iframe srcdoc=\"&lt;img src=&quot;data:image/png;base64,AAAA&quot;&gt;\"></iframe>", 6, "E0616");
     }
 
     @Test
