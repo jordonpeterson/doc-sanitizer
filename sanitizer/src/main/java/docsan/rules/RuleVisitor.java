@@ -85,7 +85,7 @@ public class RuleVisitor implements XmlVisitor {
      * scanner accepts only UTF-8 and UTF-16 labels), {@code CDATA} (2.7), and the predefined entities the rewriter
      * writes when it escapes (4.6).
      */
-    static final String MARKUP_WORDS = "xml version encoding standalone yes no UTF-8 UTF-16 CDATA amp lt gt quot apos";
+    public static final String MARKUP_WORDS = "xml version encoding standalone yes no UTF-8 UTF-16 CDATA amp lt gt quot apos";
 
     private final RuleSet rules;
     private final ValueRewriter values;

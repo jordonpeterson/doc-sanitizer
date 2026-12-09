@@ -300,6 +300,34 @@ final class Decoders {
     /** Shortest run {@link #blankBlobs} considers. */
     static final int BLOB_MIN_RUN = 40;
 
+    /**
+     * Whether {@code run}, a run of base64 characters, is one {@link #blankBlobs} blanks: {@value #BLOB_MIN_RUN} or more
+     * characters, at least 15% upper case, 15% lower case and 4% digits (added in review M6-4).
+     */
+    static boolean blob(CharSequence run) {
+        int len = run.length();
+        if (len < BLOB_MIN_RUN) {
+            return false;
+        }
+        int upper = 0;
+        int lower = 0;
+        int digits = 0;
+        for (int i = 0; i < len; i++) {
+            char c = run.charAt(i);
+            if (!blobChar(c)) {
+                return false;
+            }
+            if (c >= 'A' && c <= 'Z') {
+                upper++;
+            } else if (c >= 'a' && c <= 'z') {
+                lower++;
+            } else if (c >= '0' && c <= '9') {
+                digits++;
+            }
+        }
+        return upper * 100 >= 15 * len && lower * 100 >= 15 * len && digits * 100 >= 4 * len;
+    }
+
     private static boolean blobChar(char c) {
         return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/'
                 || c == '=' || c == '_' || c == '-';

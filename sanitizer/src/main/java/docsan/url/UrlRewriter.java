@@ -46,6 +46,15 @@ public final class UrlRewriter {
 
     /** An external target, rewritten to the placeholder host (see the class comment). */
     public String external(String target) {
+        return external(target, false);
+    }
+
+    /**
+     * An external target as {@link #external(String)}; with {@code directory} a path that ends in a slash keeps it (added
+     * in M6-2: a {@code base} URL that names a folder must still be one, or the relative links under it resolve to
+     * another place).
+     */
+    public String external(String target, boolean directory) {
         String t = target.strip();
         if (t.regionMatches(true, 0, "mailto:", 0, 7)) {
             String rest = t.substring(7);
@@ -99,6 +108,9 @@ public final class UrlRewriter {
             segs.add(scramble(seg, Part.SEGMENT));
         }
         StringBuilder out = new StringBuilder(HTTPS).append(String.join("/", segs));
+        if (directory && !segs.isEmpty() && path.endsWith("/")) {
+            out.append('/');
+        }
         if (query != null) {
             out.append('?').append(scramble(query, Part.QUERY));
         }
@@ -139,6 +151,119 @@ public final class UrlRewriter {
             out.append('#').append(scramble(fragment, Part.FRAGMENT));
         }
         return out.toString();
+    }
+
+    /**
+     * A relative reference written in the archive member {@code self} that leads to another member (added in M6-4;
+     * PLAN.md 3i "Relative URL", hiding place H16): resolved against {@code self}'s folder, with {@code .} and
+     * {@code ..} as a browser resolves them, and written with the same segments, each named segment replaced by the
+     * last component of the output name of the folder or member it leads to ({@code outputOf}: original path to
+     * output path, a folder with its trailing slash, or null). Percent escapes are decoded to look a name up and
+     * re-applied at the same places; query and fragment are scrambled as text. Null when the reference is not a plain
+     * relative path (a scheme, {@code //}, {@code /}, a backslash, a fragment or query only), climbs above the
+     * archive, or names no member at all: the caller then scrambles it with {@link #relative}. A segment no member has
+     * (review M6-4-b F3) is scrambled as a member name, and so is everything below it, while the folders that exist
+     * keep their output names; the caller's {@code outputOf} may match case-insensitively.
+     */
+    public String member(String ref, String self, java.util.function.UnaryOperator<String> outputOf) {
+        if (ref.isEmpty() || self == null || ref.startsWith("/") || ref.startsWith("\\") || ref.startsWith("#")
+                || ref.startsWith("?") || ref.indexOf('\\') >= 0 || absolute(ref)) {
+            return null;
+        }
+        String path = ref;
+        String fragment = null;
+        int hash = path.indexOf('#');
+        if (hash >= 0) {
+            fragment = path.substring(hash + 1);
+            path = path.substring(0, hash);
+        }
+        String query = null;
+        int q = path.indexOf('?');
+        if (q >= 0) {
+            query = path.substring(q + 1);
+            path = path.substring(0, q);
+        }
+        List<String> dir = new ArrayList<>();
+        int slash = self.lastIndexOf('/');
+        if (slash > 0) {
+            dir.addAll(List.of(self.substring(0, slash).split("/", -1)));
+        }
+        String[] segs = path.split("/", -1);
+        StringBuilder out = new StringBuilder(ref.length() + 8);
+        boolean named = false;
+        // Review M6-4-b F3: a segment no member has (a missing file in a companion folder, a folder a link passes
+        // through and leaves with ..) is scrambled as a member name, and so is everything below it; the folders that
+        // do exist still follow their output names.
+        int unresolved = 0;
+        for (int i = 0; i < segs.length; i++) {
+            String seg = segs[i];
+            boolean last = i == segs.length - 1;
+            if (i > 0) {
+                out.append('/');
+            }
+            if (seg.equals(".")) {
+                out.append(seg);
+                continue;
+            }
+            if (seg.equals("..")) {
+                if (dir.isEmpty()) {
+                    return null;
+                }
+                dir.remove(dir.size() - 1);
+                if (unresolved > 0) {
+                    unresolved--;
+                }
+                out.append(seg);
+                continue;
+            }
+            if (seg.isEmpty()) {
+                if (last && i > 0) {
+                    continue;                       // a trailing slash: the reference names a folder
+                }
+                return null;                        // an empty segment inside the path names nothing in an archive
+            }
+            Escapes.Decoded d = Escapes.decode(seg);
+            if (d.text().indexOf('/') >= 0 || d.text().equals(".") || d.text().equals("..")) {
+                return null;                        // an escaped separator or dot segment: not a plain path
+            }
+            dir.add(d.text());
+            String o = null;
+            if (unresolved == 0) {
+                String original = String.join("/", dir);
+                o = last && !path.endsWith("/") ? outputOf.apply(original) : null;
+                if (o == null) {
+                    o = outputOf.apply(original + "/");
+                }
+            }
+            if (o == null) {
+                unresolved++;
+                out.append(scramble(seg, Part.SEGMENT));
+                continue;
+            }
+            String bare = o.endsWith("/") ? o.substring(0, o.length() - 1) : o;
+            String name = bare.substring(bare.lastIndexOf('/') + 1);
+            out.append(Escapes.encode(name, d.escaped(), cp -> mustEscape(cp, Part.SEGMENT)));
+            String ext = ScrambleEngine.keptExtension(d.text());
+            if (ext != null && name.endsWith("." + ext)) {
+                kept.keep(ext);
+            }
+            named = true;
+        }
+        if (!named) {
+            return null;
+        }
+        if (query != null) {
+            out.append('?').append(scramble(query, Part.QUERY));
+        }
+        if (fragment != null) {
+            out.append('#').append(scramble(fragment, Part.FRAGMENT));
+        }
+        return out.toString();
+    }
+
+    /** A fragment written after a URL that is not rewritten as a whole (a {@code data:} URL, M6-4): scrambled as text. */
+    public String fragment(String fragment) {
+        return scramble(fragment, Part.FRAGMENT);
     }
 
     /** What follows the authority of {@code s} (the text after {@code //}): the path, query and fragment. */

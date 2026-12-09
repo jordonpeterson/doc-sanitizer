@@ -109,4 +109,37 @@ public class UrlRewriterTest {
         Check.eq(null, UrlRewriter.scheme("C:\\a"), "a drive is no scheme");
         Check.eq("https", UrlRewriter.scheme("HTTPS://x"), "scheme");
     }
+
+    /** M6-4, H16: a relative link between archive members follows the members' output names. */
+    @Test
+    public void aLinkToAnotherMemberFollowsItsOutputName() {
+        java.util.Map<String, String> names = java.util.Map.of(
+                "Quillborne.htm", "Xqzzmbkrne.htm",
+                "Quillborne_files", "Xqzzmbkrne_files", "Quillborne_files/", "Xqzzmbkrne_files/",
+                "Quillborne_files/image 001.png", "Quillborne_files/kqwmz 731.png".replace("Quillborne", "Xqzzmbkrne"),
+                "Quillborne_files/filelist.xml", "Xqzzmbkrne_files/tpwhrovn.xml");
+        KeptTokens kept = new KeptTokens();
+        UrlRewriter u = rewriter(kept);
+        java.util.function.UnaryOperator<String> out = names::get;
+        String page = "Quillborne.htm";
+        String list = "Quillborne_files/filelist.xml";
+        Check.eq("Xqzzmbkrne_files/kqwmz%20731.png", u.member("Quillborne_files/image%20001.png", page, out),
+                "escapes re-applied where they were");
+        Check.eq("./Xqzzmbkrne_files/tpwhrovn.xml", u.member("./Quillborne_files/filelist.xml", page, out), "dot");
+        Check.eq("../Xqzzmbkrne.htm", u.member("../Quillborne.htm", list, out), "up from the folder");
+        Check.eq("tpwhrovn.xml", u.member("filelist.xml", list, out), "beside it");
+        Check.eq("Xqzzmbkrne_files/", u.member("Quillborne_files/", page, out), "a folder");
+        String q = u.member("Quillborne.htm?quillborne=1#vantreck", list.replace("Quillborne_files/", ""), out);
+        Check.isTrue(q != null && q.startsWith("Xqzzmbkrne.htm?") && q.contains("#"), "query and fragment: " + q);
+        Check.isFalse(q.toLowerCase(java.util.Locale.ROOT).contains("quillborne")
+                || q.toLowerCase(java.util.Locale.ROOT).contains("vantreck"), "scrambled: " + q);
+        Check.eq(null, u.member("vantreck.htm", page, out), "no such member");
+        Check.eq(null, u.member("../Quillborne.htm", page, out), "above the archive");
+        Check.eq(null, u.member("/Quillborne.htm", page, out), "absolute path");
+        Check.eq(null, u.member("https://plovercorp.com/Quillborne.htm", page, out), "a scheme");
+        Check.eq(null, u.member("#vantreck", page, out), "a fragment only");
+        Check.eq(null, u.member("Quillborne_files%2Ffilelist.xml", page, out), "an escaped separator");
+        Check.eq(null, u.member("Quillborne_files//filelist.xml", page, out), "an empty segment");
+        Check.eq(null, u.member("Quillborne.htm", null, out), "no member to stand in");
+    }
 }

@@ -134,6 +134,25 @@ public final class ScrambleEngine {
         return lists;
     }
 
+    /** Cut points by unit (review M6-4), code point offsets; see {@link #cuts}. */
+    private Map<String, int[]> cuts = Map.of();
+    /** The cut points of the unit being drawn, or null. */
+    private int[] cutsNow;
+
+    /**
+     * Added in review M6-4: where a unit's output will be read in two pieces. A base64 body wrapped into lines is
+     * decoded line by line by a leak checker, so a word that straddles a line end is read as the part before the
+     * break and the part after it. For a unit with cut points, a draw is accepted by the token rule only when, at
+     * every cut, neither the part before nor the part after holds an input token (the same re-draw as for the whole
+     * output: {@link #solve}). Called once, after pass 1 and before any draw.
+     */
+    public void cuts(Map<String, int[]> byUnit) {
+        if (drawn) {
+            throw new IllegalStateException("cuts after the first draw");
+        }
+        cuts = byUnit;
+    }
+
     /** Whether a value contains a deny-list entry: a handler must not keep such a value as structural. */
     public boolean denied(CharSequence value) {
         return lists.denied(value);
@@ -262,7 +281,13 @@ public final class ScrambleEngine {
                 : lone ? n -> !n.equals(self) : n -> true;
         Predicate<String> soft = injective ? n -> true
                 : n -> !(plan.positions >= 2 && n.equals(self)) && !(unique && used.contains(n));
-        String res = solve(plan, new byte[0], utf8(unit), injective || lone, hard, soft);
+        cutsNow = cuts.get(unit);
+        String res;
+        try {
+            res = solve(plan, new byte[0], utf8(unit), injective || lone, hard, soft);
+        } finally {
+            cutsNow = null;
+        }
         memo.put(unit, res);
         used.add(Uni.norm(res));
         perShape.merge(plan.shape, 1, Integer::sum);
@@ -271,7 +296,22 @@ public final class ScrambleEngine {
 
     /** Whether a result breaks a token rule: an input token, a deny-list entry or a URL scheme word. */
     private boolean tokenOk(String res, String normalized) {
-        return !avoid.hitBy(res) && !lists.deniedNormalized(normalized) && !SCHEMES.contains(normalized);
+        if (avoid.hitBy(res) || lists.deniedNormalized(normalized) || SCHEMES.contains(normalized)) {
+            return false;
+        }
+        if (cutsNow != null) {
+            int n = res.codePointCount(0, res.length());
+            for (int k : cutsNow) {
+                if (k <= 0 || k >= n) {
+                    continue;
+                }
+                int i = res.offsetByCodePoints(0, k);
+                if (avoid.hitBy(res.substring(0, i)) || avoid.hitBy(res.substring(i))) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -684,12 +724,21 @@ public final class ScrambleEngine {
         return o.toByteArray();
     }
 
+    /**
+     * Above this many bytes of {@code prefix ‖ body ‖ 0x00 ‖ attempt}, a stream MACs them once and clones that state for
+     * each block (review M6-3-b 5c: one unit of 2 MB took minutes, every block re-reading the whole unit). The values
+     * are the same either way.
+     */
+    private static final int CLONE_ABOVE = 512;
+
     /** {@code HMAC(key, prefix ‖ body ‖ 0x00 ‖ attempt ‖ counter)}, read two bytes at a time. */
     private final class Stream implements IntSupplier {
         private final byte[] head;
         private final byte[] block = new byte[32];
         private int counter;
         private int pos = 32;
+        /** The MAC state after {@code head}, for a long head; null when the head is MACed again for every block. */
+        private Mac after;
 
         Stream(byte[] prefix, byte[] body, int attempt) {
             head = new byte[prefix.length + body.length + 5];
@@ -701,18 +750,36 @@ public final class ScrambleEngine {
             head[at + 2] = (byte) (attempt >>> 16);
             head[at + 3] = (byte) (attempt >>> 8);
             head[at + 4] = (byte) attempt;
+            if (head.length > CLONE_ABOVE) {
+                try {
+                    Mac m = (Mac) mac.clone();
+                    m.update(head);
+                    after = m;
+                } catch (CloneNotSupportedException e) {
+                    after = null;                                   // a provider that cannot clone: the plain way
+                }
+            }
         }
 
         @Override
         public int getAsInt() {
             if (pos == 32) {
-                mac.update(head);
-                mac.update((byte) (counter >>> 24));
-                mac.update((byte) (counter >>> 16));
-                mac.update((byte) (counter >>> 8));
-                mac.update((byte) counter);
+                Mac m = mac;
+                if (after != null) {
+                    try {
+                        m = (Mac) after.clone();
+                    } catch (CloneNotSupportedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                } else {
+                    m.update(head);
+                }
+                m.update((byte) (counter >>> 24));
+                m.update((byte) (counter >>> 16));
+                m.update((byte) (counter >>> 8));
+                m.update((byte) counter);
                 try {
-                    mac.doFinal(block, 0);
+                    m.doFinal(block, 0);
                 } catch (ShortBufferException e) {
                     throw new IllegalStateException(e);
                 }

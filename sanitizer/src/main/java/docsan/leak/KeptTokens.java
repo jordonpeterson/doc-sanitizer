@@ -10,6 +10,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -31,6 +32,10 @@ public final class KeptTokens implements Predicate<String> {
     private final Set<String> generated = new HashSet<>();
     /** Constant tokens of placeholders: consulted only inside generated members. */
     private final Set<String> generatedTokens = new HashSet<>();
+    /** Base64 runs written and not yet placed ({@link #encoded}, {@link #place}). */
+    private final List<String> pending = new ArrayList<>();
+    /** Placed runs by the digest of the document they stand in. Only looked up. */
+    private final java.util.Map<String, List<Span>> blanks = new java.util.HashMap<>();
 
     /** Records the checkable tokens of a kept value ({@link Units#addTokens}: NFC, lower case) as structure. */
     public void keep(CharSequence value) {
@@ -82,6 +87,128 @@ public final class KeptTokens implements Predicate<String> {
                 sha.update(buf, 0, n);
             }
             generated.add(java.util.HexFormat.of().formatHex(sha.digest()));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 missing", e);
+        }
+    }
+
+    /** A byte span of a layer to blank for its token readings (pass 3): offset, length, code-unit size, byte order. */
+    public record Span(int offset, int length, int unit, boolean little) {
+    }
+
+    /**
+     * Records {@code run}, a maximal run of base64 characters the tool just wrote as the encoding of a payload it
+     * sanitized (review M6-4: the body of a {@code data:} URL, {@code docsan.url.DataUri}), when a leak checker would
+     * blank it before reading words: {@value Decoders#BLOB_MIN_RUN} characters or more, mixing cases and digits as
+     * {@link Decoders#blankBlobs} requires (gate {@code leak._blank_blobs}). It waits until the document it stands in
+     * is finished ({@link #place}), which fixes where it is. Shorter or plainer runs are read as words, as the gate
+     * reads them. Nothing is kept by this.
+     */
+    public void encoded(CharSequence run) {
+        if (Decoders.blob(run)) {
+            pending.add(run.toString());
+        }
+    }
+
+    /** A character of a base64 run as runs are cut for blanking: both alphabets and the padding. */
+    static boolean blobChar(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/'
+                || c == '=' || c == '_' || c == '-';
+    }
+
+    /** Where runs recorded from now on start: what a document passes to {@link #place} when it is finished. */
+    public int mark() {
+        return pending.size();
+    }
+
+    /**
+     * The document {@code doc} is finished: each run recorded since {@code mark}, in order, is located in it (written in
+     * code units of {@code unit} bytes, UTF-16 in the given byte order when 2), and its exact byte span is recorded
+     * under the document's SHA-256, which is the digest pass 3 meets the document by, as a part or as a decoded
+     * payload. A run that is not found is not recorded (pass 3 then reads its words).
+     */
+    public void place(byte[] doc, int mark, int unit, boolean little) {
+        if (pending.size() <= mark) {
+            return;
+        }
+        List<Span> spans = new ArrayList<>();
+        int from = 0;
+        for (String run : pending.subList(mark, pending.size())) {
+            byte[] r = new byte[run.length() * unit];
+            for (int i = 0; i < run.length(); i++) {
+                r[i * unit + (unit == 2 && !little ? 1 : 0)] = (byte) run.charAt(i);
+            }
+            int at = indexOf(doc, r, from);
+            if (at >= 0) {
+                spans.add(new Span(at, r.length, unit, little));
+                from = at + r.length;
+            }
+        }
+        if (unit == 2) {
+            // Review M6-4-c F2: pass 3 decodes a UTF-16 document to UTF-8 and reads the data: URLs there; the runs are
+            // placed in that layer too, so it is blanked for words and its payloads are still decoded.
+            byte[] wide = Decoders.utf16(doc);
+            if (wide != null) {
+                List<Span> w = new ArrayList<>();
+                int at = 0;
+                for (String run : pending.subList(mark, pending.size())) {
+                    int p = indexOf(wide, run.getBytes(java.nio.charset.StandardCharsets.US_ASCII), at);
+                    if (p >= 0) {
+                        w.add(new Span(p, run.length(), 1, true));
+                        at = p + run.length();
+                    }
+                }
+                if (!w.isEmpty()) {
+                    blanks.computeIfAbsent(digest(wide), k -> new ArrayList<>()).addAll(w);
+                }
+            }
+        }
+        pending.subList(mark, pending.size()).clear();
+        if (!spans.isEmpty()) {
+            blanks.computeIfAbsent(digest(doc), k -> new ArrayList<>()).addAll(spans);
+        }
+    }
+
+    /** The spans recorded for the layer whose SHA-256 is {@code sha256Hex}; null when none. */
+    public List<Span> blanks(String sha256Hex) {
+        return blanks.get(sha256Hex);
+    }
+
+    /** {@code d} with every span replaced by spaces of its code-unit size. */
+    static byte[] blank(byte[] d, List<Span> spans) {
+        byte[] t = d.clone();
+        for (Span s : spans) {
+            if (s.offset() < 0 || s.offset() + s.length() > t.length) {
+                continue;
+            }
+            for (int i = s.offset(); i < s.offset() + s.length(); i += s.unit()) {
+                if (s.unit() == 2) {
+                    t[i] = s.little() ? (byte) ' ' : 0;
+                    t[i + 1] = s.little() ? 0 : (byte) ' ';
+                } else {
+                    t[i] = ' ';
+                }
+            }
+        }
+        return t;
+    }
+
+    private static int indexOf(byte[] hay, byte[] needle, int from) {
+        outer:
+        for (int i = Math.max(0, from); i + needle.length <= hay.length; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (hay[i + j] != needle[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    private static String digest(byte[] b) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(b));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 missing", e);
         }

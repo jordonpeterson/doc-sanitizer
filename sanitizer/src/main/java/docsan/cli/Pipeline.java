@@ -52,7 +52,7 @@ final class Pipeline implements RunController.Stages {
             // A single file's own bytes are its uncompressed bytes; an archive's count as its members inflate.
             budget.decoded(run.input().length());
         }
-        if (run.type() == DetectedType.TXT) {
+        if (run.type() == DetectedType.TXT || run.type() == DetectedType.HTML) {
             TxtHandler.checkSize(run.input().length());
         }
         UserLists lists = run.lists();
@@ -71,6 +71,7 @@ final class Pipeline implements RunController.Stages {
         ScrambleEngine engine = new ScrambleEngine(run.key(), original.avoidSet(), lists,
                 run.options().numbers(), run.options().dates());
         engine.restrictTo(original.legacyCharsets());
+        engine.cuts(original.cuts());
 
         // Step 6, pass 2. A single file is part 0, its path the output's name (CONTRACT 1.6); an archive's or a
         // package's members are the parts, one per central-directory entry, added by its handler.

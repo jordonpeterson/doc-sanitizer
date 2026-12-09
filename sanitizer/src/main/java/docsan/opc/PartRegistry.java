@@ -37,14 +37,14 @@ public final class PartRegistry {
      * style, chartex), chartsheets, slicers, slicer caches, timelines and timeline caches (M4-5); the PresentationML presentation, slides,
      * layouts, masters, notes slides and masters, handout master, presentation and view properties, table styles and
      * slide synchronization data (M5-1); the refusal of embedded audio and video, and the diagram (SmartArt) data,
-     * layout, style, colours and drawing parts (M5-3). Every other part is unclaimed (exit 6).
+     * layout, style, colours and drawing parts (M5-3); the HTML part an altChunk imports (M6-1). Every other part is unclaimed (exit 6).
      */
     public static PartRegistry standard() {
         return new PartRegistry(List.of(new RemovalHandler(), new EmbeddedFonts(), new EmbeddedMedia(),
                 new NestedPackageHandler(),
                 new ImagePart(), new PrinterSettings(), new DocumentProperties.Core(), new DocumentProperties.App(), new DocumentProperties.Custom(),
                 new DrawingParts.Theme(), new DrawingParts.Vml(), new DrawingParts.SpreadsheetDrawing(), new ChartParts(), new DiagramParts(),
-                new WmlParts(), new SmlParts(), new PmlParts()));
+                new WmlParts(), new SmlParts(), new PmlParts(), new docsan.html.HtmlPart()));
     }
 
     /**

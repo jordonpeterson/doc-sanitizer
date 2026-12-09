@@ -68,6 +68,12 @@ public enum LogCode {
     XML_ENCODING_UNSUPPORTED(314),
     /** An XML part whose declaration names a version other than 1.0 (XML 1.1 has other characters and line ends). */
     XML_VERSION_UNSUPPORTED(315),
+    /**
+     * An HTML document whose encodings disagree (M6-1, PLAN.md 3f): its byte-order mark names one encoding and a
+     * {@code charset} declaration or the XML declaration names another, so any reading could hide text in bytes that
+     * are read in the other (D13 reading of CONTRACT 1.2: no salvage).
+     */
+    TYPE_HTML_ENCODING_CONFLICT(316),
 
     // 4xx: encrypted or protected, exit 4.
     /** OLE compound file holding an encrypted OOXML package. */
@@ -145,6 +151,13 @@ public enum LogCode {
      * Number: the part's index in its package.
      */
     SML_SHARED_STRING_INDEX(526),
+    /**
+     * A {@code data:} URL whose content cannot be decoded (M6-4, PLAN.md 3h; CONTRACT 1.2: corrupt, no salvage, never
+     * copied). Number: 1 no comma after the media type, 2 a {@code %} not followed by two hexadecimal digits, 3 base64
+     * that is not valid (a character outside the alphabet, both alphabets, padding inside or a length of 4n+1), 4 bytes
+     * that are not valid in the payload's charset, 5 a character that is not a scalar value (a lone surrogate).
+     */
+    DATA_URI_INVALID(527),
 
     // 6xx: policy violations, exit 6.
     /**
@@ -186,7 +199,8 @@ public enum LogCode {
      * Markup with no rule inside a claimed part, under {@code --strictness strict} (D6): a known element or attribute
      * name where no rule expects it, a text node where none expects text, or a markup-compatibility list entry with
      * an undeclared prefix or an unknown name. Numbers: the part's index, what it is (1 element, 2 attribute, 3 text,
-     * 6 list entry).
+     * 6 list entry; in HTML 7 markup inside a body a browser reads as text or raw text, 8 a tag whose effect on foreign
+     * content depends on the part of the HTML tree the tool does not track, review M6-3-a F1).
      */
     MARKUP_NO_RULE(610),
     /**
@@ -219,6 +233,14 @@ public enum LogCode {
      * its package.
      */
     EMBEDDED_MEDIA(615),
+    /**
+     * A {@code data:} URL the tool cannot sanitize (M6-4, PLAN.md 3h, C7). Number: 1 a media type no handler takes,
+     * 2 a media type that does not parse, 3 a charset the payload cannot be decoded in or written back in, 4 an image
+     * whose content is not the format its type names, 5 an archive in which a member would be left out (the report
+     * cannot list it), 6 a payload with bytes outside ASCII, no charset, and not UTF-8, 7 an archive type whose content
+     * is no plain archive or Office package.
+     */
+    DATA_URI_UNSUPPORTED(616),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**
@@ -310,7 +332,8 @@ public enum LogCode {
     SCRAMBLE_SPACE_EXHAUSTED(7009),
     /**
      * A changed character cannot be encoded in the text's encoding (a legacy charset, PLAN.md 3f): the run is
-     * refused rather than writing a substitute. Number: the item index in the text.
+     * refused rather than writing a substitute. Number: the item index in the text, never the character (a character
+     * of the input in a log line would be content; review M6-3-a F3).
      */
     TEXT_UNENCODABLE(7010),
     /** An encoded text does not decode back to the same items in its own encoding. Number: the first item index. */
@@ -324,11 +347,18 @@ public enum LogCode {
     XML_OUTPUT_CHECK(7013),
     /**
      * A value of a rule kind that is not built yet (PLAN.md 2.2: never mapped to TEXT as a stopgap). Number: the
-     * kind's ordinal in {@code docsan.rules.Kind}.
+     * kind's ordinal in {@code docsan.rules.Kind}; for HTML (M6-1) 100 plus the ordinal of the class in
+     * {@code docsan.html.AttrPolicy.Cls} (a class of a later item, or a {@code script} or {@code style} body).
      */
     RULE_KIND_NOT_BUILT(7014),
     /** The JDK's image writer failed on a placeholder, or wrote one that does not probe as asked (M3-4). */
-    IMAGE_WRITE_FAILED(7015);
+    IMAGE_WRITE_FAILED(7015),
+    /**
+     * The rewritten HTML does not decode to the text that was written, or its markup is not the input's markup
+     * (the output check of M6-1, the HTML counterpart of {@link #XML_OUTPUT_CHECK}). Number: which check (1 decoding,
+     * 2 markup).
+     */
+    HTML_OUTPUT_CHECK(7016);
 
     private final int number;
 

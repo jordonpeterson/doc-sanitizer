@@ -41,9 +41,13 @@ public final class HandlerRegistry {
     public static HandlerRegistry standard() {
         Map<DetectedType, Handler> m = new EnumMap<>(DetectedType.class);
         m.put(DetectedType.TXT, new TxtHandler());
+        // M6-1: a whole HTML document; a package part (altChunk) is claimed by docsan.html.HtmlPart.
+        m.put(DetectedType.HTML, new docsan.html.HtmlHandler());
         m.put(DetectedType.ZIP, new ArchiveHandler());
         // M3-4: an image member of an archive gets a placeholder (D3).
         m.put(DetectedType.IMAGE, new ImageHandler());
+        // M6-4: a well-formed XML member, every value scrambled (D3 b).
+        m.put(DetectedType.XML, new XmlMemberHandler());
         // M3-2: every Office package type goes to the package handler; its parts are claimed by part handlers.
         OpcHandler opc = new OpcHandler();
         for (DetectedType t : DetectedType.values()) {

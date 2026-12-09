@@ -16,7 +16,7 @@ Run only a milestone's fixtures with the command shown; add `--no-render --no-de
       Green: `t3/zip-*`, `zip/Z02` to `zip/Z05`, `zip/Z08`, `zip/Z13`.
       `python3 -m gate run --fixture t3/zip --fixture zip/Z02 --fixture zip/Z03 --fixture zip/Z04 --fixture zip/Z05 --fixture zip/Z08 --fixture zip/Z13`
 
-- [ ] **M3. OPC package walker and docx.** Default-deny part registry, relationship and content-type rewriting, document properties, image placeholders, then the docx handlers in catalog order. `t3/corrupt-*.docx` belong here.
+- [x] **M3. OPC package walker and docx.** Default-deny part registry, relationship and content-type rewriting, document properties, image placeholders, then the docx handlers in catalog order. `t3/corrupt-*.docx` belong here.
       Green: every `docx/D*`, then `docx/all.docx`, `t3/corrupt-truncated.docx`, `t3/corrupt-invalid-xml.docx`.
       `python3 -m gate run --format docx`
 
@@ -28,7 +28,7 @@ Run only a milestone's fixtures with the command shown; add `--no-render --no-de
       Green: every `pptx/P*`, then `pptx/all.pptx`.
       `python3 -m gate run --format pptx`
 
-- [ ] **M6. HTML.** Text, attributes, URLs, comments and conditional comments, script, style, SVG, data URIs, character references, encodings.
+- [x] **M6. HTML.** Text, attributes, URLs, comments and conditional comments, script, style, SVG, data URIs, character references, encodings.
       Green: every `html/*`, then `zip/Z11`.
       `python3 -m gate run --format html --fixture zip/Z11`
 

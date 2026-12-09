@@ -263,3 +263,43 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - Extension markup admitted: `dsp:dataModelExt` only at `dgm:dataModel/dgm:extLst/a:ext` under the 2008 diagram URI, once.
 - Assumed: `dsp:` drawing-part element names from memory of [MS-ODRAWXML] (fail closed); `presId` treated as text.
 - Not done: real PowerPoint and LibreOffice SmartArt slides still exit 6 on `p14:modId` on the graphic frame (H-1; would need `p:ext/p14:modId` as `IDENT uint32`); `dgm14:cNvPr` and `dsp:grpSp` exit 6; no rule checks a part's root element (same as M5-2).
+
+### M6-1 HTML tokenizer, text, references, encodings — `1d88176`
+
+- Fixtures turned green: `html/H01`, `H05`, `H14`, `H15` (3 variants), `docx/D21`, `docx/all.docx`, and `zip/Z01`. docx 24/24. Baseline expected 17, actual 17. The html scoreboard shows H01/H05/H14 as "none" only because `all.html` (M6-4) shares them.
+- Check: `gradlew test` 772/0; `make verify` passes. Reviews: two leaks found and fixed in 1 round: an XML declaration's `encoding` value kept as typed (now kept only if a known label); a valid UTF-8 page declared as a single-byte encoding was decoded as that encoding and left continuation bytes (now exit 3, E0316). Also fixed: `lang`/`xml:lang` (and Word's 3-digit region), `aria-*` names, 5-digit numbers; text-first pages with a character reference exited 7; quadratic `&` scan (8 MB page 73 s → 2 s).
+- Built here: `docsan/html` (`HtmlTokenizer`, `CharRefs`, `HtmlEncoding`, `Conditional`, `AttrPolicy` + `attrs.rules`, `HtmlRewriter`, `HtmlHandler`, `HtmlPart`); `Keep.bcp47` with ISO 639 and region lists; log codes E0316 and E7016. Four test premises changed because HTML is now built (tightenings).
+- Behaviour: unknown element/attribute exit 6; tag-like markup inside raw-text elements exit 6; unbuilt kinds (URL, name/class/id, style, `on*`, `srcdoc`, `xmlns`, non-blank script/style bodies) exit 70; encoding conflicts exit 3; output skeleton hash checked before writing.
+- Assumed: 16 MiB ceiling for HTML as for text; the `office` element list (admitted only inside conditional comments) and the conditional-comment condition words from Word's documented output, not a spec; the `[MS-OE376]` citation unverified offline; doctype public ids from the W3C/IETF lists.
+- Not done: Word's own 4-hex-digit language ids (`cafe`) still survive in docx because ST_Lang allows that form; a stray odd byte in a UTF-16 file is kept; a page declared windows-1252 that holds UTF-8 bytes without multi-byte sequences is read as windows-1252.
+
+### M6-2 Attributes, URLs, names, script — `e415d0f`
+
+- Fixtures turned green: `html/H02`, `H03`, `H04`, `H06`, `H07`, `H12`, `H17`, `H18`. html 14/22 in an html-only run (the rest are M6-3/M6-4). Baseline expected 9, actual 9.
+- Check: `gradlew test` 809/0; `make verify` passes. Reviews: leak review found impossible numeric character references (`&#123456789;`) kept with the author's digits in every attribute and text node; the structure review found valid pages with `&amp;` and `%XX` on one line refused with exit 7, and a quadratic scan on repeated `content` attributes. All fixed in 1 round; 110 docx/xlsx/pptx/txt/zip/t3 outputs are byte-identical before and after.
+- Built here: `HtmlUrls` (url, urls, srcset, refresh) on the shared `UrlRewriter` (additive `external(target, directory)`); classes URLS, SRCSET, ENUMS, NUMLIST and NAME/SCRIPT/DOCUMENT built; closed event-handler list; `srcdoc` nested pass (depth over 8 is exit 8, E0808). `style`, `xmlns` and `data:` URLs stay exit 70 (E7014 110, 113, 118). No frozen interface changed.
+- **Manager decision:** no warning for kept `data-*` or `xmlns:<prefix>` attribute names (contract 1.1: a warning fails `strict`, so it would refuse most real pages); the leak is listed in PLAN instead (CONTRACT F4, R12, gate-issues/010 row 13). `data-customer-acme` as an attribute NAME survives; its value is scrambled.
+- Assumed: every scheme but `javascript`, `data`, `mailto` goes to the https placeholder; JSON-LD keeps no `@context`/`@type`; hex colours scrambled; other `meta content` is text; `meta name`, `rel`, colour keyword and event-handler lists from memory of the WHATWG spec (reviewed, no error found); ID-reference `aria-*` are names, not vocabulary.
+- Not done: relative links are not mapped to archive members (M6-4); `style` and `data:` (M6-3, M6-4).
+
+### M6-3 CSS, foreign content, Office HTML — `a6d3e6f`
+
+- Fixtures turned green: `html/H08`, `H09`, `H11`, `H13`, `H19`, `H20`. html 20/22 (H10 and all.html wait for M6-4). Baseline expected 3, actual 3.
+- Check: `gradlew test` 893/0; `make verify` passes. Reviews: three (leak, structure, then a combined re-review). Round 1 found 12 issues: author text surviving after a missed SVG/MathML exit; CSS escapes written back as raw `< > & ]` creating markup; path data keeping letters of words; broken `url(` swallowing rules; VML BASE64/FORMULA/FIELD mapped to TEXT (stopgap); `@import data:` scrambled; VML names accepted anywhere; Word bullet `\F0B7` exit 70 with a code point in stderr; `[data-x]` exit 7; `@property` exit 6; SVG script CDATA scrambled; three quadratic paths (one predating M6-3, in the shared scrambler). Round 2 found two new problems from the fixes: `data-` names in selectors kept with free text, and a crash on a heading inside an integration point. All fixed; 940 fuzz pages either keep structure (html5lib) or exit 6.
+- Built here: `docsan/css` (`CssTokenizer`, `CssRewriter`, `CssVocabulary`, `vocabulary.txt` from MDN data); `html/ForeignTree`; `MsoClasses`; `SvgData`; classes CSSVALUE, PATH, NUMBERS, TRANSFORM; STYLE and NAMESPACE built; E7014 numbers for DATA_URI (121), BASE64 (122), FORMULA (123), FIELD (124). No frozen interface changed.
+- **Shared engine change:** the scrambler hashes a long word once and copies state per block (2 MB word 175 s → 2 s). Verified byte-identical for every non-HTML fixture, fresh-seed fixtures and words of 1–100,000 characters in five scripts; injectivity and L-01 hold.
+- **Manager decisions:** exit 6 wherever foreign-content namespace would depend on the HTML element stack the tool does not track (tables, `template`, `form`, `select`, formatting elements, end tags reaching an HTML ancestor); `data-*`/`xmlns:*` names in CSS kept only if unescaped, attribute-shaped and present on an element of the same document.
+- Assumed: CSS vocabulary from MDN data (generator not committed); `mso-*` properties, Mso classes, Word/Excel island names and Office namespace extras from memory, fail closed; `media` attributes are text; `svg:*` attributes accepted on every SVG element; vocabulary words kept where the author picked a name (`animation: gold`).
+- Not done: `data:` URLs, images, `filelist.xml` (M6-4).
+
+### M6-4 Data URIs and companions — `1184347`
+
+- Fixtures turned green: `html/H10`, `html/all.html`, `zip/Z11`. **Baseline empty**; `make verify` passes 132/132.
+- Check: `gradlew test` 929/0. Reviews (leak and structure): no planted content survived. Round 1 fixed: words in wrapped base64 bodies never reached the avoid set (L-01 break); wrapped zip payloads exit 5; legacy-charset text payloads always exit 6; pass-3 blanking by value (laxer than the gate) and failing on single lines over 1 MiB (now by exact span, only runs the gate would blank); case-only link differences; nesting counted alike for `data:` payloads and archive members; JSON literals kept. Re-review of round 1 found two new problems, fixed in round 2 (`fe3bac4`): ordinary inline photos and screenshots exited 7 (pass 1 now blanks the same base64 runs as the gate, by position); pass 3 missed `data:` payloads in UTF-16 documents (now decoded; a mutant leaving payloads unscrambled exits 7 on all 30 inputs).
+- Built here: `url/DataUri`, `container/XmlMemberHandler` (+`webpage.rules`), `leak/DataUrls`, `container/LevelContext`; base64 line cuts as draw constraints (`ScrambleEngine.cuts`, `LayerSink.cut`); `RenameMap.at/self`, `UrlRewriter.member`. Additions only.
+- Still exit 7 (fail closed, the gate fails the same outputs): flat single-colour images and base64 wrapped very short. Also ( the gate fails most of these too, gate-issues/024): small or short-wrapped base64 images and zips (headers the contract keeps encode the same as the input), and wrapped base64 HTML payloads (22 of 27 fuzz runs), where kept markup encodes the same in a short last line.
+- Assumed: localized `_files` suffixes not recognized; SVG in a plain zip exit 6; `webpage.rules` from Word/Excel `filelist.xml` (checked against real files).
+
+### M6 status
+
+- M6 complete with M6-4 round 2. **Baseline empty**, `make verify` 132/132. M3 ticked now (D5: D21 and all.docx closed by M6-1).

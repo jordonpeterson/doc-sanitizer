@@ -1,0 +1,811 @@
+# HTML element and attribute policy (PLAN.md 3d "Attributes"; work item M6-1). Default-deny: an element or attribute
+# name that is not listed here cannot be rewritten (F4: names are kept) and ends the run with exit 6.
+#
+#   format 1
+#   element NAME...                  an element the tool accepts (lower case). Sources: [WHATWG] HTML Living Standard,
+#                                    section 4 (elements) and 16 (obsolete features); [OFFICE] the Office data island
+#                                    inside conditional comments (see the 'office' lines).
+#   office NAME...                   the same for names Office writes inside conditional comments (M6-1 admits only the
+#                                    document-properties island; the rest of Office HTML is M6-3).
+#   vocab NAME VALUE...              a vocabulary for ENUM, more lines add values.
+#   attr ELEMENTS NAME CLASS [ARG]   ELEMENTS: '*' or a comma list of element names. NAME ends in '*' for a prefix.
+#   names CLASS NAME...              the same for a class without an argument, on any element, for each NAME (M6-2).
+#
+# Classes:
+#   TEXT             a human-readable string: scrambled as text (character references decoded, scrambled, re-encoded).
+#   ENUM VOCAB       kept when the value, in lower case, is one of the vocabulary; otherwise scrambled as text.
+#   BOOL             kept when empty or equal to the attribute name; otherwise scrambled as text.
+#   INT MIN..MAX     kept when canonical (no sign, no leading zero) and within the range; otherwise scrambled as text.
+#   MEASURE          kept when 1-4 digits with an optional % or px; otherwise scrambled as text.
+#   LANG             kept when a BCP 47 tag of the ISO 639 and 3166 lists (docsan.rules.Keep.bcp47); otherwise scrambled as text.
+#   CHARSET          kept when it is a label of a character encoding the tool reads; otherwise scrambled as text.
+#   META_CONTENT    the content of a meta element: kept when it is the Content-Type declaration of the page
+#                    (http-equiv content-type, "text/html; charset=" and a label the tool reads); with http-equiv refresh
+#                    the delay (at most 4 digits) and the "url=" keyword are kept and the URL is rewritten; any other
+#                    meta content is text (M6-2).
+#   ENUMS VOCAB      a list of tokens separated by white space: each token in the vocabulary is kept, every other token is
+#                    scrambled as text (M6-2).
+#   NUMLIST          numbers separated by commas or white space (image-map coordinates): kept when each has at most 4
+#                    digits (and at most 2 after a point) and there are at most 32; otherwise scrambled as text (M6-2).
+#   NAME             a name another attribute, a fragment or a script may refer to (id, class, name, for, ...): scrambled as text, so the same unit maps the same way everywhere (3d) (M6-2).
+#   URL, URLS        a URL, or URLs separated by white space: a URL with a scheme, a protocol-relative one, a UNC or drive
+#                    path goes to the placeholder host, mailto: to the placeholder mailbox, a relative one stays relative
+#                    with every name scrambled, javascript: keeps its scheme and scrambles the rest, data: is the later item
+#                    M6-4's (exit 70) (UrlRewriter, 3i) (M6-2).
+#   SRCSET           an image candidate list: URLs as URL; descriptors "Nw", "Nx", "Nh" with at most 4 (2.2 for x) digits
+#                    kept, every other descriptor scrambled (M6-2).
+#   SCRIPT           script (an on* handler): scrambled as text, keywords included (3d) (M6-2).
+#   DOCUMENT         srcdoc: decoded, sanitized as an HTML document of its own, written back as an attribute value (M6-2).
+#   STYLE            a declaration list (the style attribute): docsan.css.CssRewriter (M6-3).
+#   NAMESPACE        xmlns and xmlns:PREFIX: kept when the value is one of the namespace URIs of docsan/xml/namespaces.txt or
+#                    the 'vocab xmlns' list below (W3C, Microsoft Office, XHTML, SVG, MathML, VML), else a URL placeholder (M6-3).
+#   CSSVALUE         the value of a CSS property: an SVG or MathML presentation attribute, read by CssRewriter.value (M6-3).
+#   PATH, NUMBERS, TRANSFORM  SVG path data, lists of numbers (points, viewBox, values, keyTimes, ...) and transform
+#                    lists: kept only when the value matches its grammar exactly (commands, transform names and bounded
+#                    numbers kept), else scrambled whole as text (M6-3, review M6-3-b F4).
+#   svg:NAME, math:NAME  an element or attribute of foreign content; svg:* and math:* list attributes of every element of the
+#                    namespace. Sources: SVG 2 (W3C Candidate Recommendation, 4 October 2018, section 2 and the attribute
+#                    index), Filter Effects Module Level 1, CSS Masking 1, SVG Animations (SMIL) and MathML Core (W3C
+#                    Candidate Recommendation) with the MathML 3 attributes Office and TeX converters still write. An attribute
+#                    listed under svg:* is accepted on every SVG element, which is looser than the specification (it ties each
+#                    attribute to its elements) and cannot leak: the name is fixed and the value is read by its class.
+#   officebody NAME...   Office elements accepted anywhere ([OFFICE] below), besides the VML elements of docsan/rules/vml.rules.
+#   officeattr CLASS NAME...  attribute names of Office elements; those of vml.rules are read from there (style is a declaration
+#                    list, href-like names are URLs, every other is text).
+# An empty value has nothing in it: it is kept whatever the class.
+# A kept class keeps a value only from a closed list (ENUM, ENUMS, BOOL, LANG, CHARSET) or at a bounded digit count (INT,
+# MEASURE, NUMLIST); nothing an author can type freely is kept (review M6-1).
+format 1
+
+# [WHATWG] 4: the elements of HTML.
+element html head title base link meta style body article section nav aside h1 h2 h3 h4 h5 h6 hgroup header footer
+element address p hr pre blockquote ol ul menu li dl dt dd figure figcaption main search div a em strong small s cite q
+element dfn abbr ruby rt rp data time code var samp kbd sub sup i b u mark bdi bdo span br wbr ins del picture source
+element img iframe embed object param video audio track map area table caption colgroup col tbody thead tfoot tr td th
+element form label input button select datalist optgroup option textarea output progress meter fieldset legend
+element details summary dialog script noscript template slot canvas
+# [WHATWG] 16: obsolete elements a browser still renders.
+element acronym applet basefont big blink center dir font frame frameset isindex marquee nobr noembed noframes
+element plaintext rb rtc strike tt xmp
+# [OFFICE] Word's document-properties island: <!--[if gte mso 9]><xml><o:DocumentProperties>...  ([MS-OE376]
+# 2.1.1334 "DocumentProperties" lists these children; every value is scrambled as text).
+element xml
+office o:documentproperties o:author o:lastauthor o:revision o:totaltime o:created o:lastsaved o:pages o:words
+office o:characters o:company o:lines o:paragraphs o:charactersWithSpaces o:version
+
+vocab dir ltr rtl auto
+vocab hidden hidden until-found
+vocab yesno yes no
+vocab httpequiv content-type default-style refresh x-ua-compatible content-security-policy
+vocab halign left right center justify
+vocab valign top middle bottom baseline
+vocab ariastate true false mixed undefined page step location date time menu listbox tree grid dialog inline list both none ascending descending other horizontal vertical polite assertive off additions removals text all
+
+attr * lang LANG
+attr * xml:lang LANG
+attr * dir ENUM dir
+attr * title TEXT
+attr * translate ENUM yesno
+attr * hidden ENUM hidden
+attr * tabindex INT 0..9999
+
+# WAI-ARIA 1.2 states and properties (section 6.6, 6.7), the closed list of aria-* names; an aria-* name not listed is
+# an unknown attribute (exit 6). Free-text ones are scrambled; the others keep a closed-vocabulary value.
+attr * aria-atomic ENUM ariastate
+attr * aria-autocomplete ENUM ariastate
+attr * aria-busy ENUM ariastate
+attr * aria-checked ENUM ariastate
+attr * aria-current ENUM ariastate
+attr * aria-disabled ENUM ariastate
+attr * aria-dropeffect ENUM ariastate
+attr * aria-expanded ENUM ariastate
+attr * aria-grabbed ENUM ariastate
+attr * aria-haspopup ENUM ariastate
+attr * aria-hidden ENUM ariastate
+attr * aria-invalid ENUM ariastate
+attr * aria-live ENUM ariastate
+attr * aria-modal ENUM ariastate
+attr * aria-multiline ENUM ariastate
+attr * aria-multiselectable ENUM ariastate
+attr * aria-orientation ENUM ariastate
+attr * aria-pressed ENUM ariastate
+attr * aria-readonly ENUM ariastate
+attr * aria-relevant ENUM ariastate
+attr * aria-required ENUM ariastate
+attr * aria-selected ENUM ariastate
+attr * aria-sort ENUM ariastate
+attr * aria-colcount ENUM ariastate
+attr * aria-colindex ENUM ariastate
+attr * aria-colspan ENUM ariastate
+attr * aria-level ENUM ariastate
+attr * aria-posinset ENUM ariastate
+attr * aria-rowcount ENUM ariastate
+attr * aria-rowindex ENUM ariastate
+attr * aria-rowspan ENUM ariastate
+attr * aria-setsize ENUM ariastate
+attr * aria-valuemax ENUM ariastate
+attr * aria-valuemin ENUM ariastate
+attr * aria-valuenow ENUM ariastate
+attr * aria-braillelabel TEXT
+attr * aria-brailleroledescription TEXT
+attr * aria-description TEXT
+attr * aria-keyshortcuts TEXT
+attr * aria-label TEXT
+attr * aria-placeholder TEXT
+attr * aria-roledescription TEXT
+attr * aria-valuetext TEXT
+attr * aria-colindextext TEXT
+attr * aria-rowindextext TEXT
+attr * data-* TEXT
+attr * alt TEXT
+attr * placeholder TEXT
+
+# More vocabularies. Each is a closed list from the cited specification; a value not on it is scrambled.
+# [WHATWG] 3.2.6 global attributes.
+vocab onoff on off
+vocab tf true false
+vocab autocapitalize off none on sentences words characters
+vocab contenteditable true false plaintext-only
+vocab enterkeyhint enter done go next previous search send
+vocab inputmode none text tel url email numeric decimal search
+vocab popover auto manual hint
+vocab xmlspace default preserve
+# [WHATWG] 4.2.5 meta name: the standard metadata names (application-name, author, description, generator, keywords,
+# referrer, theme-color, color-scheme) and the two registered names Web pages most often carry (viewport, robots).
+vocab metaname application-name author description generator keywords referrer theme-color color-scheme viewport robots
+# [WHATWG] CORS settings attributes, referrer policy attributes, the "as" destinations of link, fetch priority, lazy loading,
+# image decoding, render blocking: each an enumerated attribute whose keywords the specification lists.
+vocab crossorigin anonymous use-credentials
+vocab referrerpolicy no-referrer no-referrer-when-downgrade same-origin origin strict-origin origin-when-cross-origin strict-origin-when-cross-origin unsafe-url
+vocab linkas audio document embed fetch font image object script serviceworker sharedworker style track video worker xslt
+vocab fetchpriority high low auto
+vocab loading lazy eager
+vocab decoding sync async auto
+vocab blocking render
+# [WHATWG] valid navigable target names or keywords (the target attribute): only the four keywords are kept, a name is scrambled like an id.
+vocab target _blank _self _parent _top
+# [WHATWG] 4.6.6 link types.
+vocab rel alternate author bookmark canonical dns-prefetch expect external help icon license manifest me modulepreload next nofollow noopener noreferrer opener pingback preconnect prefetch preload prerender prev privacy-policy search stylesheet tag terms-of-service shortcut
+# [WHATWG] 4.10.5 input types; 4.10.6 button types; 4.10.18 form submission (method, enctype).
+vocab inputtype button checkbox color date datetime-local email file hidden image month number password radio range reset search submit tel text time url week
+vocab buttontype button submit reset
+vocab method get post dialog
+vocab enctype application/x-www-form-urlencoded multipart/form-data text/plain
+# [WHATWG] 4.10.18.7.1 autofill field names and the other tokens of "autocomplete" (a section-* token is author text and
+# is scrambled).
+vocab autocomplete on off name honorific-prefix given-name additional-name family-name honorific-suffix nickname username new-password current-password one-time-code organization-title organization street-address address-line1 address-line2 address-line3 address-level1 address-level2 address-level3 address-level4 country country-name postal-code cc-name cc-given-name cc-additional-name cc-family-name cc-number cc-exp cc-exp-month cc-exp-year cc-csc cc-type transaction-currency transaction-amount language bday bday-day bday-month bday-year sex url photo tel tel-country-code tel-national tel-area-code tel-local tel-extension impp email webauthn shipping billing home work mobile fax pager
+vocab wrap soft hard off
+vocab shape rect circle poly default
+vocab trackkind subtitles captions descriptions chapters metadata
+vocab preload none metadata auto
+vocab controlslist nodownload nofullscreen noremoteplayback
+vocab scope row col rowgroup colgroup auto
+vocab tableframe void above below hsides lhs rhs vsides box border
+vocab tablerules none groups rows cols all
+vocab captionalign top bottom left right
+vocab sandbox allow-downloads allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols
+vocab yesnoauto yes no auto
+vocab listtype 1 a i
+vocab ultype disc circle square
+vocab litype 1 a i disc circle square
+vocab menutype context toolbar popup list
+vocab clear left all right none
+vocab behavior scroll slide alternate
+vocab direction left right up down
+vocab valuetype data ref object
+vocab popoveraction hide show toggle
+vocab capture user environment
+vocab shadowrootmode open closed
+vocab imgalign top middle bottom left right absmiddle baseline texttop absbottom center
+vocab legendalign left right center top bottom
+# [WHATWG] 15 (rendering), obsolete presentational colour attributes take legacy colours; only the sixteen basic colour keywords of CSS Color 4
+# 6.1 (plus orange and transparent) are kept, a hexadecimal colour is scrambled (a colour can carry free digits).
+vocab color black silver gray grey white maroon red purple fuchsia green lime olive yellow navy blue teal aqua orange transparent
+# [IANA media types, WHATWG MIME Sniffing 6] the types a page names by their registered names; others are scrambled.
+vocab mime text/html text/plain text/css text/javascript text/xml text/csv text/calendar text/vtt application/json application/ld+json application/xml application/xhtml+xml application/pdf application/zip application/gzip application/javascript application/ecmascript application/octet-stream application/rss+xml application/atom+xml application/x-www-form-urlencoded application/x-shockwave-flash application/ogg application/wasm application/manifest+json multipart/form-data image/png image/jpeg image/gif image/webp image/avif image/apng image/svg+xml image/x-icon image/vnd.microsoft.icon image/bmp image/tiff audio/mpeg audio/mp3 audio/ogg audio/wav audio/wave audio/webm audio/aac audio/flac audio/mp4 audio/x-wav video/mp4 video/webm video/ogg video/mpeg video/quicktime font/woff font/woff2 font/ttf font/otf
+# [WHATWG] 4.12.1 script type: the JavaScript MIME type essence strings of the MIME Sniffing standard 4.?, the three
+# script-like block types, and the data block types JSON-LD and JSON use.
+vocab scripttype module importmap speculationrules application/ecmascript application/javascript application/x-ecmascript application/x-javascript text/ecmascript text/javascript text/javascript1.0 text/javascript1.1 text/javascript1.2 text/javascript1.3 text/javascript1.4 text/javascript1.5 text/jscript text/livescript text/x-ecmascript text/x-javascript application/json application/ld+json
+vocab styletype text/css
+# [WAI-ARIA 1.2] 5.3 the roles; a role token not on the list (DPUB roles, an author's error) is scrambled.
+vocab role alert alertdialog application article banner blockquote button caption cell checkbox code columnheader combobox complementary contentinfo definition deletion dialog directory document emphasis feed figure form generic grid gridcell group heading img insertion link list listbox listitem log main marquee math menu menubar menuitem menuitemcheckbox menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup rowheader scrollbar search searchbox separator slider spinbutton status strong subscript superscript switch tab table tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem
+
+# [WHATWG] 3.2.6 global attributes.
+attr * accesskey TEXT
+attr * autocapitalize ENUM autocapitalize
+attr * contenteditable ENUM contenteditable
+attr * draggable ENUM tf
+attr * enterkeyhint ENUM enterkeyhint
+attr * inputmode ENUM inputmode
+attr * is TEXT
+attr * nonce TEXT
+attr * popover ENUM popover
+attr * spellcheck ENUM tf
+attr * writingsuggestions ENUM tf
+attr * role ENUMS role
+attr * xml:space ENUM xmlspace
+attr * autocorrect ENUM onoff
+attr * part NAME
+attr * exportparts NAME
+names BOOL autofocus inert itemscope
+names NAME id class slot itemref
+names TEXT itemprop
+names URL itemid
+names URLS itemtype
+
+# [WAI-ARIA 1.2] 6.7: these properties hold ids of other elements. They are names like id: scrambled, so they keep
+# pointing at the same element.
+names NAME aria-activedescendant aria-controls aria-describedby aria-details aria-errormessage aria-flowto aria-labelledby aria-owns
+
+# Event handler content attributes: [WHATWG] 8.1.8.2 (GlobalEventHandlers, WindowEventHandlers, DocumentAndElementEventHandlers)
+# plus the legacy marquee events, [UI Events] 7 (mouse, keyboard, wheel), [Pointer Events] 3, [Touch Events] 5, [CSS
+# Animations] 4.2 and [CSS Transitions] 6. The body of each is script, scrambled as text. An attribute that merely starts
+# with "on" is not one (its name would stay: names are kept).
+names SCRIPT onabort onafterprint onanimationcancel onanimationend onanimationiteration onanimationstart onauxclick onbeforeinput onbeforematch onbeforeprint onbeforetoggle onbeforeunload onblur oncancel oncanplay oncanplaythrough onchange onclick onclose oncontextlost oncontextmenu oncontextrestored oncopy oncuechange oncut ondblclick ondrag ondragend ondragenter ondragleave ondragover ondragstart ondrop ondurationchange onemptied onended onerror onfinish onfocus onfocusin onfocusout onformdata ongotpointercapture onhashchange oninput oninvalid onkeydown onkeypress onkeyup onlanguagechange onload onloadeddata onloadedmetadata onloadstart onlostpointercapture onmessage onmessageerror onmousedown onmouseenter onmouseleave onmousemove onmouseout onmouseover onmouseup onmousewheel onoffline ononline onpagehide onpagereveal onpageshow onpageswap onpaste onpause onplay onplaying onpointercancel onpointerdown onpointerenter onpointerleave onpointermove onpointerout onpointerover onpointerrawupdate onpointerup onpopstate onprogress onratechange onreadystatechange onrejectionhandled onreset onresize onscroll onscrollend onsecuritypolicyviolation onseeked onseeking onselect onselectionchange onselectstart onslotchange onstalled onstart onstorage onsubmit onsuspend ontimeupdate ontoggle ontouchcancel ontouchend ontouchmove ontouchstart ontransitioncancel ontransitionend ontransitionrun ontransitionstart onunhandledrejection onunload onvolumechange onwaiting onwheel
+
+# Text-valued attributes: a human-readable or author-typed string, scrambled. Numbers that are data (value, min, max, step,
+# size, maxlength, ...) are text too: a digit stays a digit and the count of digits stays.
+names TEXT download summary abbr axis face standby prompt version pattern label value size maxlength minlength min max step low high optimum accept accept-charset dirname allow csp integrity media sizes imagesizes color char charoff language event rev scheme property datetime
+
+# [WHATWG] 4.2 to 4.3: the document element, head, base, link, meta, style.
+attr html manifest URL
+attr head profile URL
+attr base href URL
+attr base target ENUM target
+attr link href URL
+attr link crossorigin ENUM crossorigin
+attr link rel ENUMS rel
+attr a,area,form rel ENUMS rel
+attr link,a,area hreflang LANG
+attr link imagesrcset SRCSET
+attr link as ENUM linkas
+attr link fetchpriority ENUM fetchpriority
+attr link,script,style blocking ENUMS blocking
+attr link,a,area,iframe,img,script referrerpolicy ENUM referrerpolicy
+attr link charset CHARSET
+attr link disabled BOOL
+attr meta name ENUM metaname
+attr style type ENUM styletype
+
+# [WHATWG] 4.3 to 4.5 sections, grouping content.
+attr blockquote,q,ins,del cite URL
+attr ol reversed BOOL
+attr ol start INT 0..9999
+attr ol type ENUM listtype
+attr ul type ENUM ultype
+attr li value INT 0..9999
+attr li type ENUM litype
+attr menu type ENUM menutype
+attr ol,ul,dl,dir,menu compact BOOL
+attr hr noshade BOOL
+attr hr size INT 0..9999
+attr hr color ENUM color
+attr br clear ENUM clear
+attr pre width INT 0..9999
+attr pre wrap BOOL
+
+# [WHATWG] 4.5 text-level semantics.
+attr a href URL
+attr a,area target ENUM target
+attr a ping URLS
+attr area ping URLS
+attr a,link,source,object,embed type ENUM mime
+attr a name NAME
+attr a charset CHARSET
+attr a shape ENUM shape
+attr a coords NUMLIST
+attr bdo dir ENUM dir
+
+# [WHATWG] 4.7 edits; 4.8 embedded content.
+attr img src URL
+attr img srcset SRCSET
+attr source srcset SRCSET
+attr img crossorigin ENUM crossorigin
+attr img usemap NAME
+attr img,input ismap BOOL
+attr img decoding ENUM decoding
+attr img,iframe loading ENUM loading
+attr img,source,iframe,script fetchpriority ENUM fetchpriority
+attr img longdesc URL
+attr img lowsrc URL
+attr img align ENUM imgalign
+attr img,iframe,object,embed,input,applet hspace INT 0..9999
+attr img,iframe,object,embed,input,applet vspace INT 0..9999
+attr img,iframe,embed,object name NAME
+attr img,object,input border INT 0..9999
+attr iframe src URL
+attr iframe srcdoc DOCUMENT
+attr iframe sandbox ENUMS sandbox
+attr iframe allowfullscreen BOOL
+attr iframe allowpaymentrequest BOOL
+attr iframe credentialless BOOL
+attr iframe,frame longdesc URL
+attr iframe,frame frameborder INT 0..1
+attr iframe,frame marginheight INT 0..9999
+attr iframe,frame marginwidth INT 0..9999
+attr iframe,frame scrolling ENUM yesnoauto
+attr iframe,embed,object align ENUM imgalign
+attr embed src URL
+attr embed pluginspage URL
+attr object data URL
+attr object classid URL
+attr object codebase URL
+attr object archive URLS
+attr object declare BOOL
+attr object typemustmatch BOOL
+attr object usemap NAME
+attr param name TEXT
+attr param type ENUM mime
+attr param valuetype ENUM valuetype
+attr video poster URL
+attr video,audio src URL
+attr source src URL
+attr track src URL
+attr track kind ENUM trackkind
+attr track srclang LANG
+attr track default BOOL
+attr video,audio preload ENUM preload
+attr video,audio crossorigin ENUM crossorigin
+attr video,audio controlslist ENUMS controlslist
+names BOOL autoplay controls loop muted playsinline disablepictureinpicture disableremoteplayback
+attr map name NAME
+attr area href URL
+attr area shape ENUM shape
+attr area coords NUMLIST
+attr area nohref BOOL
+attr applet code TEXT
+attr applet object TEXT
+attr applet codebase URL
+attr applet archive URLS
+attr applet name NAME
+attr applet align ENUM imgalign
+attr frame src URL
+attr frame name NAME
+attr frame noresize BOOL
+
+# [WHATWG] 4.9 tabular data.
+attr table frame ENUM tableframe
+attr table rules ENUM tablerules
+attr table,tr,td,th,thead,tbody,tfoot,col,colgroup bgcolor ENUM color
+attr table,td,th background URL
+attr caption align ENUM captionalign
+attr col,colgroup span INT 1..1000
+attr td,th headers NAME
+attr td,th scope ENUM scope
+attr td,th nowrap BOOL
+attr tr,td,th,col,colgroup,tbody,thead,tfoot char TEXT
+attr tr,td,th,col,colgroup,tbody,thead,tfoot charoff TEXT
+
+# [WHATWG] 4.10 forms.
+attr form action URL
+attr form method ENUM method
+attr form enctype ENUM enctype
+attr form,input,select,textarea,button autocomplete ENUMS autocomplete
+attr form name NAME
+attr form novalidate BOOL
+attr form target ENUM target
+attr label for NAME
+attr output for NAME
+names NAME form
+attr input,button,select,textarea,fieldset,output name NAME
+attr input,button,select,textarea,fieldset,optgroup,option disabled BOOL
+attr input,select,textarea required BOOL
+attr input,textarea readonly BOOL
+attr input,select multiple BOOL
+attr input,option checked BOOL
+attr option selected BOOL
+attr input type ENUM inputtype
+attr input src URL
+attr input list NAME
+attr input,button formaction URL
+attr input,button formenctype ENUM enctype
+attr input,button formmethod ENUM method
+attr input,button formnovalidate BOOL
+attr input,button formtarget ENUM target
+attr input,button popovertarget NAME
+attr input,button popovertargetaction ENUM popoveraction
+attr input capture ENUM capture
+attr input webkitdirectory BOOL
+attr input align ENUM imgalign
+attr input usemap NAME
+attr button type ENUM buttontype
+attr textarea wrap ENUM wrap
+attr textarea cols INT 1..9999
+attr textarea rows INT 1..9999
+attr legend align ENUM legendalign
+
+# [WHATWG] 4.11 interactive elements; 4.12 scripting (script, template, slot, canvas).
+attr details,dialog open BOOL
+attr details,slot name NAME
+attr script src URL
+attr script type ENUM scripttype
+attr script charset CHARSET
+attr script async BOOL
+attr script defer BOOL
+attr script nomodule BOOL
+attr script crossorigin ENUM crossorigin
+attr script for TEXT
+attr template shadowrootmode ENUM shadowrootmode
+names BOOL shadowrootdelegatesfocus shadowrootclonable shadowrootserializable
+
+# [WHATWG] 16 obsolete presentational attributes.
+attr body background URL
+attr body bgcolor ENUM color
+attr body text ENUM color
+attr body link ENUM color
+attr body vlink ENUM color
+attr body alink ENUM color
+attr body marginheight INT 0..9999
+attr body marginwidth INT 0..9999
+attr body topmargin INT 0..9999
+attr body leftmargin INT 0..9999
+attr body bottommargin INT 0..9999
+attr body rightmargin INT 0..9999
+attr font,basefont color ENUM color
+attr font,basefont size TEXT
+attr font,basefont face TEXT
+attr marquee behavior ENUM behavior
+attr marquee direction ENUM direction
+attr marquee scrollamount INT 0..9999
+attr marquee scrolldelay INT 0..9999
+attr marquee loop INT 0..9999
+attr marquee truespeed BOOL
+attr marquee bgcolor ENUM color
+attr frameset cols TEXT
+attr frameset rows TEXT
+attr frameset border INT 0..9999
+attr center,dir,menu,blockquote clear ENUM clear
+
+attr p,div,h1,h2,h3,h4,h5,h6,table,tr,td,th,col,colgroup,tbody,thead,tfoot,hr align ENUM halign
+attr tr,td,th,col,colgroup,tbody,thead,tfoot valign ENUM valign
+attr td,th colspan INT 1..1000
+attr td,th rowspan INT 0..9999
+attr table border INT 0..9999
+attr table cellpadding MEASURE
+attr table cellspacing MEASURE
+attr * width MEASURE
+attr * height MEASURE
+
+attr meta charset CHARSET
+attr meta http-equiv ENUM httpequiv
+attr meta content META_CONTENT
+
+attr * style STYLE
+attr * xmlns NAMESPACE
+attr * xmlns:* NAMESPACE
+attr * xlink:href URL
+
+# ---- M6-3: Office HTML (Word, Excel and PowerPoint "Save as Web Page") ---------------------------------------------------
+# Elements Office writes outside conditional comments besides VML: the paragraph mark Word puts at the end of a paragraph.
+officebody o:p
+# The settings islands Word and Excel write inside <!--[if gte mso 9]><xml> ... </xml><![endif]-->, from Word's and
+# Excel's own output ("Office HTML and XML Reference"); admitted only inside conditional comments. Every value is text.
+office w:worddocument w:view w:zoom w:trackmoves w:trackformatting w:punctuationkerning w:validateagainstschemas
+office w:saveifxmlinvalid w:ignoremixedcontent w:alwaysshowplaceholdertext w:donotpromoteqf w:lidthemeother
+office w:lidthemeasian w:lidthemecomplexscript w:compatibility w:breakwrappedtables w:snaptogridincell
+office w:wraptextwithpunct w:useasianbreakrules w:dontgrowautofit w:splitpgbreakandparamark w:enableopentypekerning
+office w:dontflipmirrorindents w:overridetablestylehps w:browserlevel w:latentstyles w:lsdexception w:donotoptimizeforbrowser
+office w:allowpng w:donotembedsystemfonts w:displayhorizontaldrawinggridevery w:displayverticaldrawinggridevery
+office m:mathpr m:mathfont m:brkbin m:brkbinsub m:smallfrac m:dispdef m:lmargin m:rmargin m:defjc m:wrapindent m:intlim m:narylim
+office o:officedocumentsettings o:allowpng o:targetscreensize o:relyonvml o:pixelsperinch o:donotrelyoncss o:donotuserelyonvml
+office x:excelworkbook x:excelworksheets x:excelworksheet x:name x:worksheetoptions x:defaultrowheight x:print x:validprinterinfo
+office x:horizontalresolution x:verticalresolution x:selected x:protectcontents x:protectobjects x:protectscenarios
+office x:windowheight x:windowwidth x:windowtopx x:windowtopy x:protectstructure x:protectwindows x:activesheet
+office x:defaultcolwidth x:fittopages x:papersizeindex x:scale x:gridlines x:blackandwhite x:draftquality x:leftmargin
+office x:rightmargin x:topmargin x:bottommargin x:headermargin x:footermargin x:panes x:pane x:number x:activerow x:activecol
+office x:hidden x:zoom x:frozennosplit x:splithorizontal x:splitvertical x:toprowbottompane x:leftcolumnrightpane
+officeattr TEXT deflockedstate defunhidewhenused defsemihidden defqformat defpriority latentstylecount locked priority
+officeattr TEXT semihidden unhidewhenused qformat name
+
+# xmlns values kept: the namespaces Office HTML and XHTML declare besides those of namespaces.txt. [OFFICE]: the HTML 4 namespace
+# Word writes on the root element, the OMML namespace of Word 2003/2007 HTML, smart tags, and the datatypes namespace of Excel.
+vocab xmlns http://www.w3.org/TR/REC-html40 http://schemas.microsoft.com/office/2004/12/omml urn:schemas-microsoft-com:office:smarttags uuid:c2f41010-65b3-11d1-a29f-00aa00c14882 urn:schemas-microsoft-com:vml urn:schemas-microsoft-com:office:office urn:schemas-microsoft-com:office:word urn:schemas-microsoft-com:office:excel urn:schemas-microsoft-com:office:powerpoint
+
+# ---- M6-3: foreign content --------------------------------------------------------------------------------------------------
+# SVG 2 elements (the ones SVG 1.1 and 2 share; mesh gradients, hatches' extensions and the deprecated font elements are not
+# listed, so a document that uses them is refused).
+element svg:a svg:animate svg:animatemotion svg:animatetransform svg:circle svg:clippath svg:defs svg:desc svg:discard
+element svg:ellipse svg:feblend svg:fecolormatrix svg:fecomponenttransfer svg:fecomposite svg:feconvolvematrix
+element svg:fediffuselighting svg:fedisplacementmap svg:fedistantlight svg:fedropshadow svg:feflood svg:fefunca
+element svg:fefuncb svg:fefuncg svg:fefuncr svg:fegaussianblur svg:feimage svg:femerge svg:femergenode
+element svg:femorphology svg:feoffset svg:fepointlight svg:fespecularlighting svg:fespotlight svg:fetile
+element svg:feturbulence svg:filter svg:foreignobject svg:g svg:hatch svg:hatchpath svg:image svg:line
+element svg:lineargradient svg:marker svg:mask svg:metadata svg:mpath svg:path svg:pattern svg:polygon svg:polyline
+element svg:radialgradient svg:rect svg:script svg:set svg:stop svg:style svg:svg svg:switch svg:symbol svg:text
+element svg:textpath svg:title svg:tspan svg:use svg:view
+# MathML Core and the MathML 3 presentation elements.
+element math:math math:mi math:mn math:mo math:ms math:mtext math:mspace math:mrow math:mfrac math:msqrt math:mroot
+element math:mstyle math:merror math:mpadded math:mphantom math:mfenced math:menclose math:msub math:msup math:msubsup
+element math:munder math:mover math:munderover math:mmultiscripts math:mprescripts math:none math:mtable math:mtr math:mtd
+element math:mlabeledtr math:maction math:semantics math:annotation math:annotation-xml math:mglyph math:malignmark
+element math:maligngroup math:mscarries math:mscarry math:msgroup math:msline math:msrow math:mstack math:mlongdiv
+
+vocab xlinktype simple extended locator arc resource title none
+vocab xlinkshow new replace embed other none
+vocab xlinkactuate onload onrequest other none
+vocab mathenc mathml mathml-content mathml-presentation text/html application/xhtml+xml application/mathml+xml application/mathml-content+xml application/mathml-presentation+xml text/plain text/x-tex application/x-tex
+
+# Attributes read by the CSS value rule: presentation attributes (the SVG 2 properties that are attributes too), geometry,
+# paint servers, filter primitives, animation, conditional processing.
+attr svg:* alignment-baseline CSSVALUE
+attr svg:* baseline-shift CSSVALUE
+attr svg:* clip CSSVALUE
+attr svg:* clip-path CSSVALUE
+attr svg:* clip-rule CSSVALUE
+attr svg:* color CSSVALUE
+attr svg:* color-interpolation CSSVALUE
+attr svg:* color-interpolation-filters CSSVALUE
+attr svg:* color-rendering CSSVALUE
+attr svg:* cursor CSSVALUE
+attr svg:* direction CSSVALUE
+attr svg:* display CSSVALUE
+attr svg:* dominant-baseline CSSVALUE
+attr svg:* fill CSSVALUE
+attr svg:* fill-opacity CSSVALUE
+attr svg:* fill-rule CSSVALUE
+attr svg:* filter CSSVALUE
+attr svg:* flood-color CSSVALUE
+attr svg:* flood-opacity CSSVALUE
+attr svg:* font-family CSSVALUE
+attr svg:* font-size CSSVALUE
+attr svg:* font-size-adjust CSSVALUE
+attr svg:* font-stretch CSSVALUE
+attr svg:* font-style CSSVALUE
+attr svg:* font-variant CSSVALUE
+attr svg:* font-weight CSSVALUE
+attr svg:* image-rendering CSSVALUE
+attr svg:* isolation CSSVALUE
+attr svg:* letter-spacing CSSVALUE
+attr svg:* lighting-color CSSVALUE
+attr svg:* marker-end CSSVALUE
+attr svg:* marker-mid CSSVALUE
+attr svg:* marker-start CSSVALUE
+attr svg:* mask CSSVALUE
+attr svg:* mask-type CSSVALUE
+attr svg:* mix-blend-mode CSSVALUE
+attr svg:* opacity CSSVALUE
+attr svg:* overflow CSSVALUE
+attr svg:* paint-order CSSVALUE
+attr svg:* pointer-events CSSVALUE
+attr svg:* shape-rendering CSSVALUE
+attr svg:* stop-color CSSVALUE
+attr svg:* stop-opacity CSSVALUE
+attr svg:* stroke CSSVALUE
+attr svg:* stroke-dasharray CSSVALUE
+attr svg:* stroke-dashoffset CSSVALUE
+attr svg:* stroke-linecap CSSVALUE
+attr svg:* stroke-linejoin CSSVALUE
+attr svg:* stroke-miterlimit CSSVALUE
+attr svg:* stroke-opacity CSSVALUE
+attr svg:* stroke-width CSSVALUE
+attr svg:* text-anchor CSSVALUE
+attr svg:* text-decoration CSSVALUE
+attr svg:* text-overflow CSSVALUE
+attr svg:* text-rendering CSSVALUE
+attr svg:* transform TRANSFORM
+attr svg:* transform-box CSSVALUE
+attr svg:* transform-origin CSSVALUE
+attr svg:* unicode-bidi CSSVALUE
+attr svg:* vector-effect CSSVALUE
+attr svg:* visibility CSSVALUE
+attr svg:* white-space CSSVALUE
+attr svg:* word-spacing CSSVALUE
+attr svg:* writing-mode CSSVALUE
+attr svg:* x CSSVALUE
+attr svg:* y CSSVALUE
+attr svg:* width CSSVALUE
+attr svg:* height CSSVALUE
+attr svg:* cx CSSVALUE
+attr svg:* cy CSSVALUE
+attr svg:* r CSSVALUE
+attr svg:* rx CSSVALUE
+attr svg:* ry CSSVALUE
+attr svg:* x1 CSSVALUE
+attr svg:* x2 CSSVALUE
+attr svg:* y1 CSSVALUE
+attr svg:* y2 CSSVALUE
+attr svg:* fx CSSVALUE
+attr svg:* fy CSSVALUE
+attr svg:* fr CSSVALUE
+attr svg:* dx CSSVALUE
+attr svg:* dy CSSVALUE
+attr svg:* rotate CSSVALUE
+attr svg:* textlength CSSVALUE
+attr svg:* lengthadjust CSSVALUE
+attr svg:* viewbox NUMBERS
+attr svg:* preserveaspectratio CSSVALUE
+attr svg:* pathlength CSSVALUE
+attr svg:* offset CSSVALUE
+attr svg:* gradientunits CSSVALUE
+attr svg:* gradienttransform TRANSFORM
+attr svg:* spreadmethod CSSVALUE
+attr svg:* patternunits CSSVALUE
+attr svg:* patterncontentunits CSSVALUE
+attr svg:* patterntransform TRANSFORM
+attr svg:* clippathunits CSSVALUE
+attr svg:* maskunits CSSVALUE
+attr svg:* maskcontentunits CSSVALUE
+attr svg:* markerunits CSSVALUE
+attr svg:* markerwidth CSSVALUE
+attr svg:* markerheight CSSVALUE
+attr svg:* orient CSSVALUE
+attr svg:* refx CSSVALUE
+attr svg:* refy CSSVALUE
+attr svg:* filterunits CSSVALUE
+attr svg:* primitiveunits CSSVALUE
+attr svg:* in CSSVALUE
+attr svg:* in2 CSSVALUE
+attr svg:* result CSSVALUE
+attr svg:* stddeviation CSSVALUE
+attr svg:* type CSSVALUE
+attr svg:* mode CSSVALUE
+attr svg:* operator CSSVALUE
+attr svg:* k1 CSSVALUE
+attr svg:* k2 CSSVALUE
+attr svg:* k3 CSSVALUE
+attr svg:* k4 CSSVALUE
+attr svg:* order CSSVALUE
+attr svg:* divisor CSSVALUE
+attr svg:* bias CSSVALUE
+attr svg:* targetx CSSVALUE
+attr svg:* targety CSSVALUE
+attr svg:* edgemode CSSVALUE
+attr svg:* kernelunitlength CSSVALUE
+attr svg:* preservealpha CSSVALUE
+attr svg:* scale CSSVALUE
+attr svg:* xchannelselector CSSVALUE
+attr svg:* ychannelselector CSSVALUE
+attr svg:* surfacescale CSSVALUE
+attr svg:* diffuseconstant CSSVALUE
+attr svg:* specularconstant CSSVALUE
+attr svg:* specularexponent CSSVALUE
+attr svg:* limitingconeangle CSSVALUE
+attr svg:* azimuth CSSVALUE
+attr svg:* elevation CSSVALUE
+attr svg:* z CSSVALUE
+attr svg:* pointsatx CSSVALUE
+attr svg:* pointsaty CSSVALUE
+attr svg:* pointsatz CSSVALUE
+attr svg:* basefrequency CSSVALUE
+attr svg:* numoctaves CSSVALUE
+attr svg:* seed CSSVALUE
+attr svg:* stitchtiles CSSVALUE
+attr svg:* slope CSSVALUE
+attr svg:* intercept CSSVALUE
+attr svg:* amplitude CSSVALUE
+attr svg:* exponent CSSVALUE
+attr svg:* radius CSSVALUE
+attr svg:* method CSSVALUE
+attr svg:* spacing CSSVALUE
+attr svg:* startoffset CSSVALUE
+attr svg:* side CSSVALUE
+attr svg:* requiredextensions CSSVALUE
+attr svg:* requiredfeatures CSSVALUE
+attr svg:* systemlanguage CSSVALUE
+attr svg:* externalresourcesrequired CSSVALUE
+attr svg:* attributename CSSVALUE
+attr svg:* attributetype CSSVALUE
+attr svg:* begin CSSVALUE
+attr svg:* dur CSSVALUE
+attr svg:* end CSSVALUE
+attr svg:* min CSSVALUE
+attr svg:* max CSSVALUE
+attr svg:* restart CSSVALUE
+attr svg:* repeatcount CSSVALUE
+attr svg:* repeatdur CSSVALUE
+attr svg:* calcmode CSSVALUE
+attr svg:* from CSSVALUE
+attr svg:* to CSSVALUE
+attr svg:* by CSSVALUE
+attr svg:* additive CSSVALUE
+attr svg:* accumulate CSSVALUE
+attr svg:* version CSSVALUE
+attr svg:* baseprofile CSSVALUE
+attr svg:* zoomandpan CSSVALUE
+attr svg:* contentscripttype CSSVALUE
+attr svg:* contentstyletype CSSVALUE
+attr svg:* crossorigin ENUM crossorigin
+attr svg:* values NUMBERS
+attr svg:* keytimes NUMBERS
+attr svg:* keysplines NUMBERS
+attr svg:* keypoints NUMBERS
+attr svg:* points NUMBERS
+attr svg:* tablevalues NUMBERS
+attr svg:* kernelmatrix NUMBERS
+attr svg:* d PATH
+attr svg:* path PATH
+attr svg:* href URL
+attr svg:* xlink:href URL
+attr svg:* xml:base URL
+attr svg:* xlink:role URL
+attr svg:* xlink:arcrole URL
+attr svg:* xlink:title TEXT
+attr svg:* xlink:type ENUM xlinktype
+attr svg:* xlink:show ENUM xlinkshow
+attr svg:* xlink:actuate ENUM xlinkactuate
+attr svg:* xml:space ENUM xmlspace
+attr svg:a target ENUM target
+attr svg:a rel ENUMS rel
+attr svg:a hreflang LANG
+attr svg:a download TEXT
+attr svg:a ping URLS
+attr svg:a referrerpolicy ENUM referrerpolicy
+attr svg:style type ENUM styletype
+attr svg:style media TEXT
+attr svg:style title TEXT
+attr svg:script type ENUM scripttype
+
+# MathML: presentation attributes read as CSS values, the few URL and text ones apart.
+attr math:* displaystyle CSSVALUE
+attr math:* mathbackground CSSVALUE
+attr math:* mathcolor CSSVALUE
+attr math:* mathsize CSSVALUE
+attr math:* mathvariant CSSVALUE
+attr math:* scriptlevel CSSVALUE
+attr math:* dir ENUM dir
+attr math:* accent CSSVALUE
+attr math:* accentunder CSSVALUE
+attr math:* align CSSVALUE
+attr math:* bevelled CSSVALUE
+attr math:* close CSSVALUE
+attr math:* open CSSVALUE
+attr math:* separators CSSVALUE
+attr math:* columnalign CSSVALUE
+attr math:* columnlines CSSVALUE
+attr math:* columnspacing CSSVALUE
+attr math:* columnspan CSSVALUE
+attr math:* columnwidth CSSVALUE
+attr math:* depth CSSVALUE
+attr math:* display CSSVALUE
+attr math:* equalcolumns CSSVALUE
+attr math:* equalrows CSSVALUE
+attr math:* fence CSSVALUE
+attr math:* form CSSVALUE
+attr math:* frame CSSVALUE
+attr math:* framespacing CSSVALUE
+attr math:* height CSSVALUE
+attr math:* width CSSVALUE
+attr math:* largeop CSSVALUE
+attr math:* linethickness CSSVALUE
+attr math:* lspace CSSVALUE
+attr math:* rspace CSSVALUE
+attr math:* maxsize CSSVALUE
+attr math:* minsize CSSVALUE
+attr math:* movablelimits CSSVALUE
+attr math:* notation CSSVALUE
+attr math:* numalign CSSVALUE
+attr math:* denomalign CSSVALUE
+attr math:* rowalign CSSVALUE
+attr math:* rowlines CSSVALUE
+attr math:* rowspacing CSSVALUE
+attr math:* rowspan CSSVALUE
+attr math:* selection CSSVALUE
+attr math:* separator CSSVALUE
+attr math:* stretchy CSSVALUE
+attr math:* subscriptshift CSSVALUE
+attr math:* superscriptshift CSSVALUE
+attr math:* symmetric CSSVALUE
+attr math:* voffset CSSVALUE
+attr math:* actiontype CSSVALUE
+attr math:* side CSSVALUE
+attr math:* scriptminsize CSSVALUE
+attr math:* scriptsizemultiplier CSSVALUE
+attr math:* fontfamily CSSVALUE
+attr math:* fontsize CSSVALUE
+attr math:* fontstyle CSSVALUE
+attr math:* fontweight CSSVALUE
+attr math:* color CSSVALUE
+attr math:* background CSSVALUE
+attr math:* overflow CSSVALUE
+attr math:* altimg-width CSSVALUE
+attr math:* altimg-height CSSVALUE
+attr math:* altimg-valign CSSVALUE
+attr math:* href URL
+attr math:* xlink:href URL
+attr math:* src URL
+attr math:* altimg URL
+attr math:* definitionurl URL
+attr math:* alttext TEXT
+attr math:* cd TEXT
+attr math:* name TEXT
+attr math:* encoding ENUM mathenc

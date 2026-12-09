@@ -19,4 +19,12 @@ public interface LayerSink {
 
     /** A legacy charset a part is read in, so the scramble engine can be restricted to it (PLAN.md 3b). */
     void legacy(Charset cs);
+
+    /**
+     * Added in review M6-4 (additive): the unit {@code unit} of a decoded payload is cut at code point {@code offset}
+     * where the output will be read in two pieces (a base64 body wrapped into lines that are decoded one by one), so
+     * neither piece of its scramble may be an input token ({@code ScrambleEngine#cuts}). Pass 3 ignores it.
+     */
+    default void cut(String unit, int offset) {
+    }
 }
