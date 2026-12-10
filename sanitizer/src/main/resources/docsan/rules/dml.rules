@@ -1589,6 +1589,9 @@ attr a:srcRect b KEEP_MEASURE   # a:ST_Percentage
 # a:srgbClr: a:CT_SRgbColor
 element a:srgbClr
 attr a:srgbClr val KEEP_COLOR   # s:ST_HexColorRGB
+# a14:legacySpreadsheetColorIndex ([MS-ODRAWXML] 2.3.2.1, work item H-1c): an extension attribute on a:srgbClr, an
+# index into a workbook's indexedColors table (ISO/IEC 29500-1, 18.8.27); kept within five digits
+attr a:srgbClr a14:legacySpreadsheetColorIndex KEEP_INT 0..99999   # a14:ST_LegacySpreadsheetColorIndex: an index
 
 # a:st: a:CT_AudioCDTime
 element a:st

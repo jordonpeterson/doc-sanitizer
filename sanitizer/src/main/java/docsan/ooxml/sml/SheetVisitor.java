@@ -87,6 +87,19 @@ final class SheetVisitor extends SmlVisitor {
     private static final QName FORMULA1 = new QName(WorkbookIndex.X, "formula1");
     private static final QName FORMULA2 = new QName(WorkbookIndex.X, "formula2");
     private static final Set<String> DATE_VALIDATIONS = Set.of("date", "time");
+
+    /**
+     * The Excel 2010 twins of a threshold and a validation bound (work item H-1c; [MS-XLSX] 5.4 x14:CT_Cfvo,
+     * x14:CT_DataValidation, x14:CT_DataValidationFormula): the value is the text of an {@code xm:f} inside
+     * {@code x14:cfvo}, {@code x14:formula1} or {@code x14:formula2}, and is handled as its twin's is.
+     */
+    private static final String X14 = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
+    private static final QName X14_CFVO = new QName(X14, "cfvo");
+    private static final QName X14_DATA_VALIDATION = new QName(X14, "dataValidation");
+    private static final QName X14_FORMULA1 = new QName(X14, "formula1");
+    private static final QName X14_FORMULA2 = new QName(X14, "formula2");
+    private static final QName XM_F = new QName("http://schemas.microsoft.com/office/excel/2006/main", "f");
+    private boolean x14PercentThreshold;
     private static final java.util.regex.Pattern SERIAL = java.util.regex.Pattern.compile("[0-9]+(?:\\.[0-9]+)?");
 
     private final int partIndex;
@@ -157,7 +170,15 @@ final class SheetVisitor extends SmlVisitor {
 
     @Override
     public void start(XmlToken.Start e, ElementPath path, XmlEdit edit) throws SanitizeException {
-        if (e.name().equals(DATA_VALIDATION)) {
+        if (e.name().equals(X14_CFVO)) {
+            x14PercentThreshold = false;
+            for (XmlToken.Attr a : e.attributes()) {
+                if (a.name().equals(TYPE) && PERCENT_TYPES.contains(a.value())) {
+                    x14PercentThreshold = true;
+                }
+            }
+        }
+        if (e.name().equals(DATA_VALIDATION) || e.name().equals(X14_DATA_VALIDATION)) {
             validationType = null;
             for (XmlToken.Attr a : e.attributes()) {
                 if (a.name().equals(TYPE)) {
@@ -185,8 +206,11 @@ final class SheetVisitor extends SmlVisitor {
         if (e.name().equals(C) && ROW.equals(path.parent())) {
             inCell = false;
         }
-        if (e.name().equals(DATA_VALIDATION)) {
+        if (e.name().equals(DATA_VALIDATION) || e.name().equals(X14_DATA_VALIDATION)) {
             validationType = null;
+        }
+        if (e.name().equals(X14_CFVO)) {
+            x14PercentThreshold = false;
         }
         super.end(e, path);
     }
@@ -199,6 +223,15 @@ final class SheetVisitor extends SmlVisitor {
         if (validationType != null && DATE_VALIDATIONS.contains(validationType) && DATA_VALIDATION.equals(path.parent())
                 && (FORMULA1.equals(path.last()) || FORMULA2.equals(path.last()))) {
             return VALIDATION_DATE;
+        }
+        if (XM_F.equals(path.last())) {
+            if (x14PercentThreshold && X14_CFVO.equals(path.parent())) {
+                return CFVO_PERCENT;
+            }
+            if (validationType != null && DATE_VALIDATIONS.contains(validationType)
+                    && (X14_FORMULA1.equals(path.parent()) || X14_FORMULA2.equals(path.parent()))) {
+                return VALIDATION_DATE;
+            }
         }
         return super.textRule(path);
     }

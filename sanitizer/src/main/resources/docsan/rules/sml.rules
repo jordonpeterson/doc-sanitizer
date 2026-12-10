@@ -14,8 +14,9 @@ format 1
 # a rule the specification's text decides, the element of ECMA-376 Part 1 whose clause gives the value its meaning.
 # xml:space and the markup-compatibility attributes come from xml.rules and mc.rules. Elements of other namespaces
 # that SpreadsheetML holds (xdr: anchors of form controls and objects) are in their own tables; the extension
-# namespaces Excel 2010 and later write (x14, x15, xr, ...) are not covered yet (exit 6). Nothing here is taken from
-# the gate's allowlist or written for a fixture.
+# namespaces Excel 2010 and later write (x14, x15, xr, ...) are covered only as far as the H-1c sections at the end of
+# this file and slicer.rules admit them (anything else exit 6). Nothing here is taken from the gate's allowlist or
+# written for a fixture.
 #
 # How a schema type becomes a kind:
 #   xsd:boolean                                       KEEP_BOOL
@@ -274,6 +275,19 @@ vocab sml.x.ST_Visibility visible hidden veryHidden
 #   {2F2917AC-EB37-4324-AD4E-5DD8C200BD13}  slicer cache: x15:tableSlicerCache
 #   {470722E0-AACD-4C17-9CDC-17EF765DBC7E}  slicer cache: x15:slicerCacheHideItemsWithNoData
 vocab sml.ext-uri {BBE1A952-AA13-448e-AADC-164F8A28A991} {46BE6895-7355-4a93-B00E-2C351335B9C9} {D0CA8CA8-9F24-4464-BF8E-62219DCF47F9} {A8765BA9-456A-4dab-B4F3-ACF838C121DE} {3A4CF648-6AED-40f4-86FF-DC5316D8AED3} {7E03D99C-DC04-49d9-9315-930204A7B6E9} {EB79DEF2-80B8-43e5-95BD-54CBDDF9020C} {46F421CA-312F-682f-3DD2-61675219B42D} {9260A510-F301-46a8-8635-F512D64BE5F5} {725AE2AE-9491-48be-B2B4-4EB974FC3084} {2F2917AC-EB37-4324-AD4E-5DD8C200BD13} {470722E0-AACD-4C17-9CDC-17EF765DBC7E}
+# Work item H-1c: the URIs [MS-XLSX] 2.2.4.11 (Workbook, fetched 2026-12-09) publishes for the workbook extensions
+# admitted at the end of this file: {79F54976-1DA5-4618-B147-4CDE4B953A38} x14:workbookPr,
+# {140A7094-0E35-4892-8432-C4D2E57EDEB5} x15:workbookPr, {B58B0392-4F1F-4190-BB64-5DF3571DCE5F} xcalcf:calcFeatures;
+# and the URI LibreOffice writes for loext:extCalcPr (LibreOffice source sc/source/filter/excel/xeextlst.cxx,
+# XclExpExtCalcPr, commit c2e48be7: {7626C862-2A13-11E5-B345-FEFF819CDC9F}).
+vocab sml.ext-uri {79F54976-1DA5-4618-B147-4CDE4B953A38} {140A7094-0E35-4892-8432-C4D2E57EDEB5} {B58B0392-4F1F-4190-BB64-5DF3571DCE5F} {7626C862-2A13-11E5-B345-FEFF819CDC9F}
+# Also H-1c: the worksheet extensions [MS-XLSX] 2.2.4.12 publishes, {78C0D931-6437-407D-A8EE-F0AAD7539E65}
+# x14:conditionalFormattings, {CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF} x14:dataValidations,
+# {05C60535-1F16-4FD2-B633-F4F36F0B64E0} x14:sparklineGroups, and the conditional-format rule's
+# {B025F937-C7B1-47D3-B67F-A62EFF666E3E} x14:id; the table's {504A1906-F514-4F6F-8877-14C23A59335A} x14:table
+# (2.2.4.10); the pivot table's {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} x14:pivotTableDefinition and
+# {747A6164-185A-40DC-8AA5-F01512510D54} xpdl:pivotTableDefinition16 (2.2.4.5).
+vocab sml.ext-uri {78C0D931-6437-407D-A8EE-F0AAD7539E65} {CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF} {05C60535-1F16-4FD2-B633-F4F36F0B64E0} {B025F937-C7B1-47D3-B67F-A62EFF666E3E} {504A1906-F514-4F6F-8877-14C23A59335A} {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} {747A6164-185A-40DC-8AA5-F01512510D54}
 
 # ---- elements --------------------------------------------------------------------------------------------------------
 
@@ -3069,3 +3083,369 @@ element x:xmlPr
 attr x:xmlPr mapId KEEP_INT 0..4294967295   # xsd:unsignedInt
 attr x:xmlPr xpath XPATH   # s:ST_Xstring: an XPath into an XML map (Part 1, xmlPr)
 attr x:xmlPr xmlDataType TEXT   # x:ST_XmlDataType
+
+# ---- Excel 2010 to 365 extensions (work item H-1c) -----------------------------------------------------------------
+# The extension markup Excel (and LibreOffice) write on nearly every workbook, worksheet and styles part, from
+# [MS-XLSX] (fetched from learn.microsoft.com, 2026-12-09): the extensions by part 2.2.4.9 (Styles), 2.2.4.11
+# (Workbook), 2.2.4.12 (Worksheet), the global elements 2.4.14, 2.4.59, 2.4.67, 2.4.72, 2.4.82, the global attributes
+# 2.5.1-2.5.13, the complex types 2.6.10, 2.6.117, 2.6.140, 2.6.155, 2.6.199, 2.6.200, the simple type 2.7.31 and the
+# schemas of Appendix A 5.5 (x14ac), 5.9 (x15ac), 5.12-5.17 (xr, xr2, xr3, xr6, xr9, xr10) and 5.22 (xcalcf); and,
+# for LibreOffice's calculation settings, the LibreOffice source that writes them (below). Each extension element is
+# admitted only under the x:ext (or mc:Choice, or x:workbook) where the specification puts it; every other x14, x15,
+# xr or LibreOffice name (conditional formatting, data validation and sparkline extensions, the data model, pivot
+# extensions, ...) and Office for Mac's mx namespace (not published) are still refused (exit 6).
+#
+# Kinds, as H-1a. Revision GUIDs (the uid attributes, uidLastSave: s:ST_Guid) are IDENT guid: regenerated, the same
+# original to the same output in every part of the run. Flags are KEEP_BOOL. Numbers whose schema type is wider than
+# what Excel writes (revision counters, co-authoring versions, the image resolution) are kept only within five digits
+# (below the six-digit run the gate tokenizes; gate-issues/023's precedent), anything else is scrambled digit by digit.
+# The typographic descent (xsd:double, pixels) is a short layout number (KEEP_MEASURE short). The workbook's absolute
+# path is a file path or URL (PATH: through FilePaths, an absolute path goes to the placeholder host, never kept).
+# Strings the specification says to ignore (documentId) are TEXT. Calculation feature names are kept only when
+# [MS-XLSX] 2.6.199 lists them exactly; any other name is scrambled as text.
+ns x14 http://schemas.microsoft.com/office/spreadsheetml/2009/9/main
+ns x14ac http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac
+ns x15 http://schemas.microsoft.com/office/spreadsheetml/2010/11/main
+ns x15ac http://schemas.microsoft.com/office/spreadsheetml/2010/11/ac
+ns xr http://schemas.microsoft.com/office/spreadsheetml/2014/revision
+ns xr2 http://schemas.microsoft.com/office/spreadsheetml/2015/revision2
+ns xr3 http://schemas.microsoft.com/office/spreadsheetml/2016/revision3
+ns xr6 http://schemas.microsoft.com/office/spreadsheetml/2016/revision6
+ns xr9 http://schemas.microsoft.com/office/spreadsheetml/2016/revision9
+ns xr10 http://schemas.microsoft.com/office/spreadsheetml/2016/revision10
+ns xcalcf http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures
+ns loext http://schemas.libreoffice.org/
+ns mc http://schemas.openxmlformats.org/markup-compatibility/2006
+
+# x:ext/@uri: the URIs of the workbook extensions admitted here are on sml.ext-uri above (work item H-1c).
+# [MS-XLSX] 2.6.199 CT_CalcFeature/@name: the calculation engine features the specification names, exactly as it
+# writes them (the fourth with a capital M)
+vocab sml.xcalcf.feature microsoft.com:RD microsoft.com:FV microsoft.com:Single Microsoft.com:LET_WF
+# LibreOffice's loext:extCalcPr/@stringRefSyntax: the four values XclExpExtCalcPr writes (LibreOffice source
+# sc/source/filter/excel/xeextlst.cxx, commit c2e48be7, tdf#92256: CalcA1, ExcelA1, ExcelR1C1, else Unspecified)
+vocab sml.loext.string-ref-syntax CalcA1 ExcelA1 ExcelR1C1 Unspecified
+
+# x14ac:dyDescent ([MS-XLSX] 2.5.3, 5.5: xsd:double, pixels from the bottom of the row to the baseline), on x:row and
+# x:sheetFormatPr (2.2.4.12)
+attr x:row x14ac:dyDescent KEEP_MEASURE short   # xsd:double: a short layout number; a longer one is scrambled
+attr x:sheetFormatPr x14ac:dyDescent KEEP_MEASURE short   # xsd:double: a short layout number; a longer one is scrambled
+# x14ac:knownFonts ([MS-XLSX] 2.5.5, 5.5: xsd:boolean), on the styles part's x:fonts (2.2.4.9; the attribute is written
+# on the font collection)
+attr x:fonts x14ac:knownFonts KEEP_BOOL   # xsd:boolean
+
+# The revision uids ([MS-XLSX] 2.5.7 xr2, 2.5.8 xr3, 2.5.9 xr9, 2.5.10 xr, 2.5.11 xr10, 2.5.12 xr6; schemas 5.12-5.17:
+# each a global attribute of type s:ST_Guid "associated with the referencing type"). Their namespaces are Ignorable
+# (ISO/IEC 29500-3, 7.2) and Excel writes them on many SpreadsheetML elements (worksheets, tables and their columns,
+# filters, comments, cell and table styles, views, validations, pivot tables and caches, hyperlinks), so they are
+# admitted on every element of a SpreadsheetML part, regenerated wherever they appear.
+attr * xr:uid IDENT guid   # s:ST_Guid ([MS-XLSX] 2.5.10): regenerated, never kept
+attr * xr2:uid IDENT guid   # s:ST_Guid ([MS-XLSX] 2.5.7): regenerated, never kept
+attr * xr3:uid IDENT guid   # s:ST_Guid ([MS-XLSX] 2.5.8): regenerated, never kept
+attr * xr6:uid IDENT guid   # s:ST_Guid ([MS-XLSX] 2.5.12): regenerated, never kept
+attr * xr9:uid IDENT guid   # s:ST_Guid ([MS-XLSX] 2.5.9): regenerated, never kept
+attr * xr10:uid IDENT guid   # s:ST_Guid ([MS-XLSX] 2.5.11): regenerated, never kept
+
+# xr:revisionPtr ([MS-XLSX] 2.4.72: xr:CT_RevisionPtr 2.6.155, schema 5.15), a direct child of the workbook (its
+# namespace Ignorable); "MUST be ignored and MUST NOT be saved by all others"
+element x:workbook/xr:revisionPtr
+attr x:workbook/xr:revisionPtr revIDLastSave KEEP_INT 0..99999   # xr:ST_Xrevid (2.7.31, xsd:unsignedLong): kept within five digits
+attr x:workbook/xr:revisionPtr documentId TEXT   # s:ST_Xstring, "SHOULD be ignored": an id of the stored document; scrambled
+attr x:workbook/xr:revisionPtr xr6:coauthVersionLast KEEP_INT 0..99999   # xsd:unsignedInt ([MS-XLSX] 2.5.1): kept within five digits
+attr x:workbook/xr:revisionPtr xr6:coauthVersionMax KEEP_INT 0..99999   # xsd:unsignedInt ([MS-XLSX] 2.5.2): kept within five digits
+attr x:workbook/xr:revisionPtr xr10:uidLastSave IDENT guid   # s:ST_Guid ([MS-XLSX] 2.5.13): regenerated, never kept
+
+# x15ac:absPath ([MS-XLSX] 2.4.67: x15ac:CT_AbsolutePath 2.6.140, schema 5.9), the workbook's absolute path, which
+# Excel writes in an mc:AlternateContent whose Choice requires x15, directly in the workbook
+element mc:Choice/x15ac:absPath
+attr mc:Choice/x15ac:absPath url PATH   # s:ST_Xstring: "the URL string of the absolute path to the workbook"; a path, never kept
+
+# x14:workbookPr ([MS-XLSX] 2.4.14: x14:CT_WorkbookPr 2.6.10), in the workbook's extension list (2.2.4.11)
+element x:ext/x14:workbookPr
+attr x:ext/x14:workbookPr defaultImageDpi KEEP_INT 0..99999   # xsd:unsignedInt: dots per inch (96, 150, 220; Excel also writes 32767); kept within five digits
+attr x:ext/x14:workbookPr discardImageEditData KEEP_BOOL   # xsd:boolean
+attr x:ext/x14:workbookPr accuracyVersion KEEP_INT 0..99999   # xsd:unsignedInt ("SHOULD be equal to zero"): kept within five digits
+# x15:workbookPr ([MS-XLSX] 2.4.59: x15:CT_WorkbookPr 2.6.117), in the workbook's extension list (2.2.4.11)
+element x:ext/x15:workbookPr
+attr x:ext/x15:workbookPr chartTrackingRefBase KEEP_BOOL   # xsd:boolean
+# xcalcf:calcFeatures ([MS-XLSX] 2.4.82: xcalcf:CT_CalcFeatures 2.6.200, schema 5.22), in the workbook's extension
+# list (2.2.4.11); xcalcf:feature: xcalcf:CT_CalcFeature 2.6.199
+element x:ext/xcalcf:calcFeatures
+element xcalcf:calcFeatures/xcalcf:feature
+attr xcalcf:calcFeatures/xcalcf:feature name KEEP_ENUM sml.xcalcf.feature   # xsd:string: a feature name 2.6.199 lists, else scrambled
+
+# loext:extCalcPr: LibreOffice's calculation settings in the workbook's extension list. Not in any published
+# specification: admitted from the LibreOffice source that writes it (sc/source/filter/excel/xeextlst.cxx,
+# XclExpExtCalcPr::SaveXml, commit c2e48be7 for tdf#92256): one element, one attribute from a closed list.
+element x:ext/loext:extCalcPr
+attr x:ext/loext:extCalcPr stringRefSyntax KEEP_ENUM sml.loext.string-ref-syntax   # a closed list of four words (LibreOffice source)
+
+# ---- Excel 2010 worksheet, table and pivot table extensions (work item H-1c) ----------------------------------------
+# From [MS-XLSX] (fetched 2026-12-09): the extensions by part 2.2.4.5 (Pivot Table), 2.2.4.10 (Table Definition),
+# 2.2.4.12 (Worksheet), the global elements 2.4.6-2.4.8, 2.4.19, 2.4.22, 2.4.28, 2.4.73, the complex types and simple
+# types of the x14 schema (Appendix A 5.4: CT_ConditionalFormattings, CT_ConditionalFormatting, CT_CfRule,
+# CT_ColorScale, CT_DataBar, CT_IconSet, CT_Cfvo, CT_CfIcon, CT_DataValidations, CT_DataValidation,
+# CT_DataValidationFormula, CT_SparklineGroups, CT_SparklineGroup, CT_Sparklines, CT_Sparkline, CT_Table,
+# CT_PivotTableDefinition; ST_CfvoType, ST_IconSetType, ST_DataBarDirection, ST_DataBarAxisPosition,
+# ST_SparklineType, ST_SparklineAxisMinMax, ST_DispBlanksAs 2.7.3-2.7.10, ST_AllocationMethod 2.7.12), the xm schema
+# (5.1: xm:f x:ST_Formula, xm:sqref CT_Sqref) and the pivotdefaultlayout schema (5.19). Kinds as above and as
+# sml.rules gives their twins in the main namespace: formulas (xm:f) FORMULA, so a reference names the sheet as the
+# workbook's own formulas do (a percent threshold and a date validation bound are handled as their twins are:
+# docsan.ooxml.sml.SheetVisitor); ranges (xm:sqref) KEEP_REF cells; a rule's id (x:ST_Guid) IDENT guid, the same
+# GUID in the worksheet's x:cfRule extension (x14:id) and in the x14:cfRule it names; texts TEXT; colours x:CT_Color's;
+# counts, lengths and icon indexes (xsd:unsignedInt) and priorities (xsd:int) within five digits; a sparkline's manual
+# bounds (on the data's scale) NUMBER_DATA. Not admitted (exit 6): the pivot table's x14 children (pivotEdits,
+# pivotChanges, conditionalFormats), the other pivot, filter and sort extensions, x14:protectedRanges,
+# x14:ignoredErrors, the web extensions.
+ns xm http://schemas.microsoft.com/office/excel/2006/main
+ns xpdl http://schemas.microsoft.com/office/spreadsheetml/2016/pivotdefaultlayout
+# x14:ST_CfvoType (2.7.9)
+vocab sml.x14.ST_CfvoType num percent max min formula percentile autoMin autoMax
+# x14:ST_IconSetType (2.7.10)
+vocab sml.x14.ST_IconSetType 3Arrows 3ArrowsGray 3Flags 3TrafficLights1 3TrafficLights2 3Signs 3Symbols 3Symbols2 4Arrows 4ArrowsGray 4RedToBlack 4Rating 4TrafficLights 5Arrows 5ArrowsGray 5Rating 5Quarters 3Stars 3Triangles 5Boxes NoIcons
+# x14:ST_DataBarDirection (2.7.7)
+vocab sml.x14.ST_DataBarDirection context leftToRight rightToLeft
+# x14:ST_DataBarAxisPosition (2.7.8)
+vocab sml.x14.ST_DataBarAxisPosition automatic middle none
+# x14:ST_SparklineType (2.7.5)
+vocab sml.x14.ST_SparklineType line column stacked
+# x14:ST_SparklineAxisMinMax (2.7.4)
+vocab sml.x14.ST_SparklineAxisMinMax individual group custom
+# x14:ST_DispBlanksAs (2.7.3)
+vocab sml.x14.ST_DispBlanksAs span gap zero
+# x14:ST_AllocationMethod (2.7.12)
+vocab sml.x14.ST_AllocationMethod equalAllocation equalIncrement weightedAllocation weightedIncrement
+
+# x14:conditionalFormattings (2.4.6: x14:CT_ConditionalFormattings), in the worksheet's extension list (2.2.4.12)
+element x:ext/x14:conditionalFormattings
+# x14:conditionalFormatting: x14:CT_ConditionalFormatting
+element x14:conditionalFormattings/x14:conditionalFormatting
+attr x14:conditionalFormattings/x14:conditionalFormatting pivot KEEP_BOOL   # xsd:boolean
+element x14:conditionalFormatting/xm:sqref KEEP_REF cells   # xm:CT_Sqref (5.1): the ranges the rules apply to
+attr x14:conditionalFormatting/xm:sqref edited KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/xm:sqref split KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/xm:sqref adjusted KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/xm:sqref adjust KEEP_BOOL   # xsd:boolean
+# x14:cfRule: x14:CT_CfRule
+element x14:conditionalFormatting/x14:cfRule
+attr x14:conditionalFormatting/x14:cfRule type KEEP_ENUM sml.x.ST_CfType   # x:ST_CfType
+attr x14:conditionalFormatting/x14:cfRule priority KEEP_INT -99999..99999   # xsd:int: kept within five digits
+attr x14:conditionalFormatting/x14:cfRule stopIfTrue KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/x14:cfRule aboveAverage KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/x14:cfRule percent KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/x14:cfRule bottom KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/x14:cfRule operator KEEP_ENUM sml.x.ST_ConditionalFormattingOperator   # x:ST_ConditionalFormattingOperator
+attr x14:conditionalFormatting/x14:cfRule text TEXT   # xsd:string: the text a rule looks for, as x:cfRule/@text
+attr x14:conditionalFormatting/x14:cfRule timePeriod KEEP_ENUM sml.x.ST_TimePeriod   # x:ST_TimePeriod
+attr x14:conditionalFormatting/x14:cfRule rank KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
+attr x14:conditionalFormatting/x14:cfRule stdDev KEEP_INT -99999..99999   # xsd:int: kept within five digits
+attr x14:conditionalFormatting/x14:cfRule equalAverage KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/x14:cfRule activePresent KEEP_BOOL   # xsd:boolean
+attr x14:conditionalFormatting/x14:cfRule id IDENT guid   # x:ST_Guid: the id the worksheet's x:cfRule names (x14:id); regenerated alike
+element x14:cfRule/xm:f FORMULA   # x:ST_Formula (xm, 5.1)
+# x14:dxf: x:CT_Dxf (declared in the x14 schema, so in its namespace; its children are SpreadsheetML's)
+element x14:cfRule/x14:dxf
+# x14:colorScale: x14:CT_ColorScale; x14:color: x:CT_Color
+element x14:cfRule/x14:colorScale
+element x14:colorScale/x14:color
+attr x14:colorScale/x14:color auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:colorScale/x14:color indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:colorScale/x14:color rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:colorScale/x14:color theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:colorScale/x14:color tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+# x14:dataBar: x14:CT_DataBar
+element x14:cfRule/x14:dataBar
+attr x14:cfRule/x14:dataBar minLength KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
+attr x14:cfRule/x14:dataBar maxLength KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
+attr x14:cfRule/x14:dataBar showValue KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:dataBar border KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:dataBar gradient KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:dataBar direction KEEP_ENUM sml.x14.ST_DataBarDirection   # x14:ST_DataBarDirection
+attr x14:cfRule/x14:dataBar negativeBarColorSameAsPositive KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:dataBar negativeBarBorderColorSameAsPositive KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:dataBar axisPosition KEEP_ENUM sml.x14.ST_DataBarAxisPosition   # x14:ST_DataBarAxisPosition
+# the data bar's colours (x:CT_Color)
+element x14:dataBar/x14:fillColor
+attr x14:dataBar/x14:fillColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:dataBar/x14:fillColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:fillColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:dataBar/x14:fillColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:fillColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:dataBar/x14:borderColor   # x:CT_Color
+attr x14:dataBar/x14:borderColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:dataBar/x14:borderColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:borderColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:dataBar/x14:borderColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:borderColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:dataBar/x14:negativeFillColor   # x:CT_Color
+attr x14:dataBar/x14:negativeFillColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:dataBar/x14:negativeFillColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:negativeFillColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:dataBar/x14:negativeFillColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:negativeFillColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:dataBar/x14:negativeBorderColor   # x:CT_Color
+attr x14:dataBar/x14:negativeBorderColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:dataBar/x14:negativeBorderColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:negativeBorderColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:dataBar/x14:negativeBorderColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:negativeBorderColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:dataBar/x14:axisColor   # x:CT_Color
+attr x14:dataBar/x14:axisColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:dataBar/x14:axisColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:axisColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:dataBar/x14:axisColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:axisColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+# x14:iconSet: x14:CT_IconSet
+element x14:cfRule/x14:iconSet
+attr x14:cfRule/x14:iconSet iconSet KEEP_ENUM sml.x14.ST_IconSetType   # x14:ST_IconSetType
+attr x14:cfRule/x14:iconSet showValue KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:iconSet percent KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:iconSet reverse KEEP_BOOL   # xsd:boolean
+attr x14:cfRule/x14:iconSet custom KEEP_BOOL   # xsd:boolean
+# x14:cfIcon: x14:CT_CfIcon
+element x14:iconSet/x14:cfIcon
+attr x14:iconSet/x14:cfIcon iconSet KEEP_ENUM sml.x14.ST_IconSetType   # x14:ST_IconSetType
+attr x14:iconSet/x14:cfIcon iconId KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
+# x14:cfvo: x14:CT_Cfvo, in a colour scale, a data bar or an icon set; its threshold is an xm:f
+element x14:cfvo
+attr x14:cfvo type KEEP_ENUM sml.x14.ST_CfvoType   # x14:ST_CfvoType
+attr x14:cfvo gte KEEP_BOOL   # xsd:boolean
+element x14:cfvo/xm:f FORMULA   # x:ST_Formula (xm, 5.1): a number or a formula, as x:cfvo/@val
+# x14:id (2.4.28: x:ST_Guid), in the extension list of the worksheet's x:cfRule (2.2.4.12): the x14:cfRule it extends
+element x:ext/x14:id IDENT guid   # x:ST_Guid: regenerated as x14:cfRule/@id is, so the two still match
+
+# x14:dataValidations (2.4.7: x14:CT_DataValidations), in the worksheet's extension list (2.2.4.12)
+element x:ext/x14:dataValidations
+attr x:ext/x14:dataValidations disablePrompts KEEP_BOOL   # xsd:boolean
+attr x:ext/x14:dataValidations xWindow KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
+attr x:ext/x14:dataValidations yWindow KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
+attr x:ext/x14:dataValidations count KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
+# x14:dataValidation: x14:CT_DataValidation (its xr:uid is the wildcard rule above)
+element x14:dataValidations/x14:dataValidation
+attr x14:dataValidations/x14:dataValidation type KEEP_ENUM sml.x.ST_DataValidationType   # x:ST_DataValidationType
+attr x14:dataValidations/x14:dataValidation errorStyle KEEP_ENUM sml.x.ST_DataValidationErrorStyle   # x:ST_DataValidationErrorStyle
+attr x14:dataValidations/x14:dataValidation imeMode KEEP_ENUM sml.x.ST_DataValidationImeMode   # x:ST_DataValidationImeMode
+attr x14:dataValidations/x14:dataValidation operator KEEP_ENUM sml.x.ST_DataValidationOperator   # x:ST_DataValidationOperator
+attr x14:dataValidations/x14:dataValidation allowBlank KEEP_BOOL   # xsd:boolean
+attr x14:dataValidations/x14:dataValidation showDropDown KEEP_BOOL   # xsd:boolean
+attr x14:dataValidations/x14:dataValidation showInputMessage KEEP_BOOL   # xsd:boolean
+attr x14:dataValidations/x14:dataValidation showErrorMessage KEEP_BOOL   # xsd:boolean
+attr x14:dataValidations/x14:dataValidation errorTitle TEXT   # x:ST_Xstring
+attr x14:dataValidations/x14:dataValidation error TEXT   # x:ST_Xstring
+attr x14:dataValidations/x14:dataValidation promptTitle TEXT   # x:ST_Xstring
+attr x14:dataValidations/x14:dataValidation prompt TEXT   # x:ST_Xstring
+# x14:formula1, x14:formula2: x14:CT_DataValidationFormula, one xm:f each
+element x14:dataValidation/x14:formula1
+element x14:dataValidation/x14:formula2
+element x14:formula1/xm:f FORMULA   # x:ST_Formula (xm, 5.1)
+element x14:formula2/xm:f FORMULA   # x:ST_Formula (xm, 5.1)
+element x14:dataValidation/xm:sqref KEEP_REF cells   # xm:CT_Sqref (5.1): the validated ranges
+attr x14:dataValidation/xm:sqref edited KEEP_BOOL   # xsd:boolean
+attr x14:dataValidation/xm:sqref split KEEP_BOOL   # xsd:boolean
+attr x14:dataValidation/xm:sqref adjusted KEEP_BOOL   # xsd:boolean
+attr x14:dataValidation/xm:sqref adjust KEEP_BOOL   # xsd:boolean
+
+# x14:sparklineGroups (2.4.8: x14:CT_SparklineGroups), in the worksheet's extension list (2.2.4.12)
+element x:ext/x14:sparklineGroups
+# x14:sparklineGroup: x14:CT_SparklineGroup (its xr2:uid is the wildcard rule above)
+element x14:sparklineGroups/x14:sparklineGroup
+attr x14:sparklineGroups/x14:sparklineGroup manualMax NUMBER_DATA   # xsd:double: a bound on the data's scale
+attr x14:sparklineGroups/x14:sparklineGroup manualMin NUMBER_DATA   # xsd:double: a bound on the data's scale
+attr x14:sparklineGroups/x14:sparklineGroup lineWeight KEEP_MEASURE short   # xsd:double: points
+attr x14:sparklineGroups/x14:sparklineGroup type KEEP_ENUM sml.x14.ST_SparklineType   # x14:ST_SparklineType
+attr x14:sparklineGroups/x14:sparklineGroup dateAxis KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup displayEmptyCellsAs KEEP_ENUM sml.x14.ST_DispBlanksAs   # x14:ST_DispBlanksAs
+attr x14:sparklineGroups/x14:sparklineGroup markers KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup high KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup low KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup first KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup last KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup negative KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup displayXAxis KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup displayHidden KEEP_BOOL   # xsd:boolean
+attr x14:sparklineGroups/x14:sparklineGroup minAxisType KEEP_ENUM sml.x14.ST_SparklineAxisMinMax   # x14:ST_SparklineAxisMinMax
+attr x14:sparklineGroups/x14:sparklineGroup maxAxisType KEEP_ENUM sml.x14.ST_SparklineAxisMinMax   # x14:ST_SparklineAxisMinMax
+attr x14:sparklineGroups/x14:sparklineGroup rightToLeft KEEP_BOOL   # xsd:boolean
+# the group's colours (x:CT_Color)
+element x14:sparklineGroup/x14:colorSeries
+attr x14:sparklineGroup/x14:colorSeries auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorSeries indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorSeries rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorSeries theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorSeries tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/x14:colorNegative   # x:CT_Color
+attr x14:sparklineGroup/x14:colorNegative auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorNegative indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorNegative rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorNegative theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorNegative tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/x14:colorAxis   # x:CT_Color
+attr x14:sparklineGroup/x14:colorAxis auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorAxis indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorAxis rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorAxis theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorAxis tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/x14:colorMarkers   # x:CT_Color
+attr x14:sparklineGroup/x14:colorMarkers auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorMarkers indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorMarkers rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorMarkers theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorMarkers tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/x14:colorFirst   # x:CT_Color
+attr x14:sparklineGroup/x14:colorFirst auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorFirst indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorFirst rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorFirst theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorFirst tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/x14:colorLast   # x:CT_Color
+attr x14:sparklineGroup/x14:colorLast auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLast indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLast rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLast theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLast tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/x14:colorHigh   # x:CT_Color
+attr x14:sparklineGroup/x14:colorHigh auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorHigh indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorHigh rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorHigh theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorHigh tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/x14:colorLow   # x:CT_Color
+attr x14:sparklineGroup/x14:colorLow auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLow indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLow rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLow theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLow tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+element x14:sparklineGroup/xm:f FORMULA   # x:ST_Formula (xm, 5.1): the date axis range
+# x14:sparklines: x14:CT_Sparklines; x14:sparkline: x14:CT_Sparkline (a data range and the cell it is drawn in)
+element x14:sparklineGroup/x14:sparklines
+element x14:sparklines/x14:sparkline
+element x14:sparkline/xm:f FORMULA   # x:ST_Formula (xm, 5.1): the data range
+element x14:sparkline/xm:sqref KEEP_REF cells   # xm:CT_Sqref (5.1): the cell the sparkline is drawn in
+attr x14:sparkline/xm:sqref edited KEEP_BOOL   # xsd:boolean
+attr x14:sparkline/xm:sqref split KEEP_BOOL   # xsd:boolean
+attr x14:sparkline/xm:sqref adjusted KEEP_BOOL   # xsd:boolean
+attr x14:sparkline/xm:sqref adjust KEEP_BOOL   # xsd:boolean
+
+# x14:table (2.4.22: x14:CT_Table), in the table's extension list (2.2.4.10): alternative text of the table
+element x:ext/x14:table
+attr x:ext/x14:table altText TEXT   # x:ST_Xstring
+attr x:ext/x14:table altTextSummary TEXT   # x:ST_Xstring
+
+# x14:pivotTableDefinition (2.4.19: x14:CT_PivotTableDefinition), in the pivot table's extension list (2.2.4.5); its
+# attributes only (its pivotEdits, pivotChanges and conditionalFormats children are not admitted)
+element x:ext/x14:pivotTableDefinition
+attr x:ext/x14:pivotTableDefinition fillDownLabelsDefault KEEP_BOOL   # xsd:boolean
+attr x:ext/x14:pivotTableDefinition visualTotalsForSets KEEP_BOOL   # xsd:boolean
+attr x:ext/x14:pivotTableDefinition calculatedMembersInFilters KEEP_BOOL   # xsd:boolean
+attr x:ext/x14:pivotTableDefinition altText TEXT   # x:ST_Xstring
+attr x:ext/x14:pivotTableDefinition altTextSummary TEXT   # x:ST_Xstring
+attr x:ext/x14:pivotTableDefinition enableEdit KEEP_BOOL   # xsd:boolean
+attr x:ext/x14:pivotTableDefinition autoApply KEEP_BOOL   # xsd:boolean
+attr x:ext/x14:pivotTableDefinition allocationMethod KEEP_ENUM sml.x14.ST_AllocationMethod   # x14:ST_AllocationMethod
+attr x:ext/x14:pivotTableDefinition weightExpression TEXT   # x:ST_Xstring: an OLAP expression; scrambled as text
+attr x:ext/x14:pivotTableDefinition hideValuesRow KEEP_BOOL   # xsd:boolean
+# xpdl:pivotTableDefinition16 (2.4.73: xpdl:CT_PivotTableDefinition16, schema 5.19), in the pivot table's extension
+# list (2.2.4.5): three layout defaults
+element x:ext/xpdl:pivotTableDefinition16
+attr x:ext/xpdl:pivotTableDefinition16 EnabledSubtotalsDefault KEEP_BOOL   # xsd:boolean
+attr x:ext/xpdl:pivotTableDefinition16 SubtotalsOnTopDefault KEEP_BOOL   # xsd:boolean
+attr x:ext/xpdl:pivotTableDefinition16 InsertBlankRowDefault KEEP_BOOL   # xsd:boolean
