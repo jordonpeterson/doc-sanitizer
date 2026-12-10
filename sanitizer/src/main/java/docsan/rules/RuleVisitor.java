@@ -173,10 +173,25 @@ public class RuleVisitor implements XmlVisitor {
         }
         keepName(e.rawName());
         ValueRewriter.Scope scope = scope(path);
+        // H-2: a protection element's verifiers are regenerated together (Protection): they depend on each other
+        java.util.Map<Integer, String> verifiers = Protection.protects(el)
+                ? Protection.plan(e, values.engine(), kept, values.budget(), this::protectionUnknown)
+                : java.util.Map.of();
         for (int i = 0; i < e.attributes().size(); i++) {
             XmlToken.Attr a = e.attributes().get(i);
             Rule r;
             String value = a.value();
+            String fixed = verifiers.get(i);
+            if (fixed != null) {
+                if (attrRule(e, path, a) == null) {
+                    throw foreign(ATTRIBUTE);   // only attributes the rules know are regenerated
+                }
+                keepName(a.rawName());
+                if (!fixed.equals(a.value())) {
+                    edit.replaceAttr(i, fixed);
+                }
+                continue;
+            }
             if (a.declaration()) {
                 r = Rule.NAMESPACE_URI;
             } else {
@@ -306,6 +321,16 @@ public class RuleVisitor implements XmlVisitor {
                 throw foreign(PREFIX);
             }
             kept.keep(raw);
+        }
+    }
+
+    private boolean protectionLogged;
+
+    /** H-2: a verifier regenerated as random bytes; logged once per part ({@link LogCode#PROTECTION_PASSWORD_UNKNOWN}). */
+    private void protectionUnknown() {
+        if (!protectionLogged) {
+            protectionLogged = true;
+            docsan.log.Log.event(LogCode.PROTECTION_PASSWORD_UNKNOWN, policy.partIndex());
         }
     }
 
