@@ -74,14 +74,19 @@ import java.util.regex.Pattern;
  *                                          uint32, so small counters stay and long ones map alike everywhere
  * KEEP_ENUM VOCAB [list|fragment]         'list': a whitespace-separated list of values; 'fragment' (added in
  *                                          M4-1): '#' followed by a value (a vocabulary cannot hold '#')
- * KEEP_INT MIN..MAX [hex4|list|VOCAB]     both bounds required: the range of the schema's type (review M3-3-a);
+ * KEEP_INT MIN..MAX [hex4|list|sig5|VOCAB] both bounds required: the range of the schema's type (review M3-3-a);
  *                                          hex4 (added in M3-8): the value is written as exactly four hexadecimal
  *                                          digits (w:ST_ShortHexNumber), its number within the range; VOCAB (added
  *                                          in M5-1): a vocabulary of the words a union of an integer type and an
  *                                          enumeration admits beside its numbers (p:ST_TLTime's 'indefinite'),
  *                                          kept when the value is exactly one of them; list (added in M5-3; a
  *                                          word, never a vocabulary's name): a whitespace-separated list of
- *                                          integers, each within the range (dgm:ST_Ints, dgm:ST_UnsignedInts)
+ *                                          integers, each within the range (dgm:ST_Ints, dgm:ST_UnsignedInts);
+ *                                          sig5 (added in review H-1b round 1; a word, never a vocabulary's name):
+ *                                          an integer within the range with at most five significant digits
+ *                                          (Keep.significant), for a slot of a wide numeric type whose values the
+ *                                          application writes as a few digits and zeros (angles in 60000ths of a
+ *                                          degree, EMU, percentages in 1000ths); a longer one is scrambled
  * KEEP_MEASURE [chars|inches|VOCAB]        chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
  *                                          to ten decimals (Keep.columnWidth); inches (added in review M4-5-a): a
  *                                          page margin in inches, below 100 with up to 17 decimals
@@ -451,10 +456,10 @@ public final class RuleLoader {
                     arity(file, no, args, 1, 2);
                     if (args.size() == 2 && args.get(1).equals("list")) {
                         list = true;   // added in M5-3: a whitespace-separated list of integers
-                    } else if (args.size() == 2 && !args.get(1).equals("hex4")) {
+                    } else if (args.size() == 2 && !args.get(1).equals("hex4") && !args.get(1).equals("sig5")) {
                         vocab = vocabs.get(args.get(1));   // added in M5-1: words a union type admits beside numbers
                         if (vocab == null) {
-                            throw new RuleFileException(file, no, "KEEP_INT MIN..MAX [hex4|list|VOCAB]");
+                            throw new RuleFileException(file, no, "KEEP_INT MIN..MAX [hex4|list|sig5|VOCAB]");
                         }
                     }
                     var m = RANGE.matcher(args.get(0));

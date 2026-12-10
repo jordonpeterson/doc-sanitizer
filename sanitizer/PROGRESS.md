@@ -312,6 +312,14 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - Reviews: leak review on all 52 real outputs found no author text and every regenerated id distinct from its input; structure review found every output opens in LibreOffice and python-pptx with the same slide and shape counts. One fix: legacy comment numbers kept 9-digit values (now bounded to 5 digits, regenerated consistently).
 - Remaining pptx refusals: 8 embedded chart workbooks with Excel extensions (H-1c); 13 embedded OLE/PDF/.xls/.wdp parts (E0601, policy decision for the owner); 2 change-information parts, 1 Mac `ma`/`com` markup, `a14:imgProps`; 3 embedded font/media (D4); corrupt files exit 5.
 
+### H-1b Word extension markup — `f319cca`, fixes `5cc0113`
+
+- Built: w14 text effects and OpenType features, w14/w15/w16cid settings, numbering and content-control extensions, `w14:anchorId` on VML shapes, each cited to [MS-DOCX]/[MS-ODRAWXML]. Ids regenerated below 0x80000000 where the spec says so (docId, anchorId, editId).
+- Result: **docx 96/130** on the POI corpus (main before H-1: 86). pptx and xlsx corpus outputs byte-identical with main.
+- Reviews: no author text on 93 real outputs; 35 default-deny probes exit 6; LibreOffice page counts and python-docx counts unchanged. Round 1 fixed: w14 effect numbers kept up to 14 digits (now schema ranges, 5 significant digits), element parents not checked, long durable ids kept their digit count; `w:uiCompat97To2003` admitted (3 files).
+- Interface additions: `KEEP_INT ... sig5`, `ValueRewriter.wideInt32`. gate-issues/026 (hex colours keep words like `FACADE` and 8-digit ARGB, consistent with `a:srgbClr`).
+- Remaining docx refusals: embedded objects and `image/jpg` (H-1d), x14 in embedded workbooks (H-1c), duplicate zip names, embedded font; protected documents exit 70 (protection hashes, BASE64 not built: next item).
+
 ### H-1c Excel extension markup (uncommitted, review pending)
 
 - New item (owner priority, 2026-12-09), the xlsx half of H-1, approach as H-1a. Built: rule tables at the end of `sml.rules` from [MS-XLSX] (fetched from learn.microsoft.com; sections cited per rule): x14ac `dyDescent`/`knownFonts`, x15ac `absPath` (`PATH`), `xr:revisionPtr`, the six published revision uids (`attr *`, `IDENT guid`, consistent across parts), x14/x15 `workbookPr`, `xcalcf` features (only the four published names kept), the x14 worksheet twins (conditional formats, validations, sparklines; `SheetVisitor` keeps percent thresholds in range and shifts date bounds as their twins), `x14:table`, `x14:pivotTableDefinition` (attributes only), `xpdl:pivotTableDefinition16`; LibreOffice's `loext:extCalcPr` from the LibreOffice source; [MS-ODRAWXML] `a14:legacySpreadsheetColorIndex`; 11 `x:ext` URIs; `xr9` namespace. PLAN 2.2 "As built (H-1c)".

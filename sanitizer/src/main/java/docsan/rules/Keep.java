@@ -59,6 +59,17 @@ public final class Keep {
         return (min == null || n >= min) && (max == null || n <= max);
     }
 
+    /**
+     * The significant digits of an integer in canonical form (added in review H-1b round 1, for {@code KEEP_INT ...
+     * sig5}): its digits from the first non-zero one to the last non-zero one; 0 for zero. Applications write wide
+     * numeric types (an angle in 60000ths of a degree, a length in EMU, a percentage in 1000ths) as a few digits
+     * followed by zeros; a value with six or more significant digits is one an author or a generator chose.
+     */
+    public static int significant(String v) {
+        String digits = v.replaceFirst("^[+-]", "").replaceFirst("^0+", "").replaceFirst("0+$", "");
+        return digits.length();
+    }
+
     /** The most items a kept list of integers holds (review M5-3-a F1); a longer list is scrambled. */
     static final int MAX_LIST = 64;
 
