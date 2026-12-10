@@ -733,6 +733,7 @@ public final class LayerWalker {
                     sink.legacy(f.charset());
                 }
                 DataUrls.cuts(f, sink);
+                DataUrls.differs(f, sink);
                 noContainerNext = !f.archive();
                 child(f.payload(), f.base64() ? LayerKind.BASE64 : LayerKind.PERCENT, encoded, f.base64(), next, origin);
                 noContainerNext = false;

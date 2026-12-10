@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 final class DataUrls {
     /** One {@code data:} URL found in a layer. */
     record Found(int bodyStart, int end, byte[] payload, boolean base64, boolean archive, Charset charset,
-                 boolean wide, boolean little, TreeSet<Integer> breaks) {
+                 boolean wide, boolean little, TreeSet<Integer> breaks, boolean[] visible) {
     }
 
     /**
@@ -201,6 +201,7 @@ final class DataUrls {
         byte[] body = raw.toByteArray();
         byte[] payload = body;
         TreeSet<Integer> breaks = new TreeSet<>();
+        boolean[] visible = null;
         if (base64) {
             StringBuilder b = new StringBuilder(body.length);
             boolean std = false;
@@ -226,6 +227,7 @@ final class DataUrls {
                 return null;
             }
             lines(d, comma + 1, bodyEnd, payload.length, breaks);
+            visible = visible(d, comma + 1, bodyEnd, payload.length);
         }
         Charset cs = null;
         boolean wide = false;
@@ -239,7 +241,7 @@ final class DataUrls {
                 cs = EncodingDetector.forLabel(label);
             }
         }
-        return new Found(comma + 1, bodyEnd, payload, base64, ARCHIVES.contains(essence), cs, wide, little, breaks);
+        return new Found(comma + 1, bodyEnd, payload, base64, ARCHIVES.contains(essence), cs, wide, little, breaks, visible);
     }
 
     /**
@@ -284,6 +286,56 @@ final class DataUrls {
     }
 
     /**
+     * Added in H-4a: the payload bytes (a flag per byte) that a base64 body writes in a run a leak checker reads as
+     * words: a maximal run of base64 characters written as they are ({@link KeptTokens#blobChar}, the run the gate's
+     * blanking looks at) that {@link Decoders#blob} would not blank. Character {@code c} of the joined body stands for
+     * bits {@code 6c} to {@code 6c+5} of the payload, so it touches bytes {@code 6c/8} to {@code (6c+5)/8}. Null when
+     * no run is read as words.
+     */
+    private static boolean[] visible(byte[] d, int from, int to, int length) {
+        boolean[] out = null;
+        long c = 0;
+        int k = from;
+        while (k < to) {
+            int x = d[k] & 0xFF;
+            if (KeptTokens.blobChar((char) x)) {
+                int j = k;
+                while (j < to && KeptTokens.blobChar((char) (d[j] & 0xFF))) {
+                    j++;
+                }
+                boolean words = !Decoders.blob(new String(d, k, j - k, StandardCharsets.ISO_8859_1));
+                long first = c;
+                for (int q = k; q < j; q++) {
+                    if (b64(d[q] & 0xFF)) {
+                        c++;
+                    }
+                }
+                if (words && c > first) {
+                    long lo = 6 * first / 8;
+                    long hi = Math.min((6 * (c - 1) + 5) / 8, length - 1L);
+                    for (long b = lo; b <= hi; b++) {
+                        if (out == null) {
+                            out = new boolean[length];
+                        }
+                        out[(int) b] = true;
+                    }
+                }
+                k = j;
+                continue;
+            }
+            if (x == '%' && k + 2 < to && hex(d[k + 1] & 0xFF) >= 0 && hex(d[k + 2] & 0xFF) >= 0) {
+                if (b64(hex(d[k + 1] & 0xFF) << 4 | hex(d[k + 2] & 0xFF))) {
+                    c++;
+                }
+                k += 3;
+                continue;
+            }
+            k++;
+        }
+        return out;
+    }
+
+    /**
      * Tells {@code sink} where each unit of the payload {@code f} is cut by a line break of its body. Only a payload
      * read in UTF-8 or a single-byte charset has its breaks at characters it can name; any other is skipped.
      */
@@ -291,33 +343,12 @@ final class DataUrls {
         if (f.breaks().isEmpty() || f.wide()) {
             return;
         }
-        byte[] p = f.payload();
-        Charset cs = f.charset() == null ? StandardCharsets.UTF_8 : f.charset();
-        boolean single = !cs.equals(StandardCharsets.UTF_8) && TextCodec.usable(cs) && cs.newEncoder().maxBytesPerChar() == 1;
-        String text;
-        int[] charAt = new int[p.length + 1];
-        java.util.Arrays.fill(charAt, -1);
-        if (single) {
-            text = new String(p, cs);
-            if (text.length() != p.length) {
-                return;
-            }
-            for (int i = 0; i <= p.length; i++) {
-                charAt[i] = i;
-            }
-        } else if (cs.equals(StandardCharsets.UTF_8) && Bytes.strictUtf8(p, 0, p.length)) {
-            text = new String(p, StandardCharsets.UTF_8);
-            int b = 0;
-            for (int i = 0; i < text.length(); ) {
-                int cp = text.codePointAt(i);
-                charAt[b] = i;
-                b += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
-                i += Character.charCount(cp);
-            }
-            charAt[p.length] = text.length();
-        } else {
+        View v = view(f);
+        if (v == null) {
             return;
         }
+        String text = v.text();
+        int[] charAt = v.charAt();
         List<Integer> at = new ArrayList<>();
         for (int b : f.breaks()) {
             if (charAt[b] >= 0) {
@@ -336,6 +367,96 @@ final class DataUrls {
                 sink.cut(text.substring(start, end), text.codePointCount(start, at.get(q)));
             }
         });
+    }
+
+    /**
+     * Added in H-4a: tells {@code sink} which characters of the units of the payload {@code f} would be written back
+     * as the same base64 characters if the scramble left them as they are: those whose bytes lie in a run of the
+     * body that a leak checker reads as words ({@link #visible}). Where a character and the bytes around it are
+     * unchanged, the three-byte groups they make encode to the very characters of the input, and a word those
+     * characters spell (the {@code NiJ} of {@code 6"}}) is an input word in the output. A character that changes
+     * cannot leave its group unchanged, so the scramble keeps each of these characters different from the input's
+     * ({@code ScrambleEngine#differs}). Read like {@link #cuts}: only a payload in UTF-8 or a single-byte charset.
+     */
+    static void differs(Found f, LayerSink sink) {
+        if (f.visible() == null || f.wide()) {
+            return;
+        }
+        View v = view(f);
+        if (v == null) {
+            return;
+        }
+        String text = v.text();
+        boolean[] seen = f.visible();
+        int[] from = v.from();
+        int[] to = v.to();
+        Units.scan(text, (start, end, kind) -> {
+            String unit = null;
+            int q = 0;
+            for (int i = start; i < end; ) {
+                int cp = text.codePointAt(i);
+                boolean hit = false;
+                for (int b = from[i]; b < to[i] && b < seen.length; b++) {
+                    hit |= seen[b];
+                }
+                if (hit) {
+                    sink.differ(unit == null ? (unit = text.substring(start, end)) : unit, q);
+                }
+                q++;
+                i += Character.charCount(cp);
+            }
+        });
+    }
+
+    /** A payload read as text: the text, the char index of every byte offset (-1 inside a character), the bytes of every char. */
+    private record View(String text, int[] charAt, int[] from, int[] to) {
+    }
+
+    /** The payload of {@code f} as text when it is UTF-8 or a single-byte charset; null otherwise. */
+    private static View view(Found f) {
+        byte[] p = f.payload();
+        Charset cs = f.charset() == null ? StandardCharsets.UTF_8 : f.charset();
+        boolean single = !cs.equals(StandardCharsets.UTF_8) && TextCodec.usable(cs) && cs.newEncoder().maxBytesPerChar() == 1;
+        String text;
+        int[] charAt = new int[p.length + 1];
+        java.util.Arrays.fill(charAt, -1);
+        int[] from;
+        int[] to;
+        if (single) {
+            text = new String(p, cs);
+            if (text.length() != p.length) {
+                return null;
+            }
+            from = new int[p.length];
+            to = new int[p.length];
+            for (int i = 0; i <= p.length; i++) {
+                charAt[i] = i;
+                if (i < p.length) {
+                    from[i] = i;
+                    to[i] = i + 1;
+                }
+            }
+        } else if (cs.equals(StandardCharsets.UTF_8) && Bytes.strictUtf8(p, 0, p.length)) {
+            text = new String(p, StandardCharsets.UTF_8);
+            from = new int[text.length()];
+            to = new int[text.length()];
+            int b = 0;
+            for (int i = 0; i < text.length(); ) {
+                int cp = text.codePointAt(i);
+                charAt[b] = i;
+                int n = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+                for (int k = 0; k < Character.charCount(cp); k++) {
+                    from[i + k] = b;
+                    to[i + k] = b + n;
+                }
+                b += n;
+                i += Character.charCount(cp);
+            }
+            charAt[p.length] = text.length();
+        } else {
+            return null;
+        }
+        return new View(text, charAt, from, to);
     }
 
     /** The payload as UTF-8 when it is text in another charset the run knows (a legacy one, or UTF-16); else null. */

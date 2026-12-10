@@ -52,6 +52,21 @@ http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes
 http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes
 http://schemas.openxmlformats.org/schemaLibrary/2006/main
 
+# ISO/IEC 29500-1:2016 strict namespaces of a workbook (work item H-3c): the left column of strict-namespaces.txt.
+# docsan.xml.Namespaces reads them as the transitional namespace on the same line.
+http://purl.oclc.org/ooxml/spreadsheetml/main
+http://purl.oclc.org/ooxml/officeDocument/relationships
+http://purl.oclc.org/ooxml/drawingml/main
+http://purl.oclc.org/ooxml/drawingml/chart
+http://purl.oclc.org/ooxml/drawingml/chartDrawing
+http://purl.oclc.org/ooxml/drawingml/diagram
+http://purl.oclc.org/ooxml/drawingml/lockedCanvas
+http://purl.oclc.org/ooxml/drawingml/picture
+http://purl.oclc.org/ooxml/drawingml/spreadsheetDrawing
+http://purl.oclc.org/ooxml/officeDocument/extendedProperties
+http://purl.oclc.org/ooxml/officeDocument/customProperties
+http://purl.oclc.org/ooxml/officeDocument/docPropsVTypes
+
 # ECMA-376 Part 4 (transitional migration features): VML and the Office VML extensions.
 urn:schemas-microsoft-com:vml
 urn:schemas-microsoft-com:office:office
@@ -152,6 +167,9 @@ http://schemas.microsoft.com/office/2019/extlst
 http://schemas.microsoft.com/office/mac/office/2008/main
 urn:schemas-microsoft-com:mac:vml
 http://schemas.libreoffice.org/
+# Office for Mac's Excel namespace (work item H-3a; manager decision, owner approved 2026-12-10): in no published
+# specification, observed in Excel-written workbooks. Only the two elements sml.rules admits have rules.
+http://schemas.microsoft.com/office/mac/excel/2008/main
 # [OBS] PowerPoint 2007 to 365 (work item H-1a): the ActiveX activation namespace the root of every VML drawing part
 # of a presentation declares, unused. Declared only; its names have no rules.
 urn:schemas-microsoft-com:office:activation

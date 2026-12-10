@@ -24,6 +24,12 @@ import java.util.TreeSet;
  */
 public final class Namespaces {
     private static final Set<String> KNOWN = load();
+    /** Strict namespace URI to the transitional one of the same schema (H-3c, {@code strict-namespaces.txt}). */
+    private static final Map<String, String> STRICT = loadStrict();
+    private static final Set<String> TRANSITIONAL = Set.copyOf(STRICT.values());
+
+    /** Whether the part being scanned is a strict part (H-3c): its root declares a namespace of {@link #STRICT}. */
+    private boolean strict;
 
     private final Map<String, ArrayDeque<String>> bindings = new HashMap<>();
     private final ArrayDeque<List<String>> frames = new ArrayDeque<>();
@@ -46,7 +52,45 @@ public final class Namespaces {
         if (d == null || d.isEmpty()) {
             return prefix.isEmpty() ? "" : null;
         }
-        return d.peek();
+        String uri = d.peek();
+        return strict ? STRICT.getOrDefault(uri, uri) : uri;
+    }
+
+    /**
+     * Whether this part is a strict part (H-3c, ISO/IEC 29500 Strict): its root element declared a namespace of
+     * {@code strict-namespaces.txt}'s first column. Then {@link #uri} (and so every expanded name a visitor sees)
+     * gives the transitional namespace of the same schema, while declarations and prefixes stay as written.
+     */
+    public boolean strict() {
+        return strict;
+    }
+
+    /**
+     * Whether declaring {@code uri} here mixes the conformance classes: a transitional namespace of the table in a
+     * strict part, or a strict one in any other part. Such a part is refused by the rule driver.
+     */
+    public boolean crosses(String uri) {
+        return strict ? TRANSITIONAL.contains(uri) : STRICT.containsKey(uri);
+    }
+
+    /** Whether {@code uri} is a strict namespace the table maps. */
+    public static boolean isStrict(String uri) {
+        return STRICT.containsKey(uri);
+    }
+
+    /** The strict namespace URIs of the table, for tests. */
+    public static Map<String, String> strictTable() {
+        return STRICT;
+    }
+
+    /** Called by the scanner once the root's declarations are in: the part is strict when one is a strict URI. */
+    void decideStrict() {
+        for (String p : frames.peek()) {
+            if (STRICT.containsKey(bindings.get(p).peek())) {
+                strict = true;
+                return;
+            }
+        }
     }
 
     /** Whether {@code uri} is one the format specifications define (PLAN.md 3i); anything else is content. */
@@ -73,6 +117,29 @@ public final class Namespaces {
         for (String p : frames.pop()) {
             bindings.get(p).pop();
         }
+    }
+
+    private static Map<String, String> loadStrict() {
+        Map<String, String> out = new java.util.TreeMap<>();
+        try (InputStream in = Namespaces.class.getResourceAsStream("/docsan/xml/strict-namespaces.txt")) {
+            if (in == null) {
+                throw new IllegalStateException("strict-namespaces.txt missing");
+            }
+            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            for (String line; (line = r.readLine()) != null; ) {
+                String s = line.strip();
+                if (s.isEmpty() || s.startsWith("#")) {
+                    continue;
+                }
+                String[] w = s.split("[ \t]+");
+                if (w.length != 2 || out.put(w[0], w[1]) != null) {
+                    throw new IllegalStateException("strict-namespaces.txt: two URIs per line, each strict URI once");
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return Map.copyOf(out);
     }
 
     private static Set<String> load() {

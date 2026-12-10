@@ -60,6 +60,19 @@ http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes vt
 http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes s
 http://schemas.openxmlformats.org/schemaLibrary/2006/main sl
 
+# H-3c: the strict forms of the namespaces above, with the prefixes of their transitional forms (a part that lists
+# none, such as the extended properties, uses the default namespace).
+http://purl.oclc.org/ooxml/spreadsheetml/main x
+http://purl.oclc.org/ooxml/officeDocument/relationships r
+http://purl.oclc.org/ooxml/drawingml/main a
+http://purl.oclc.org/ooxml/drawingml/chart c
+http://purl.oclc.org/ooxml/drawingml/chartDrawing cdr
+http://purl.oclc.org/ooxml/drawingml/diagram dgm
+http://purl.oclc.org/ooxml/drawingml/lockedCanvas lc
+http://purl.oclc.org/ooxml/drawingml/picture pic
+http://purl.oclc.org/ooxml/drawingml/spreadsheetDrawing xdr
+http://purl.oclc.org/ooxml/officeDocument/docPropsVTypes vt
+
 urn:schemas-microsoft-com:vml v
 urn:schemas-microsoft-com:office:office o
 urn:schemas-microsoft-com:office:word w10
@@ -149,6 +162,7 @@ http://schemas.microsoft.com/office/2019/extlst oel
 http://schemas.microsoft.com/office/mac/office/2008/main mo
 urn:schemas-microsoft-com:mac:vml mv
 http://schemas.libreoffice.org/ loext
+http://schemas.microsoft.com/office/mac/excel/2008/main mx
 # [OBS] PowerPoint 2007 to 365 (work item H-1a): the root of every VML drawing part of a presentation (the frames
 # of OLE objects and controls) declares these two, unused; no element or attribute of either namespace is admitted.
 # ECMA-376 Part 4's schema files bind the PowerPoint VML namespace to pvml (above); PowerPoint writes p.

@@ -291,6 +291,10 @@ vocab sml.ext-uri {79F54976-1DA5-4618-B147-4CDE4B953A38} {140A7094-0E35-4892-843
 # H-1c round 1, the URI the application reads by); the pivot table's {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} x14:pivotTableDefinition and
 # {747A6164-185A-40DC-8AA5-F01512510D54} xpdl:pivotTableDefinition16 (2.2.4.5).
 vocab sml.ext-uri {78C0D931-6437-407D-A8EE-F0AAD7539E65} {CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF} {05C60535-1F16-4FD2-B633-F4F36F0B64E0} {B025F937-C7B1-47D3-B67F-A62EFF666E3E} {504A1906-F514-4F6F-8877-14C23A59335A} {504A1905-F514-4F6F-8877-14C23A59335A} {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} {747A6164-185A-40DC-8AA5-F01512510D54}
+# Work item H-3a: the extension URIs Excel for Mac writes for the two mx elements admitted below (evidence: Excel-written
+# files, not a specification): the mx namespace URI for both, {7523E5D3-25F3-A5E0-1632-64F254C22452} for mx:ArchID,
+# {64002731-A6B0-56B0-2670-7721B7C09600} for mx:PLV. SmlVisitor admits each element only under its own.
+vocab sml.ext-uri http://schemas.microsoft.com/office/mac/excel/2008/main {7523E5D3-25F3-A5E0-1632-64F254C22452} {64002731-A6B0-56B0-2670-7721B7C09600}
 
 # ---- elements --------------------------------------------------------------------------------------------------------
 
@@ -3096,7 +3100,7 @@ attr x:xmlPr xmlDataType XPATH xsd-type   # x:ST_XmlDataType: a built-in datatyp
 # for LibreOffice's calculation settings, the LibreOffice source that writes them (below). Each extension element is
 # admitted only under the x:ext (or mc:Choice, or x:workbook) where the specification puts it; every other x14, x15,
 # xr or LibreOffice name (conditional formatting, data validation and sparkline extensions, the data model, pivot
-# extensions, ...) and Office for Mac's mx namespace (not published) are still refused (exit 6).
+# extensions, ...) are still refused (exit 6); Office for Mac's two mx elements are admitted in H-3a, below.
 #
 # Kinds, as H-1a. Revision GUIDs (the uid attributes, uidLastSave: s:ST_Guid) are IDENT guid: regenerated, the same
 # original to the same output in every part of the run. Flags are KEEP_BOOL. Numbers whose schema type is wider than
@@ -3118,6 +3122,7 @@ ns xr9 http://schemas.microsoft.com/office/spreadsheetml/2016/revision9
 ns xr10 http://schemas.microsoft.com/office/spreadsheetml/2016/revision10
 ns xcalcf http://schemas.microsoft.com/office/spreadsheetml/2018/calcfeatures
 ns loext http://schemas.libreoffice.org/
+ns mx http://schemas.microsoft.com/office/mac/excel/2008/main
 ns mc http://schemas.openxmlformats.org/markup-compatibility/2006
 
 # x:ext/@uri: the URIs of the workbook extensions admitted here are on sml.ext-uri above (work item H-1c).
@@ -3181,6 +3186,23 @@ attr xcalcf:calcFeatures/xcalcf:feature name KEEP_ENUM sml.xcalcf.feature   # xs
 # XclExpExtCalcPr::SaveXml, commit c2e48be7 for tdf#92256): one element, one attribute from a closed list.
 element x:ext/loext:extCalcPr
 attr x:ext/loext:extCalcPr stringRefSyntax KEEP_ENUM sml.loext.string-ref-syntax   # a closed list of four words (LibreOffice source)
+
+# Office for Mac's mx namespace (work item H-3a; manager decision, owner approved 2026-12-10). NOT in any published
+# Microsoft specification ([MS-XLSX] does not list it): the evidence is Excel-written files only (Apache POI's test
+# corpus: Excel for Mac workbooks, 30 of them), as for LibreOffice's loext:extCalcPr above. Exactly two elements,
+# both empty, each inside an x:ext of the extension list of its part, and only under the x:ext/@uri Excel writes for
+# it (the namespace URI itself, or one GUID; docsan.ooxml.sml.SmlVisitor checks the uri and the full path from the
+# part's root: x:workbook/x:extLst/x:ext for ArchID, x:worksheet/x:extLst/x:ext for PLV). Every other mx name,
+# attribute or ext uri stays exit 6 (default deny). Values are small integers Excel writes (ArchID Flags 2; PLV Mode,
+# OnePage 0 or 1, WScale 0), bounded more widely than seen and no further: a number outside the bound is scrambled, so
+# no author number longer than the bound survives.
+element x:ext/mx:ArchID
+attr x:ext/mx:ArchID Flags KEEP_INT 0..9   # observed: 2 (the application architecture flags); one digit
+# mx:PLV: Excel for Mac's page layout view settings, empty, in a worksheet's extension list (Excel-written files)
+element x:ext/mx:PLV
+attr x:ext/mx:PLV Mode KEEP_INT 0..9   # observed: 0 or 1 (page layout view mode); one digit
+attr x:ext/mx:PLV OnePage KEEP_INT 0..9   # observed: 0 or 1 (fit to one page); one digit
+attr x:ext/mx:PLV WScale KEEP_INT 0..400   # observed: 0 (page layout view zoom, a percentage); at most three digits
 
 # ---- Excel 2010 worksheet, table and pivot table extensions (work item H-1c) ----------------------------------------
 # From [MS-XLSX] (fetched 2026-12-09): the extensions by part 2.2.4.5 (Pivot Table), 2.2.4.10 (Table Definition),

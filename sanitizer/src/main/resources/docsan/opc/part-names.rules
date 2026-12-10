@@ -8,6 +8,9 @@
 #                              relationships/<type>' (transitional) and 'http://purl.oclc.org/ooxml/officeDocument/
 #                              relationships/<type>' (strict), with the conventional file stems of the parts they
 #                              point at.
+#   transitional <name> <stem> ... / strict <name> <stem> ...
+#                              One relationship type under only one of the two bases above, for the two names the
+#                              strict form spells differently (H-3c: extendedProperties, customProperties).
 #   type <URI> <stem> ...      The same for a relationship type given in full.
 #
 # The relationship types listed here are the only ones a package may use: each is written to the output as it is,
@@ -41,8 +44,12 @@ type http://schemas.openxmlformats.org/package/2006/relationships/digital-signat
 
 # [P1] 15: shared parts.
 office officeDocument document workbook presentation
-office extended-properties app
-office custom-properties custom
+# ISO/IEC 29500-1:2016 (strict) 15.2.4 and 15.2.5 write these two relationship types without the hyphen
+# (transitional: ECMA-376 Part 1, 15.2.4, 15.2.5, 'extended-properties', 'custom-properties').
+transitional extended-properties app
+strict extendedProperties app
+transitional custom-properties custom
+strict customProperties custom
 office customXml item#
 office customXmlProps itemProps#
 office theme theme#

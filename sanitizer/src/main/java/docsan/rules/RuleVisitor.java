@@ -79,6 +79,8 @@ public class RuleVisitor implements XmlVisitor {
     static final int INSTRUCTION = 4;
     static final int PREFIX = 5;
     static final int LIST_ENTRY = 6;
+    /** A namespace declaration that mixes strict and transitional markup in one part (H-3c). */
+    static final int NAMESPACE = 7;
 
     /**
      * Markup words every rewritten part may hold outside the values: the XML declaration's words (XML 1.0, 2.8; the
@@ -163,6 +165,9 @@ public class RuleVisitor implements XmlVisitor {
             if (a.declaration() && !Prefixes.acceptable(a.rawName().equals("xmlns") ? "" : a.name().getLocalPart(),
                     a.value())) {
                 throw foreign(PREFIX);
+            }
+            if (a.declaration() && path.namespaces().crosses(a.value())) {
+                throw foreign(NAMESPACE);   // H-3c: strict and transitional namespaces are not mixed in one part
             }
         }
         if (!knows(e, path)) {

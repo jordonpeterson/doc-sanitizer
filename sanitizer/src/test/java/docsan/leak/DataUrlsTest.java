@@ -165,4 +165,42 @@ public class DataUrlsTest {
         OriginalTokens u = collect(page("data:text/plain;base64," + txt));
         Check.isTrue(u.contains("quillborne"), "a text payload is read");
     }
+
+    /**
+     * H-4a: the characters of a payload that a short (readable) base64 run stands for are reported as positions that
+     * must change; a run a leak checker blanks reports none.
+     */
+    @Test
+    public void aReadableBase64RunReportsTheCharactersItStandsFor() throws Exception {
+        String json = "{\"owner\":\"Zorbwick46\"}";
+        String b64 = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+        Check.isTrue(b64.length() < 40, "a short run");
+        OriginalTokens t = collect(page("data:application/json;base64," + b64));
+        java.util.Map<String, int[]> d = t.differs();
+        Check.isTrue(d.containsKey("owner") && d.containsKey("Zorbwick") && d.containsKey("46"), "units " + d.keySet());
+        Check.eq(List.of(0, 1, 2, 3, 4), java.util.stream.IntStream.of(d.get("owner")).boxed().toList(), "every position");
+        Check.eq(List.of(0, 1), java.util.stream.IntStream.of(d.get("46")).boxed().toList(), "the digits");
+        // A long, mixed run is blanked by a leak checker; its characters are not words there.
+        StringBuilder big = new StringBuilder("{\"owner\":\"");
+        for (int i = 0; i < 40; i++) {
+            big.append("Zorbwick").append(i).append(' ');
+        }
+        String longB64 = Base64.getEncoder().encodeToString((big + "\"}").getBytes(StandardCharsets.UTF_8));
+        Check.isTrue(Decoders.blob(longB64), "a blanked run");
+        Check.eq(java.util.Map.of(), collect(page("data:application/json;base64," + longB64)).differs(), "nothing to keep apart");
+        // Percent text has no base64 run at all.
+        Check.eq(java.util.Map.of(), collect(page("data:application/json," + json.replace("\"", "%22"))).differs(), "percent form");
+    }
+
+    @Test
+    public void onlyTheBytesOfAReadableRunAreReported() throws Exception {
+        // Two lines of a wrapped body: the first is a long mixed run (blanked), the second a short one (read as words).
+        String text = "Abcdefghij Klmnopqrst Uvwxyzabcd Efghijklmn 1234 Opqrstuvwx Yzabcdefgh";
+        String b64 = Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+        String url = "data:text/plain;base64," + b64.substring(0, 60) + "\n" + b64.substring(60);
+        Check.isTrue(Decoders.blob(b64.substring(0, 60)) && !Decoders.blob(b64.substring(60)), "a blanked head, a readable tail");
+        java.util.Map<String, int[]> d = collect(page(url)).differs();
+        Check.isTrue(d.containsKey("Yzabcdefgh") && d.containsKey("Opqrstuvwx"), "the tail is reported: " + d.keySet());
+        Check.isFalse(d.containsKey("Abcdefghij"), "the head is not");
+    }
 }
