@@ -53,6 +53,19 @@ class SmlVisitor extends RuleVisitor {
      */
     private static final Map<QName, List<List<QName>>> EXTENSION_HOMES = homes();
 
+    /**
+     * Work item H-3a (manager decision, owner approved 2026-12-10): Office for Mac's {@code mx} namespace, observed in
+     * Excel-written files and in no published specification. The two elements admitted and the only {@code x:ext/@uri}
+     * values each is admitted under: the namespace URI itself or the one GUID Excel writes for it.
+     */
+    private static final String MX = "http://schemas.microsoft.com/office/mac/excel/2008/main";
+    private static final Map<QName, java.util.Set<String>> MX_URIS = Map.of(
+            new QName(MX, "ArchID"), java.util.Set.of(MX, "{7523E5D3-25F3-A5E0-1632-64F254C22452}"),
+            new QName(MX, "PLV"), java.util.Set.of(MX, "{64002731-A6B0-56B0-2670-7721B7C09600}"));
+    private static final QName EXT = new QName(WorkbookIndex.X, "ext");
+    /** The {@code uri} of the last {@code x:ext} started at each depth: the parent of an element one level deeper. */
+    private final java.util.ArrayList<String> extUris = new java.util.ArrayList<>();
+
     private static Map<QName, List<List<QName>>> homes() {
         String x = WorkbookIndex.X;
         String ms = "http://schemas.microsoft.com/office/spreadsheetml/";
@@ -75,6 +88,8 @@ class SmlVisitor extends RuleVisitor {
         m.put(new QName(ms + "2010/11/main", "workbookPr"), List.of(workbookExt));
         m.put(new QName(ms + "2018/calcfeatures", "calcFeatures"), List.of(workbookExt));
         m.put(new QName("http://schemas.libreoffice.org/", "extCalcPr"), List.of(workbookExt));
+        m.put(new QName(MX, "ArchID"), List.of(workbookExt));   // H-3a
+        m.put(new QName(MX, "PLV"), List.of(sheetExt));   // H-3a
         m.put(new QName(x14, "conditionalFormattings"), List.of(sheetExt));
         m.put(new QName(x14, "dataValidations"), List.of(sheetExt));
         m.put(new QName(x14, "sparklineGroups"), List.of(sheetExt));
@@ -202,6 +217,26 @@ class SmlVisitor extends RuleVisitor {
         if (homes != null) {
             List<QName> at = path.snapshot();
             if (!homes.contains(at.subList(0, at.size() - 1))) {
+                throw misplaced();
+            }
+        }
+        if (e.name().equals(EXT)) {
+            int depth = path.snapshot().size();
+            while (extUris.size() <= depth) {
+                extUris.add(null);
+            }
+            String uri = null;
+            for (XmlToken.Attr a : e.attributes()) {
+                if (a.name().getNamespaceURI().isEmpty() && a.name().getLocalPart().equals("uri")) {
+                    uri = a.value();
+                }
+            }
+            extUris.set(depth, uri);
+        }
+        java.util.Set<String> uris = MX_URIS.get(e.name());
+        if (uris != null) {
+            int parent = path.snapshot().size() - 1;
+            if (parent >= extUris.size() || extUris.get(parent) == null || !uris.contains(extUris.get(parent))) {
                 throw misplaced();
             }
         }
