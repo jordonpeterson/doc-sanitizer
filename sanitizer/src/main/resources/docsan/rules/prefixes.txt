@@ -162,6 +162,7 @@ http://schemas.microsoft.com/office/2019/extlst oel
 http://schemas.microsoft.com/office/mac/office/2008/main mo
 urn:schemas-microsoft-com:mac:vml mv
 http://schemas.libreoffice.org/ loext
+http://schemas.microsoft.com/office/mac/excel/2008/main mx
 # [OBS] PowerPoint 2007 to 365 (work item H-1a): the root of every VML drawing part of a presentation (the frames
 # of OLE objects and controls) declares these two, unused; no element or attribute of either namespace is admitted.
 # ECMA-376 Part 4's schema files bind the PowerPoint VML namespace to pvml (above); PowerPoint writes p.
