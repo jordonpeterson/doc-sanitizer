@@ -38,7 +38,9 @@ import java.util.regex.Pattern;
  *       {@code IDENT uint32} (added in M5-2): a leading {@code +} is dropped first, so {@code +N} maps as N.
  *       {@code IDENT uint32 MIN..MAX} (added in review H-1a): the number (leading {@code +} and zeros dropped) is kept
  *       within the range and regenerated as {@code uint32} otherwise.
- *       {@code IDENT model} (added in M5-3): a GUID as {@code guid}, a signed 32-bit integer as {@code int32}.</li>
+ *       {@code IDENT model} (added in M5-3): a GUID as {@code guid}, a signed 32-bit integer as {@code int32}.
+ *       {@code IDENT sddl} (added in H-2): a security descriptor rewritten token by token
+ *       ({@link docsan.scramble.Sddl}), scrambled as text outside its grammar.</li>
  *   <li>{@code URL}: an absolute reference (scheme, UNC, drive path, protocol-relative) goes to the placeholder
  *       host; a relative one stays relative with every name scrambled ({@link UrlRewriter}). {@code URL ppaction}
  *       (added in M5-2): a PresentationML hyperlink action ({@link PpAction}).</li>
@@ -114,7 +116,22 @@ public final class ValueRewriter {
 
     /** The rewriter of the document {@code plan} describes: one per package, shared by its part handlers. */
     public static ValueRewriter of(HandlerContext ctx, PackagePlan plan) {
-        return plan.shared(ValueRewriter.class, () -> new ValueRewriter(ctx.engine(), ctx.kept()));
+        ValueRewriter v = plan.shared(ValueRewriter.class, () -> new ValueRewriter(ctx.engine(), ctx.kept()));
+        v.budget = ctx.budget();
+        return v;
+    }
+
+    /** The run's budget (added in H-2: {@link Protection} ticks it while hashing); null for a bare rewriter. */
+    private docsan.core.Budget budget;
+
+    /** The run's budget, or null when this rewriter was made without a context (tests). */
+    public docsan.core.Budget budget() {
+        return budget;
+    }
+
+    /** The kept tokens this rewriter records into (added in H-2). */
+    public KeptTokens kept() {
+        return kept;
     }
 
     /**
@@ -227,6 +244,11 @@ public final class ValueRewriter {
             return v >= rule.min() && v <= rule.max() ? kept(true, n, Kind.IDENT)
                     : engine.ident(Idents.Shape.UINT32, n);
         }
+        if (rule.shape() == Idents.Shape.SDDL) {
+            // H-2: a security descriptor, token by token (docsan.scramble.Sddl); outside its grammar, text
+            String r = docsan.scramble.Sddl.rewrite(value, engine, v -> kept.keep(v, Kind.IDENT.name()));
+            return r == null ? engine.text(value) : r;
+        }
         if (rule.shape() == Idents.Shape.INT32 && LONG_INTEGER.matcher(value).matches()
                 && !Idents.form(Idents.Shape.INT32, value) && !listed(rule, value)) {
             return wideInt32(value);
@@ -315,7 +337,7 @@ public final class ValueRewriter {
             case GUID -> GUID.matcher(v).matches();
             case DECIMAL -> DECIMAL.matcher(v).matches();
             case ALNUM -> true;
-            case HEX31, INT32, UINT32, MODEL -> Idents.form(shape, v);
+            case HEX31, INT32, UINT32, MODEL, SDDL -> Idents.form(shape, v);
         };
     }
 

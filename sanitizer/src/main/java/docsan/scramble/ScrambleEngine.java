@@ -159,6 +159,34 @@ public final class ScrambleEngine {
     }
 
     /**
+     * Added in H-2: whether a value the tool generates itself (a password verifier's salt or hash, in base64) holds
+     * no checkable input token and no deny-list entry, so it may be written as it is.
+     */
+    public boolean tokenFree(CharSequence value) {
+        return !avoid.hitBy(value) && !lists.denied(value);
+    }
+
+    private static final byte DOMAIN_BYTES = 0x0A;
+
+    /**
+     * Added in H-2: {@code n} bytes keyed by the run and {@code label}: {@code HMAC(key, 0x0A ‖ label ‖ 0x00 ‖ attempt
+     * ‖ counter)} block by block. The same label and attempt give the same bytes for the whole run (O1); another
+     * run key gives others (O2). For bytes the format needs fresh (a password verifier's salt), never for text.
+     */
+    public byte[] keyedBytes(byte[] label, int attempt, int n) {
+        byte[] out = new byte[n];
+        Stream s = new Stream(new byte[] {DOMAIN_BYTES}, label, attempt);
+        for (int i = 0; i < n; i += 2) {
+            int v = s.getAsInt();
+            out[i] = (byte) (v >>> 8);
+            if (i + 1 < n) {
+                out[i + 1] = (byte) v;
+            }
+        }
+        return out;
+    }
+
+    /**
      * Outputs that hold an input token or a deny-list entry because no draw avoided it (PLAN.md risk R7). The
      * self-check fails such a run with exit 7; this count is for logs and tests (the report has no field for it).
      */

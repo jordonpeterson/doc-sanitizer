@@ -40,7 +40,8 @@ format 1
 #   s:ST_Lang                                         KEEP_LANG
 #   r:ST_RelationshipId                               KEEP_REF rel (mapped through the package plan's new ids)
 #   s:ST_Guid                                         IDENT guid; s:ST_Panose IDENT hex
-#   xsd:base64Binary                                  BASE64 (not built: exit 70)
+#   xsd:base64Binary                                  BASE64 (not built: exit 70); BASE64 verifier: a password
+#                                                     verifier's hash or salt (docsan.rules.Protection, H-2)
 #   s:ST_String, s:ST_Xstring, s:ST_XmlName and other strings
 #                                                     TEXT, unless the clause gives the value a meaning: authors
 #                                                     (NAME author), bookmark, move, document-variable and
@@ -147,6 +148,9 @@ vocab wml.s.ST_CryptProv rsaAES rsaFull custom
 vocab wml.s.ST_AlgClass hash custom
 # s:ST_AlgType
 vocab wml.s.ST_AlgType typeAny custom
+# the hash algorithms a password hash may name (ECMA-376 Part 1, 17.15.1.29 documentProtection, 17.15.1.93
+# writeProtection: algorithmName, the names those clauses reserve; work item H-2); any other value is scrambled as text
+vocab wml.hash-algorithm MD2 MD4 MD5 RIPEMD-128 RIPEMD-160 SHA-1 SHA-256 SHA-384 SHA-512 WHIRLPOOL
 # w:ST_CombineBrackets
 vocab wml.w.ST_CombineBrackets none round square angle curly
 # w:ST_TextEffect
@@ -1131,22 +1135,22 @@ element w:documentProtection
 attr w:documentProtection w:edit KEEP_ENUM wml.w.ST_DocProtect   # w:ST_DocProtect
 attr w:documentProtection w:formatting KEEP_BOOL   # s:ST_OnOff
 attr w:documentProtection w:enforcement KEEP_BOOL   # s:ST_OnOff
-attr w:documentProtection w:algorithmName TEXT   # s:ST_String
-attr w:documentProtection w:hashValue BASE64   # xsd:base64Binary
-attr w:documentProtection w:saltValue BASE64   # xsd:base64Binary
-attr w:documentProtection w:spinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber
+attr w:documentProtection w:algorithmName KEEP_ENUM wml.hash-algorithm   # s:ST_String: the hash algorithm of the password (the names listed above; H-2)
+attr w:documentProtection w:hashValue BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
+attr w:documentProtection w:saltValue BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
+attr w:documentProtection w:spinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber: written by docsan.rules.Protection (at most 100000)
 attr w:documentProtection w:cryptProviderType KEEP_ENUM wml.s.ST_CryptProv   # s:ST_CryptProv
 attr w:documentProtection w:cryptAlgorithmClass KEEP_ENUM wml.s.ST_AlgClass   # s:ST_AlgClass
 attr w:documentProtection w:cryptAlgorithmType KEEP_ENUM wml.s.ST_AlgType   # s:ST_AlgType
-attr w:documentProtection w:cryptAlgorithmSid KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber
-attr w:documentProtection w:cryptSpinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber
+attr w:documentProtection w:cryptAlgorithmSid KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber: written by docsan.rules.Protection (one of the ids it computes; review H-2 finding 1)
+attr w:documentProtection w:cryptSpinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber: written by docsan.rules.Protection (at most 100000)
 attr w:documentProtection w:cryptProvider TEXT   # s:ST_String
-attr w:documentProtection w:algIdExt IDENT hex   # w:ST_LongHexNumber
+attr w:documentProtection w:algIdExt IDENT hex   # w:ST_LongHexNumber: a CryptoAPI algorithm id; zero (none) is kept by docsan.rules.Protection, any other is regenerated and the verifier drawn at random (H-2)
 attr w:documentProtection w:algIdExtSource TEXT   # s:ST_String
 attr w:documentProtection w:cryptProviderTypeExt IDENT hex   # w:ST_LongHexNumber
 attr w:documentProtection w:cryptProviderTypeExtSource TEXT   # s:ST_String
-attr w:documentProtection w:hash BASE64   # xsd:base64Binary
-attr w:documentProtection w:salt BASE64   # xsd:base64Binary
+attr w:documentProtection w:hash BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
+attr w:documentProtection w:salt BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
 
 # w:documentType: w:CT_DocType
 element w:documentType
@@ -3145,22 +3149,22 @@ attr w:wrapTrailSpaces w:val KEEP_BOOL   # s:ST_OnOff
 # w:writeProtection: w:CT_WriteProtection
 element w:writeProtection
 attr w:writeProtection w:recommended KEEP_BOOL   # s:ST_OnOff
-attr w:writeProtection w:algorithmName TEXT   # s:ST_String
-attr w:writeProtection w:hashValue BASE64   # xsd:base64Binary
-attr w:writeProtection w:saltValue BASE64   # xsd:base64Binary
-attr w:writeProtection w:spinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber
+attr w:writeProtection w:algorithmName KEEP_ENUM wml.hash-algorithm   # s:ST_String: the hash algorithm of the password (the names listed above; H-2)
+attr w:writeProtection w:hashValue BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
+attr w:writeProtection w:saltValue BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
+attr w:writeProtection w:spinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber: written by docsan.rules.Protection (at most 100000)
 attr w:writeProtection w:cryptProviderType KEEP_ENUM wml.s.ST_CryptProv   # s:ST_CryptProv
 attr w:writeProtection w:cryptAlgorithmClass KEEP_ENUM wml.s.ST_AlgClass   # s:ST_AlgClass
 attr w:writeProtection w:cryptAlgorithmType KEEP_ENUM wml.s.ST_AlgType   # s:ST_AlgType
-attr w:writeProtection w:cryptAlgorithmSid KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber
-attr w:writeProtection w:cryptSpinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber
+attr w:writeProtection w:cryptAlgorithmSid KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber: written by docsan.rules.Protection (one of the ids it computes; review H-2 finding 1)
+attr w:writeProtection w:cryptSpinCount KEEP_INT -2147483648..2147483647   # w:ST_DecimalNumber: written by docsan.rules.Protection (at most 100000)
 attr w:writeProtection w:cryptProvider TEXT   # s:ST_String
-attr w:writeProtection w:algIdExt IDENT hex   # w:ST_LongHexNumber
+attr w:writeProtection w:algIdExt IDENT hex   # w:ST_LongHexNumber: a CryptoAPI algorithm id; zero (none) is kept by docsan.rules.Protection, any other is regenerated and the verifier drawn at random (H-2)
 attr w:writeProtection w:algIdExtSource TEXT   # s:ST_String
 attr w:writeProtection w:cryptProviderTypeExt IDENT hex   # w:ST_LongHexNumber
 attr w:writeProtection w:cryptProviderTypeExtSource TEXT   # s:ST_String
-attr w:writeProtection w:hash BASE64   # xsd:base64Binary
-attr w:writeProtection w:salt BASE64   # xsd:base64Binary
+attr w:writeProtection w:hash BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
+attr w:writeProtection w:salt BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
 
 # w:yearLong: w:CT_Empty
 element w:yearLong

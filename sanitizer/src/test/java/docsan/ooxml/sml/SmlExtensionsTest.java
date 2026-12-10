@@ -113,7 +113,8 @@ public class SmlExtensionsTest {
         Check.isTrue(r.knows(q(X14, "cfRule"), q(XM, "f")) && r.knows(q(X14, "dataValidation"), q(XM, "sqref"))
                 && r.knows(q(X14, "sparkline"), q(XM, "f")) && r.knows(q(X14, "cfRule"), q(X14, "dxf")),
                 "formulas, ranges and formats inside the x14 twins");
-        for (QName n : List.of(q(X14, "protectedRanges"), q(X14, "ignoredErrors"), q(X14, "pivotEdits"),
+        // x14:protectedRanges left this list in H-2, which admits it (SmlProtectionTest)
+        for (QName n : List.of(q(X14, "ignoredErrors"), q(X14, "pivotEdits"),
                 q(X14, "pivotChanges"), q(X14, "iconFilter"), q(X15, "dataModel"),
                 q("http://schemas.microsoft.com/office/mac/excel/2008/main", "ArchID"),
                 q(MS + "2017/revision16", "uid"), q(LOEXT, "extCalcPrX"))) {

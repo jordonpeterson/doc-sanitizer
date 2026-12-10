@@ -14,7 +14,13 @@ public enum WarningCode {
      */
     UNKNOWN_POSITION("Name in unknown position in part: value was scrambled as text."),
     /** D6, under {@code --strictness standard}: a text node where no rule expects text; it was scrambled. */
-    UNKNOWN_TEXT("Unknown text in part was scrambled.");
+    UNKNOWN_TEXT("Unknown text in part was scrambled."),
+    /**
+     * Added in H-2 (review H-2 finding 3), under {@code --strictness standard}: a protection password verifier names a
+     * hash algorithm the tool does not compute; it was regenerated as random bytes, so no known password removes that
+     * protection ({@code docsan.rules.Protection}). Under {@code strict}: exit 6 ({@code PROTECTION_HASH_UNKNOWN}).
+     */
+    UNKNOWN_HASH_TYPE("Unknown hash type in part was regenerated.");
 
     private final String message;
 

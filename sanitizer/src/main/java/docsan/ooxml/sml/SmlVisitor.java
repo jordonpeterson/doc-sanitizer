@@ -78,6 +78,7 @@ class SmlVisitor extends RuleVisitor {
         m.put(new QName(x14, "conditionalFormattings"), List.of(sheetExt));
         m.put(new QName(x14, "dataValidations"), List.of(sheetExt));
         m.put(new QName(x14, "sparklineGroups"), List.of(sheetExt));
+        m.put(new QName(x14, "protectedRanges"), List.of(sheetExt));   // H-2
         m.put(new QName(x14, "id"), List.of(cfRuleExt));
         m.put(new QName(x14, "table"), List.of(tableExt));
         m.put(new QName(x14, "pivotTableDefinition"), List.of(pivotExt));

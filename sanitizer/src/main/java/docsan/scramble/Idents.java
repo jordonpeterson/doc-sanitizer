@@ -55,7 +55,14 @@ public final class Idents {
          * drawing parts and stays a value of the type. Never drawn as itself: {@code docsan.rules.ValueRewriter}
          * dispatches to the member shape; anything else is not of this shape.
          */
-        MODEL
+        MODEL,
+        /**
+         * Added in H-2: a Windows security descriptor in SDDL ([MS-DTYP] 2.5.1), as a SpreadsheetML protected range
+         * names the users who may edit it without its password. Never drawn as itself: {@link Sddl}
+         * keeps the grammar's tokens and well-known SIDs and regenerates the rest; a value outside its grammar is not
+         * of this shape.
+         */
+        SDDL
     }
 
     private static final Pattern HEX31_FORM = Pattern.compile("[0-9A-Fa-f]{8}");
@@ -74,6 +81,7 @@ public final class Idents {
             case INT32 -> INT32_FORM.matcher(v).matches();
             case UINT32 -> UINT32_FORM.matcher(v).matches() && Long.parseLong(v) <= 0xFFFFFFFFL;
             case MODEL -> GUID.matcher(v).matches() || INT32_FORM.matcher(v).matches() && inBounds(Shape.INT32, v);
+            case SDDL -> Sddl.parses(v);
             default -> true;
         };
     }

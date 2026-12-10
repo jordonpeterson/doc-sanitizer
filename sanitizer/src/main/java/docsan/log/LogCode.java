@@ -247,6 +247,14 @@ public enum LogCode {
      * an OLE compound file nor a PDF (number 1), or whose bytes are not of the kind its content type names (number 2).
      */
     EMBEDDED_OBJECT_UNSUPPORTED(617),
+    /**
+     * Added in H-2 (review H-2 finding 3), under {@code --strictness strict}: a protection element's password verifier
+     * names a hash algorithm this tool does not compute (MD2, MD4, RIPEMD, WHIRLPOOL, an unlisted name or id, a custom
+     * CryptoAPI algorithm), so it could only be regenerated as random bytes, which no known password opens
+     * ({@code docsan.rules.Protection}). Warning-class (D6): under {@code standard} the run goes on with the warning
+     * {@code UNKNOWN_HASH_TYPE}. Numbers: the part's index.
+     */
+    PROTECTION_HASH_UNKNOWN(618),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**

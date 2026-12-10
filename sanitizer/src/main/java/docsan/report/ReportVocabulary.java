@@ -27,7 +27,9 @@ public final class ReportVocabulary {
             // M3-3: warnings for markup with no rule (D6)
             "name", "part", "value", "was", "scrambled", "list", "removed", "position",
             // M3-4: image and document-property part handlers (file, file.text)
-            "file");
+            "file",
+            // H-2: the warning for a password verifier of an algorithm not computed (UNKNOWN_HASH_TYPE)
+            "hash", "regenerated");
 
     /** Words outside the schema's vocabulary, each with a reason. Empty so far. */
     public static final Set<String> EXTRA = Set.of();
