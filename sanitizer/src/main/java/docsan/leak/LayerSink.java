@@ -27,4 +27,12 @@ public interface LayerSink {
      */
     default void cut(String unit, int offset) {
     }
+
+    /**
+     * Added in H-4a (additive): the character at code point {@code offset} of the unit {@code unit}, in a decoded text
+     * payload whose base64 body a leak checker reads as words, would be written back as the same base64 characters if
+     * the scramble kept it, so its scramble must differ from it ({@code ScrambleEngine#differs}). Pass 3 ignores it.
+     */
+    default void differ(String unit, int offset) {
+    }
 }

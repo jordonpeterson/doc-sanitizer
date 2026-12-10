@@ -358,4 +358,32 @@ public class HtmlDataUriRunTest {
                     "a placeholder of the same size for " + java.util.Arrays.toString(c));
         }
     }
+
+    /**
+     * H-4a: a short JSON payload in base64 whose last digit is followed by the closing {@code "}}. Unchanged, the
+     * three bytes write the input's four base64 characters (the digit and {@code "}} make {@code NyJ9}), and the
+     * letters of them, set apart by the digit before and after, are a word of the input as the page reads it (a short
+     * run is not blanked). The scramble keeps each character of such a payload
+     * different, so no seed makes the run an input word. Before the fix about one seed in ten ended with exit 7.
+     */
+    @Test
+    public void aShortBase64PayloadNeverRepeatsItsInputWordsWhateverTheSeed() throws Exception {
+        String json = "{\"holder\":\"Quillborn47\"}";
+        Check.eq(24, json.length(), "three bytes at the end form one group");
+        String html = page("<object data=\"data:application/json;base64," + b64(json) + "\"></object>");
+        for (int i = 0; i < 80; i++) {
+            try (Sandbox s = new Sandbox("a.html", html.getBytes(StandardCharsets.UTF_8))) {
+                Files.write(s.seed, ("h4a seed " + i).getBytes(StandardCharsets.US_ASCII));
+                Sandbox.Result r = s.run(s.args());
+                Check.eq(0, r.exit(), "exit for seed " + i + "; log " + r.stderr());
+                String out = new String(Files.readAllBytes(s.out.resolve(TestPaths.listing(s.out).get(0))),
+                        StandardCharsets.UTF_8);
+                List<byte[]> ps = payloads(out);
+                Check.eq(1, ps.size(), "one payload");
+                String back = new String(ps.get(0), StandardCharsets.UTF_8);
+                Check.isTrue(back.matches("\\{\"[a-z]+\":\"[A-Za-z]+[0-9]{2}\"\\}"), "the shape is kept: " + back);
+                Check.isTrue(back.charAt(back.length() - 3) != '7' && back.charAt(back.length() - 4) != '4', "the digits changed: " + back);
+            }
+        }
+    }
 }
