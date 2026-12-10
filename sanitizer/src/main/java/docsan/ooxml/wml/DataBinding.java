@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
  * </ul>
  * Kept words are recorded in {@link KeptTokens}. Every result has the input's length.
  */
-final class DataBinding {
+public final class DataBinding {
     /** XPath 1.0, 2.2: the thirteen axes. */
     private static final Set<String> AXES = Set.of("ancestor", "ancestor-or-self", "attribute", "child",
             "descendant", "descendant-or-self", "following", "following-sibling", "namespace", "parent", "preceding",
@@ -55,7 +55,7 @@ final class DataBinding {
     private final ScrambleEngine engine;
     private final KeptTokens kept;
 
-    DataBinding(ValueRewriter values, KeptTokens kept) {
+    public DataBinding(ValueRewriter values, KeptTokens kept) {
         this.values = values;
         this.engine = values.engine();
         this.kept = kept;
@@ -64,7 +64,7 @@ final class DataBinding {
     // ---- prefix mappings --------------------------------------------------------------------------------------------
 
     /** A {@code w:prefixMappings} value. */
-    String prefixMappings(String value) {
+    public String prefixMappings(String value) {
         Matcher m = MAPPING.matcher(value);
         StringBuilder out = new StringBuilder(value.length());
         int at = 0;
@@ -103,7 +103,7 @@ final class DataBinding {
     // ---- XPath ------------------------------------------------------------------------------------------------------
 
     /** A {@code w:xpath} value. */
-    String xpath(String value) {
+    public String xpath(String value) {
         String r = xpath0(value);
         return r != null && r.length() == value.length() ? r : engine.text(value);
     }
@@ -238,6 +238,22 @@ final class DataBinding {
     private String local(String name) {
         String r = values.name("xpath-name", name);
         return r.length() == name.length() ? r : engine.text(name);
+    }
+
+    /**
+     * Added in H-3b (Excel XML maps use the binding's name scope): an element, attribute or type name of an XML map,
+     * as the same name is written in an XPath of the document: a name of the scope {@code xpath-name}.
+     */
+    public String name(String name) {
+        return local(name);
+    }
+
+    /**
+     * Added in H-3b: a namespace prefix as an XPath or a prefix mapping writes it: kept when conventional or a
+     * machine form, else a name of the scope {@code xml-prefix}.
+     */
+    public String prefixName(String prefix) {
+        return prefix(prefix);
     }
 
     private String qnameOut(String q) {

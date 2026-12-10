@@ -55,7 +55,7 @@ format 1
 #                                                     format codes (NUMFMT, built in M4-3), header and footer
 #                                                     text (HEADER_FOOTER, built in M4-3), file paths (PATH, not
 #                                                     built), URLs (URL), XPaths and prefix mappings of XML maps
-#                                                     (XPATH, PREFIX_MAP: built for Word only, so exit 70 here), a few
+#                                                     (XPATH, PREFIX_MAP: docsan.ooxml.sml.XmlMapNames, H-3b), a few
 #                                                     closed lists (KEEP_ENUM over the values listed with the
 #                                                     vocabulary). Each such rule says why in its comment.
 # A value that fails its kind's check is scrambled as text, never kept (PLAN.md 2.7).
@@ -299,15 +299,15 @@ element x:DataBinding
 attr x:DataBinding DataBindingName TEXT   # xsd:string
 attr x:DataBinding FileBinding KEEP_BOOL   # xsd:boolean
 attr x:DataBinding ConnectionID KEEP_INT 0..4294967295   # xsd:unsignedInt
-attr x:DataBinding FileBindingName TEXT   # xsd:string
+attr x:DataBinding FileBindingName PATH   # xsd:string: the file or URL the map's data was imported from (H-3b)
 attr x:DataBinding DataBindingLoadMode KEEP_INT 0..4294967295   # xsd:unsignedInt
 
 # x:Map: x:CT_Map
 element x:Map
-attr x:Map ID KEEP_INT 0..4294967295   # xsd:unsignedInt
-attr x:Map Name TEXT   # xsd:string
-attr x:Map RootElement TEXT   # xsd:string
-attr x:Map SchemaID TEXT   # xsd:string
+attr x:Map ID IDENT uint32 0..99999   # xsd:unsignedInt: the map's number, which xmlPr and xmlColumnPr name by mapId; Excel counts from 1, a longer one is regenerated, the same in every part (H-3b)
+attr x:Map Name NAME xml-map   # xsd:string: the map's name, as the author or the application chose it (H-3b)
+attr x:Map RootElement XPATH ncname   # xsd:string: the name of the schema's root element: a name of the XPath scope (H-3b)
+attr x:Map SchemaID NAME xml-schema   # xsd:string: the ID of the Schema element it maps (H-3b)
 attr x:Map ShowImportExportValidationErrors KEEP_BOOL   # xsd:boolean
 attr x:Map AutoFit KEEP_BOOL   # xsd:boolean
 attr x:Map Append KEEP_BOOL   # xsd:boolean
@@ -320,9 +320,9 @@ attr x:MapInfo SelectionNamespaces PREFIX_MAP   # xsd:string: the namespace pref
 
 # x:Schema: x:CT_Schema
 element x:Schema TEXT   # xsd:string
-attr x:Schema ID TEXT   # xsd:string
-attr x:Schema SchemaRef TEXT   # xsd:string
-attr x:Schema Namespace TEXT   # xsd:string
+attr x:Schema ID NAME xml-schema   # xsd:string: the name Map/@SchemaID refers to (H-3b)
+attr x:Schema SchemaRef URL   # xsd:string: where the schema was loaded from (H-3b)
+attr x:Schema Namespace KEEP_NS uri   # xsd:string: the schema's target namespace, as a declaration holds it (H-3b)
 attr x:Schema SchemaLanguage TEXT   # xsd:token
 
 # x:alignment: x:CT_CellAlignment
@@ -2591,7 +2591,7 @@ element x:si
 
 # x:singleXmlCell: x:CT_SingleXmlCell
 element x:singleXmlCell
-attr x:singleXmlCell id KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:singleXmlCell id IDENT uint32 0..99999   # xsd:unsignedInt: a counter Excel assigns (H-3b: long values regenerated)
 attr x:singleXmlCell r KEEP_REF cell   # x:ST_CellRef
 attr x:singleXmlCell connectionId KEEP_INT 0..4294967295   # xsd:unsignedInt
 
@@ -2717,7 +2717,7 @@ attr x:table connectionId KEEP_INT 0..4294967295   # xsd:unsignedInt
 # x:tableColumn: x:CT_TableColumn
 element x:tableColumn
 attr x:tableColumn id KEEP_INT 0..4294967295   # xsd:unsignedInt
-attr x:tableColumn uniqueName TEXT   # s:ST_Xstring
+attr x:tableColumn uniqueName XPATH unique   # s:ST_Xstring: the mapped element's name (an XML table) with the prefix the XPaths use, so prefix and name agree with xmlColumnPr/@xpath (H-3b round 1)
 attr x:tableColumn name TEXT   # s:ST_Xstring
 attr x:tableColumn totalsRowFunction KEEP_ENUM sml.x.ST_TotalsRowFunction   # x:ST_TotalsRowFunction
 attr x:tableColumn totalsRowLabel TEXT   # s:ST_Xstring
@@ -3071,21 +3071,21 @@ attr x:xf applyProtection KEEP_BOOL   # xsd:boolean
 
 # x:xmlCellPr: x:CT_XmlCellPr
 element x:xmlCellPr
-attr x:xmlCellPr id KEEP_INT 0..4294967295   # xsd:unsignedInt
-attr x:xmlCellPr uniqueName TEXT   # s:ST_Xstring
+attr x:xmlCellPr id IDENT uint32 0..99999   # xsd:unsignedInt: a counter Excel assigns (H-3b: long values regenerated)
+attr x:xmlCellPr uniqueName XPATH unique   # s:ST_Xstring: the mapped element's name, usually prefixed by a SelectionNamespaces prefix (H-3b)
 
 # x:xmlColumnPr: x:CT_XmlColumnPr
 element x:xmlColumnPr
-attr x:xmlColumnPr mapId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:xmlColumnPr mapId IDENT uint32 0..99999   # xsd:unsignedInt: Map/@ID (H-3b: long values regenerated, as there)
 attr x:xmlColumnPr xpath XPATH   # s:ST_Xstring: an XPath into an XML map (Part 1, xmlColumnPr)
 attr x:xmlColumnPr denormalized KEEP_BOOL   # xsd:boolean
-attr x:xmlColumnPr xmlDataType TEXT   # x:ST_XmlDataType
+attr x:xmlColumnPr xmlDataType XPATH xsd-type   # x:ST_XmlDataType: a built-in datatype of XML Schema (H-3b)
 
 # x:xmlPr: x:CT_XmlPr
 element x:xmlPr
-attr x:xmlPr mapId KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr x:xmlPr mapId IDENT uint32 0..99999   # xsd:unsignedInt: Map/@ID (H-3b: long values regenerated, as there)
 attr x:xmlPr xpath XPATH   # s:ST_Xstring: an XPath into an XML map (Part 1, xmlPr)
-attr x:xmlPr xmlDataType TEXT   # x:ST_XmlDataType
+attr x:xmlPr xmlDataType XPATH xsd-type   # x:ST_XmlDataType: a built-in datatype of XML Schema (H-3b)
 
 # ---- Excel 2010 to 365 extensions (work item H-1c) -----------------------------------------------------------------
 # The extension markup Excel (and LibreOffice) write on nearly every workbook, worksheet and styles part, from

@@ -75,7 +75,7 @@ import java.util.Set;
  */
 public final class SmlParts implements PartHandler {
     /** The rule files of every SpreadsheetML part, after the base files and the shared drawing tables. */
-    public static final String[] RULES = {"sml", "smltc", "slicer"};
+    public static final String[] RULES = {"sml", "smltc", "slicer", "xsd"};
     /** The {@code NAME} scope of sheet names. */
     public static final String SHEET_SCOPE = "sheet";
 
@@ -113,6 +113,8 @@ public final class SmlParts implements PartHandler {
         s.add("application/vnd.ms-excel.slicercache+xml");
         s.add("application/vnd.ms-excel.timeline+xml");
         s.add("application/vnd.ms-excel.timelinecache+xml");
+        // H-3b: single-cell XML tables (ECMA-376 Part 1, 12.3.20; the XML maps part is claimed by relationship type)
+        s.add(SML + "tablesinglecells+xml");
         return Set.copyOf(s);
     }
 
@@ -121,9 +123,20 @@ public final class SmlParts implements PartHandler {
         return DocumentProperties.ID;
     }
 
+    /**
+     * The relationship type of the XML maps part (ECMA-376 Part 1, 12.3.19: "http://schemas.openxmlformats.org/
+     * officeDocument/2006/relationships/xmlMaps"), whose content type is the generic {@code application/xml}.
+     */
+    static final String XML_MAPS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/xmlMaps";
+
     @Override
     public boolean claims(String contentType, String relationshipType, PartName name) {
-        return TYPES.contains(ContentTypes.mediaType(contentType));
+        String type = ContentTypes.mediaType(contentType);
+        return TYPES.contains(type) || xmlMaps(type, relationshipType);
+    }
+
+    private static boolean xmlMaps(String mediaType, String relationshipType) {
+        return mediaType.equals("application/xml") && XML_MAPS_REL.equals(relationshipType);
     }
 
     @Override
@@ -138,6 +151,11 @@ public final class SmlParts implements PartHandler {
         WorkbookIndex book = WorkbookIndex.of(plan, ctx, v);
         OpcPackage.Member m = plan.pkg().part(part);
         String type = m == null ? "" : ContentTypes.mediaType(m.contentType());
+        boolean maps = type.equals("application/xml");   // only the XML maps part is claimed with this type
+        if (maps && !workbook(plan)) {
+            throw new SanitizeException(docsan.core.ExitCode.POLICY_VIOLATION, docsan.log.LogCode.POLICY_UNCLAIMED,
+                    m.index());
+        }
         FormulaRewriter formulas = FormulaRewriter.of(plan, v, ctx.kept(), book);
         CacheVisitor.Form cache = CacheVisitor.formOf(type);
         RuleVisitor visitor;
@@ -151,6 +169,10 @@ public final class SmlParts implements PartHandler {
                     ? CacheVisitor.fieldNumbers(plan, part, ctx.budget()) : List.of();
             visitor = new CacheVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
                     id -> plan.relationshipId(part, id), formulas, book, cache, dates, numbers);
+        } else if (maps) {
+            visitor = new XmlMapVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
+                    id -> plan.relationshipId(part, id), formulas, book, XmlMapNames.of(v, plan, ctx.kept()),
+                    XmlMapTypes.scan(in.bytes(), ctx.budget()));
         } else {
             visitor = new SmlVisitor(rules(), v, ctx.kept(), RuleVisitor.policy(ctx),
                     id -> plan.relationshipId(part, id), formulas, book);
@@ -182,6 +204,7 @@ public final class SmlParts implements PartHandler {
         v.plug(Kind.HEADER_FOOTER, new HeaderFooterCodes(v.engine(), ctx.kept()));
         FilePaths paths = new FilePaths(v.engine(), ctx.kept());
         v.plug(Kind.PATH, (rule, value, scope) -> paths.rewrite(value));
+        XmlMapNames.plug(v, plan, ctx.kept());   // H-3b: XML map XPaths, prefix mappings and schema names
         return v;
     }
 
