@@ -319,3 +319,10 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - Reviews: no author text on 93 real outputs; 35 default-deny probes exit 6; LibreOffice page counts and python-docx counts unchanged. Round 1 fixed: w14 effect numbers kept up to 14 digits (now schema ranges, 5 significant digits), element parents not checked, long durable ids kept their digit count; `w:uiCompat97To2003` admitted (3 files).
 - Interface additions: `KEEP_INT ... sig5`, `ValueRewriter.wideInt32`. gate-issues/026 (hex colours keep words like `FACADE` and 8-digit ARGB, consistent with `a:srgbClr`).
 - Remaining docx refusals: embedded objects and `image/jpg` (H-1d), x14 in embedded workbooks (H-1c), duplicate zip names, embedded font; protected documents exit 70 (protection hashes, BASE64 not built: next item).
+
+### H-1d Placeholders for embedded objects — `51b859b`, fix `8ef6a1b`
+
+- Owner decision (2026-12-09): embedded objects that are not OOXML get a content-free placeholder of the same kind instead of exit 6 (D4 changed for them; gate-issues/025 asks the owner to confirm the CONTRACT 1.8/C7 reading).
+- Built: `EmbeddedObjects` (after `NestedPackageHandler`, so OOXML stays recursive): a CFB behind an oleObject/package relationship becomes a constant 2560-byte CFB with `\1Ole` and `\1CompObj` naming the class only from 10 known CLSIDs (else Package); a PDF becomes a constant blank page; anything else exit 6 `E0617`; an encrypted package embedded as an object exit 4 `E0401`. `image/jpg` accepted as a JPEG label.
+- Result on the POI corpus: docx +4, pptx +8, xlsx +1, no regressions; every placeholder byte-identical to the generator; LibreOffice page counts unchanged (one docx +1 page from text reflow).
+- Review: no leak (invented content planted in every OLE/PDF layer, previews and markup: nothing survived); one fix (encrypted package as object). The `bug59058.docx` self-leak flake is a pre-existing false positive: a ligature scrambled to U+1ED1 reads as `á»‘` in pass 3's single-byte layer and splits off a token `edu`. Fails closed (exit 7). Scramble-engine ticket.

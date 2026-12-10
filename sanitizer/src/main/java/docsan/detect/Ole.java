@@ -21,7 +21,7 @@ import java.util.Set;
  * sectors and {@link #MAX_DIFAT_SECTORS} DIFAT sectors are kept, and directory entries are read one at a time.
  * Anything larger is unreadable.
  */
-final class Ole {
+public final class Ole {
     private static final int FREE = -1;
     private static final int END_OF_CHAIN = -2;
     private static final int NO_STREAM = -1;
@@ -48,8 +48,11 @@ final class Ole {
         this.difat = difat;
     }
 
-    /** True when the root storage has both an {@code EncryptionInfo} and an {@code EncryptedPackage} stream. */
-    static boolean encryptedPackage(Blob b) throws IOException {
+    /**
+     * True when the root storage has both an {@code EncryptionInfo} and an {@code EncryptedPackage} stream. Public since
+     * review H-1d: an embedded object part is refused on the same test ({@code docsan.ooxml.common.EmbeddedObjects}).
+     */
+    public static boolean encryptedPackage(Blob b) throws IOException {
         Set<String> streams = rootStreams(b);
         return streams.contains("encryptedpackage") && streams.contains("encryptioninfo");
     }
