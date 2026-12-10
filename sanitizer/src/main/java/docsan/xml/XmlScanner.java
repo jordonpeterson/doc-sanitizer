@@ -641,6 +641,9 @@ public final class XmlScanner {
                     ns.declare(prefix, uri);
                 }
             }
+            if (path.depth() == 0) {
+                ns.decideStrict();   // H-3c: a root that declares a strict namespace makes a strict part
+            }
             QName qn = resolve(raw, true);
             List<XmlToken.Attr> attrs = new ArrayList<>(rawNames.size());
             Set<String> expanded = new HashSet<>();

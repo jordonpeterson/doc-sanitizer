@@ -33,8 +33,9 @@ import java.nio.charset.StandardCharsets;
  * </ul>
  * A regenerated part carries nothing of the input but the fact that it existed. Its fixed text is made of names and
  * namespace URIs the specifications define, recorded as kept. Each part's root must be the element its schema
- * defines (else exit 6, {@link LogCode#PROPERTIES_UNKNOWN_ROOT}). Only the transitional namespaces are known, as in
- * every other rule table so far.
+ * defines (else exit 6, {@link LogCode#PROPERTIES_UNKNOWN_ROOT}). The rule tables know the transitional namespaces;
+ * a strict part (H-3c, {@code Namespaces.strict()}) is read through them, and the regenerated extended properties of
+ * a strict part are written in the strict namespaces.
  */
 public final class DocumentProperties {
     /** A word of the report schema. */
@@ -67,7 +68,23 @@ public final class DocumentProperties {
             + "<Template></Template><Manager></Manager><Company></Company><HyperlinkBase></HyperlinkBase>"
             + "</Properties>";
 
+    /** The same part in the namespaces of ISO/IEC 29500-1:2016 strict (H-3c), for a strict extended-properties part. */
+    static final String APP_PART_STRICT = APP_PART
+            .replace(APP, "http://purl.oclc.org/ooxml/officeDocument/extendedProperties")
+            .replace(VT, "http://purl.oclc.org/ooxml/officeDocument/docPropsVTypes");
+
     private DocumentProperties() {
+    }
+
+    /** Whether the root of {@code part} declares a strict namespace (H-3c). */
+    static boolean strict(byte[] part, Budget budget) throws SanitizeException {
+        XmlScanner.Cursor c = XmlScanner.cursor(XmlScanner.decode(part), budget);
+        for (XmlToken t; (t = c.next()) != null; ) {
+            if (t instanceof XmlToken.Start) {
+                return c.path().namespaces().strict();
+            }
+        }
+        return false;
     }
 
     /** The root element of {@code part}, read with the lossless scanner (the package already checked the part). */
@@ -137,7 +154,7 @@ public final class DocumentProperties {
         @Override
         public Blob transform(Blob in, HandlerContext ctx) throws SanitizeException, IOException {
             requireRoot(in, ctx, new QName(APP, "Properties"));
-            return constant(ctx, APP_PART);
+            return constant(ctx, strict(in.bytes(), ctx.budget()) ? APP_PART_STRICT : APP_PART);
         }
     }
 
