@@ -326,11 +326,19 @@ public class RuleVisitor implements XmlVisitor {
 
     private boolean protectionLogged;
 
-    /** H-2: a verifier regenerated as random bytes; logged once per part ({@link LogCode#PROTECTION_PASSWORD_UNKNOWN}). */
-    private void protectionUnknown() {
+    /**
+     * H-2 (review H-2 finding 3): a verifier regenerated as random bytes is warning-class (D6): under {@code strict}
+     * exit 6 ({@link LogCode#PROTECTION_HASH_UNKNOWN}), under {@code standard} the warning
+     * {@link WarningCode#UNKNOWN_HASH_TYPE}, once per part.
+     */
+    private void protectionUnknown() throws SanitizeException {
+        if (policy.strictness() == Options.Strictness.STRICT) {
+            throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.PROTECTION_HASH_UNKNOWN,
+                    policy.partIndex());
+        }
         if (!protectionLogged) {
             protectionLogged = true;
-            docsan.log.Log.event(LogCode.PROTECTION_PASSWORD_UNKNOWN, policy.partIndex());
+            policy.warnings().accept(WarningCode.UNKNOWN_HASH_TYPE);
         }
     }
 

@@ -56,21 +56,58 @@ public class SddlTest {
                 + "S:AI(ML;;NW;;;S-1-16-12288)";
         String out = rewrite(in, e, kept);
         for (String k : List.of("S-1-5-32-544", "S-1-1-0", "S-1-5-18", "S-1-16-12288", "O:BAG:SYD:PAI(A;OICI;FA;;;",
-                "(D;;0x1f01ff;;;", "(OA;CIIO;RP;", ";AU)S:AI(ML;;NW;;;")) {
+                "(D;;0x", "(OA;CIIO;RP;", ";AU)S:AI(ML;;NW;;;")) {
             Check.isTrue(out.contains(k), "kept: " + k + " in " + out);
         }
         Check.isFalse(out.contains("4c164200") || out.contains("bf967aba"), "GUIDs regenerated: " + out);
+        Check.isFalse(out.contains("1f01ff"), "a six-digit mask regenerated (review H-2): " + out);
         Check.eq(in.length(), out.length(), "same length");
         Check.isTrue(Sddl.parses(out), "the output is a descriptor of the grammar");
     }
 
     @Test
     public void otherSidsKeepOnlyTheirKind() {
-        String out = rewrite("D:(A;;CC;;;S-1-12-1-3141592653-589793238-462643383-279502884)", engine(),
+        String out = rewrite("D:(A;;CC;;;S-1-5-80-3141592653-589793238-462643383-279502884)", engine(),
                 new ArrayList<>());
-        Check.isTrue(out.startsWith("D:(A;;CC;;;S-1-12-1-"), "authority and kind kept: " + out);
+        Check.isTrue(out.startsWith("D:(A;;CC;;;S-1-5-80-"), "authority and kind kept: " + out);
         for (String s : List.of("3141592653", "589793238", "462643383", "279502884")) {
             Check.isFalse(out.contains(s), "regenerated: " + s);
+        }
+        // review H-2: an authority outside [MS-DTYP] 2.4.1.1's list (12, Azure AD's, is not on it) is regenerated
+        out = rewrite("D:(A;;CC;;;S-1-12-1-3141592653-589793238-462643383-279502884)", engine(), new ArrayList<>());
+        Check.isTrue(out.startsWith("D:(A;;CC;;;S-1-") && !out.startsWith("D:(A;;CC;;;S-1-12-"),
+                "authority regenerated: " + out);
+    }
+
+    @Test
+    public void authoritiesOutsideTheWellKnownOnesAreRegenerated() {
+        // review H-2 finding 1: an identifier authority is kept only from [MS-DTYP] 2.4.1.1's list
+        ScrambleEngine e = engine();
+        String out = rewrite("O:S-1-918273645-7G:S-1-0x1A2B3C4D5E6F-55D:(A;;CC;;;S-1-918273645-8)", e,
+                new ArrayList<>());
+        Check.isFalse(out.contains("918273645") || out.toUpperCase(java.util.Locale.ROOT).contains("1A2B3C4D5E6F"),
+                "regenerated: " + out);
+        String a = out.substring("O:S-1-".length(), out.indexOf("-7G:"));
+        Check.isTrue(out.endsWith("S-1-" + a + "-8)"), "the same authority maps alike: " + out);
+        Check.isTrue(out.contains("G:S-1-0x"), "a hex authority stays hex: " + out);
+        Check.isTrue(Sddl.parses(out), "still a descriptor");
+        for (String k : List.of("S-1-5-18", "S-1-16-4096", "S-1-18-1", "S-1-15-2-1", "S-1-0-0")) {
+            Check.isTrue(rewrite("O:" + k, e, new ArrayList<>()).equals("O:" + k), "well-known kept: " + k);
+        }
+    }
+
+    @Test
+    public void longNumericMasksAreRegenerated() {
+        ScrambleEngine e = engine();
+        String out = rewrite("D:(A;;123456789;;;WD)(A;;0x7A3C9E21;;;BU)(A;;0x1F01FF;;;BA)(A;;2032127;;;AU)"
+                + "(A;;65535;;;SY)(A;;0x1F;;;BG)", e, new ArrayList<>());
+        Check.isFalse(out.contains("123456789") || out.contains("7A3C9E21") || out.contains("1F01FF")
+                || out.contains("2032127"), "masks of more than five digits regenerated: " + out);
+        Check.isTrue(out.contains("(A;;65535;;;SY)(A;;0x1F;;;BG)"), "short masks kept: " + out);
+        Check.isTrue(Sddl.parses(out), "still a descriptor");
+        for (String v : List.of("D:(A;;98765432109876543210;;;AU)", "D:(A;;04172736455;;;BA)",
+                "D:(A;;4294967296;;;AU)")) {
+            Check.isFalse(Sddl.parses(v), "outside a 32-bit mask, or a long octal one, does not parse: " + v);
         }
     }
 

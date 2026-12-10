@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * domain and the user (C9). The grammar's tokens carry no content, so a descriptor is rewritten token by token:
  * <ul>
  *   <li>kept: the section markers {@code O: G: D: S:}, the ACL flags, every ACE's type, flags and rights (two-letter
- *       tokens, with the mandatory label's NR NW NX of [MS-DTYP] 2.4.4.13, or a number: an access mask), the 61 two-letter SID aliases of the grammar, and SIDs of the
+ *       tokens, with the mandatory label's NR NW NX of [MS-DTYP] 2.4.4.13, or a numeric access mask of at most five
+ *       digits; a longer hex or decimal mask is regenerated in its digit count, review H-2 finding 1), the 61 two-letter SID aliases of the grammar, and SIDs of the
  *       well-known authorities that name no account of a particular environment ({@link #wellKnown});</li>
  *   <li>regenerated ({@link Idents.Shape#UINT32}, each sub-authority in its digit count, the same number the same
  *       everywhere in the run, so one domain stays one domain): every other sub-authority after the first; the
@@ -42,7 +43,21 @@ public final class Sddl {
     static final Set<String> RIGHTS = Set.of("GA", "GW", "GR", "GX", "WO", "WD", "RC", "SD", "FA", "FX", "FW", "FR",
             "KA", "KR", "KX", "KW", "CR", "LO", "DT", "WP", "RP", "SW", "LC", "DC", "CC", "NR", "NW", "NX");
     private static final Pattern ACL_FLAGS = Pattern.compile("(?:P|AR|AI)*");
-    private static final Pattern NUMERIC_RIGHTS = Pattern.compile("0[xX][0-9A-Fa-f]{1,8}|0[0-7]{1,22}|[0-9]{1,20}");
+    /**
+     * A numeric access mask (a 32-bit ACCESS_MASK, [MS-DTYP] 2.4.3): hex, octal or decimal. Review H-2 finding 1: one of
+     * at most {@value #MASK_KEPT} digits is kept; a longer hex or decimal one is regenerated in its digit count, a
+     * longer octal one does not parse.
+     */
+    private static final Pattern HEX_MASK = Pattern.compile("0[xX]([0-9A-Fa-f]{1,8})");
+    private static final Pattern OCTAL_MASK = Pattern.compile("0[0-7]{1,10}");
+    private static final Pattern DECIMAL_MASK = Pattern.compile("[0-9]{1,10}");
+    static final int MASK_KEPT = 5;
+    /**
+     * The identifier authorities [MS-DTYP] 2.4.1.1 defines (NULL, WORLD, LOCAL, CREATOR, NON_UNIQUE, NT, APP_PACKAGE,
+     * MANDATORY_LABEL, SCOPED_POLICY_ID, AUTHENTICATION; fetched 2026-12-10): kept. Review H-2 finding 1: any other
+     * authority is author-chosen and regenerated, the same authority alike in the run.
+     */
+    static final Set<Long> AUTHORITIES = Set.of(0L, 1L, 2L, 3L, 4L, 5L, 15L, 16L, 17L, 18L);
     private static final Pattern GUID = Pattern.compile(
             "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}");
     /** [MS-DTYP] 2.4.2.1: {@code S-1-} authority (decimal, or 0x and 12 hex digits), then 1 to 15 sub-authorities. */
@@ -81,6 +96,10 @@ public final class Sddl {
                     out.append(sid(p.text, engine, kept));
                     skeleton.append(' ');
                 }
+                case MASK -> {
+                    out.append(mask(p.text, engine));
+                    skeleton.append(' ');
+                }
             }
         }
         kept.accept(skeleton.toString());
@@ -113,11 +132,16 @@ public final class Sddl {
         }
         String authority = m.group(1);
         String[] subs = m.group(2).substring(1).split("-");
-        if (wellKnown(authority, subs)) {
+        boolean knownAuthority = AUTHORITIES.contains(authorityValue(authority));
+        if (knownAuthority && wellKnown(authority, subs)) {
             kept.accept(s);
             return s;
         }
-        StringBuilder out = new StringBuilder("S-1-").append(authority);
+        String newAuthority = knownAuthority ? authority
+                : authority.length() > 2 && (authority.charAt(1) == 'x' || authority.charAt(1) == 'X')
+                ? authority.substring(0, 2) + engine.ident(Idents.Shape.HEX, authority.substring(2))
+                : engine.ident(Idents.Shape.UINT32, canonical(authority));
+        StringBuilder out = new StringBuilder("S-1-").append(newAuthority);
         boolean domain = authority.equals("5") && subs[0].equals("21") && subs.length >= 5;
         for (int i = 0; i < subs.length; i++) {
             String sub = subs[i];
@@ -125,8 +149,36 @@ public final class Sddl {
                     || domain && i == subs.length - 1 && sub.length() <= 3;
             out.append('-').append(keep ? sub : engine.ident(Idents.Shape.UINT32, canonical(sub)));
         }
-        kept.accept("S-1-" + authority + (subs[0].length() <= 3 ? "-" + subs[0] : ""));
+        if (knownAuthority) {
+            kept.accept("S-1-" + authority + (subs[0].length() <= 3 ? "-" + subs[0] : ""));
+        }
         return out.toString();
+    }
+
+    /** An identifier authority's value (decimal, or 0x and twelve hex digits). */
+    static long authorityValue(String a) {
+        return a.length() > 2 && (a.charAt(1) == 'x' || a.charAt(1) == 'X') ? Long.parseLong(a.substring(2), 16)
+                : Long.parseLong(a);
+    }
+
+    /** A numeric mask: kept up to {@value #MASK_KEPT} digits, else regenerated (hex as hex, decimal as uint32). */
+    private static String mask(String m, ScrambleEngine engine) {
+        Matcher hex = HEX_MASK.matcher(m);
+        if (hex.matches()) {
+            return m.substring(0, 2) + engine.ident(Idents.Shape.HEX, hex.group(1));
+        }
+        return engine.ident(Idents.Shape.UINT32, canonical(m));
+    }
+
+    /** Whether {@code r} is a numeric mask of the grammar within 32 bits. */
+    static boolean numericMask(String r) {
+        if (HEX_MASK.matcher(r).matches()) {
+            return true;
+        }
+        if (OCTAL_MASK.matcher(r).matches()) {
+            return r.length() <= MASK_KEPT;            // review H-2: a longer octal mask is not regenerated: text
+        }
+        return DECIMAL_MASK.matcher(r).matches() && Long.parseLong(r) <= 0xFFFFFFFFL;
     }
 
     /** A sub-authority as a number (leading zeros dropped), as {@code UINT32} takes it. */
@@ -150,7 +202,7 @@ public final class Sddl {
 
     // ---- the grammar --------------------------------------------------------------------------------------------------
 
-    private enum PieceKind { KEEP, GUID, SID }
+    private enum PieceKind { KEEP, GUID, SID, MASK }
 
     private record Piece(PieceKind kind, String text) {
     }
@@ -244,13 +296,21 @@ public final class Sddl {
     private static boolean ace(String body, List<Piece> out) {
         String[] f = body.split(";", -1);
         if (f.length != 6 || !ACE_TYPES.contains(f[0]) || !pairs(f[1], ACE_FLAGS)
-                || !(pairs(f[2], RIGHTS) || NUMERIC_RIGHTS.matcher(f[2]).matches())
+                || !(pairs(f[2], RIGHTS) || numericMask(f[2]))
                 || !(f[3].isEmpty() || GUID.matcher(f[3]).matches())
                 || !(f[4].isEmpty() || GUID.matcher(f[4]).matches())
                 || !(SID_TOKENS.contains(f[5]) || validSid(f[5]))) {
             return false;
         }
-        out.add(new Piece(PieceKind.KEEP, "(" + f[0] + ";" + f[1] + ";" + f[2] + ";"));
+        boolean regenerate = !pairs(f[2], RIGHTS) && f[2].replaceFirst("^0[xX]", "").length() > MASK_KEPT;
+        if (regenerate) {
+            // a mask of more than five digits is a piece of its own, regenerated
+            out.add(new Piece(PieceKind.KEEP, "(" + f[0] + ";" + f[1] + ";"));
+            out.add(new Piece(PieceKind.MASK, f[2]));
+            out.add(new Piece(PieceKind.KEEP, ";"));
+        } else {
+            out.add(new Piece(PieceKind.KEEP, "(" + f[0] + ";" + f[1] + ";" + f[2] + ";"));
+        }
         if (!f[3].isEmpty()) {
             out.add(new Piece(PieceKind.GUID, f[3]));
         }

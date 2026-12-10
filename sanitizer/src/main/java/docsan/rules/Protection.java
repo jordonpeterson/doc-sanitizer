@@ -29,7 +29,8 @@ import java.util.regex.Pattern;
  * password with a salt, are replaced here. Nothing of an input verifier is copied: every salt is fresh (drawn from the
  * run key, deterministic per run and input, never equal to the input's), and every hash is computed from the fixed
  * password, or, where the algorithm is not one this tool computes, drawn at random (protection stays on and no known
- * password opens it; logged as {@code E1002}).
+ * password opens it): a warning-class event (review H-2 finding 3), exit 6 under {@code strict}, the report warning
+ * {@code UNKNOWN_HASH_TYPE} under {@code standard}.
  *
  * <p><b>Elements</b> ({@link #SPECS}; every attribute the rule files type {@code BASE64 verifier} belongs to one of
  * them, a unit test checks it):
@@ -52,13 +53,17 @@ import java.util.regex.Pattern;
  * reproduce exactly; the prepended order of agile encryption, [MS-OFFCRYPTO] 2.3.4.11, does not). Word first replaces
  * the password with its legacy 32-bit key ([MS-OFFCRYPTO] 2.3.7.4's high word from the initial code array and the
  * encryption matrix, the low word as 2.3.7.1's verifier), written as eight upper-case hex digits in reversed byte
- * order ({@code "Example"}: key {@code 0x64CEED7E}, hashed as {@code "7EEDCE64"}); both Word elements take that
- * pre-processing. The 16-bit legacy verifier is [MS-OFFCRYPTO] 2.3.7.1 (method 1). Hash algorithms computed: MD5,
+ * order ({@code "Example"}: key {@code 0x64CEED7E}, hashed as {@code "7EEDCE64"}) for its editing restrictions
+ * ({@code w:documentProtection}, both sets); the password to modify ({@code w:writeProtection}) is hashed directly,
+ * as LibreOffice verifies it (review H-2 finding 2; no Word-written file was at hand). The 16-bit legacy verifier is [MS-OFFCRYPTO] 2.3.7.1 (method 1). Hash algorithms computed: MD5,
  * SHA-1, SHA-256, SHA-384, SHA-512 (the JDK's, each checked against an independent implementation); {@code
  * cryptAlgorithmSid} 3, 4, 12, 13, 14 name them (Part 4, 2.15.1.28); any other name or id (MD2, which no independent
  * implementation at hand could check, MD4, RIPEMD, WHIRLPOOL, a custom {@code algIdExt}) gets random bytes of the
- * input hash's length. The spin count is kept when it is a canonical integer of at most {@value #MAX_SPIN} (the
- * bound [MS-OI29500] gives for Word and [MS-XLSX] 2.6.56 for Excel), else written as {@value #DEFAULT_SPIN}. A salt
+ * input hash's length, and an id that is not one of these five is written as the one whose digest has that length
+ * (review H-2 finding 1: an author-chosen number never survives in it). The spin count is kept when it is a canonical
+ * integer of at most {@value #MAX_SPIN} (review H-2 finding 1: a larger one is an author-chosen number; Word and
+ * Excel accept up to 10,000,000, [MS-OI29500], [MS-XLSX] 2.6.56), else written as {@value #DEFAULT_SPIN}; ids and
+ * spin counts are written even on an element without a hash. A salt
  * keeps the input's length (16 bytes when it is not base64); a hash has its algorithm's length.
  *
  * <p><b>Tokens.</b> A salt is re-drawn (up to {@link ScrambleEngine#MAX_ATTEMPTS} times) until its base64, the
@@ -68,7 +73,7 @@ import java.util.regex.Pattern;
 public final class Protection {
     /** The password every regenerated verifier opens with. Documented for users in PLAN.md 2.2 "As built (H-2)". */
     public static final String PASSWORD = "sanitized";
-    static final int MAX_SPIN = 10_000_000;
+    static final int MAX_SPIN = 100_000;
     static final String DEFAULT_SPIN = "100000";
 
     static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -98,10 +103,12 @@ public final class Protection {
         Group iso = new Group("algorithmName", null, null, "hashValue", "saltValue", "spinCount");
         Group wordLegacy = new Group(null, "cryptAlgorithmSid", "algIdExt", "hash", "salt", "cryptSpinCount");
         Spec word = new Spec(W, true, List.of(iso, wordLegacy), List.of());
+        // review H-2 finding 2: the password to modify is hashed directly, as LibreOffice verifies it
+        Spec wordWrite = new Spec(W, false, List.of(iso, wordLegacy), List.of());
         Spec sheet = new Spec("", false, List.of(iso), List.of("password"));
         Map<QName, Spec> m = new java.util.HashMap<>();
         m.put(new QName(W, "documentProtection"), word);
-        m.put(new QName(W, "writeProtection"), word);
+        m.put(new QName(W, "writeProtection"), wordWrite);
         m.put(new QName(X, "sheetProtection"), sheet);
         m.put(new QName(X, "protectedRange"), sheet);
         m.put(new QName(X14, "protectedRange"), sheet);
@@ -130,7 +137,7 @@ public final class Protection {
      * @param unknown called once for each verifier regenerated as random bytes (an algorithm not computed here)
      */
     public static Map<Integer, String> plan(XmlToken.Start e, ScrambleEngine engine, KeptTokens kept, Budget budget,
-                                            Runnable unknown) throws SanitizeException {
+                                            Unknown unknown) throws SanitizeException {
         Spec spec = SPECS.get(e.name());
         Map<Integer, String> out = new TreeMap<>();
         if (spec == null) {
@@ -155,23 +162,26 @@ public final class Protection {
     }
 
     private static void group(XmlToken.Start e, Spec spec, Group g, ScrambleEngine engine, KeptTokens kept,
-                              Budget budget, Runnable unknown, Map<Integer, String> out) throws SanitizeException {
+                              Budget budget, Unknown unknown, Map<Integer, String> out) throws SanitizeException {
         int hashAt = index(e, spec.ns(), g.hash());
         int saltAt = index(e, spec.ns(), g.salt());
-        if (hashAt < 0 && saltAt < 0) {
-            return;
-        }
-        // the algorithm, as the output will name it (its rule keeps a listed name or id, scrambles anything else)
+        // the algorithm, as the output will name it (a name by its rule, which keeps a listed name and scrambles
+        // anything else; an id here, review H-2 finding 1: kept only when it is one this class computes)
         String algorithm = null;
+        int sidAt = -1;
         if (g.name() != null) {
             int at = index(e, spec.ns(), g.name());
             String v = at < 0 ? null : e.attributes().get(at).value();
             algorithm = v != null && NAMES.contains(v) && !engine.denied(v) ? v : null;
         } else {
-            int at = index(e, spec.ns(), g.sid());
-            String v = at < 0 ? null : e.attributes().get(at).value();
-            algorithm = v != null && v.matches("[0-9]{1,2}") && !engine.denied(v) ? SIDS.get(Integer.parseInt(v))
+            sidAt = index(e, spec.ns(), g.sid());
+            String v = sidAt < 0 ? null : e.attributes().get(sidAt).value();
+            algorithm = v != null && v.matches("[1-9][0-9]?") && !engine.denied(v) ? SIDS.get(Integer.parseInt(v))
                     : null;
+            if (algorithm != null) {
+                kept.keep(v, Kind.KEEP_INT.name());
+                out.put(sidAt, v);
+            }
             int ext = index(e, spec.ns(), g.algIdExt());
             if (ext >= 0) {
                 String x = e.attributes().get(ext).value();
@@ -189,7 +199,7 @@ public final class Protection {
         int spinAt = index(e, spec.ns(), g.spin());
         if (spinAt >= 0) {
             String v = e.attributes().get(spinAt).value();
-            if (v.matches("0|[1-9][0-9]{0,7}") && Integer.parseInt(v) <= MAX_SPIN && !engine.denied(v)) {
+            if (v.matches("0|[1-9][0-9]{0,5}") && Integer.parseInt(v) <= MAX_SPIN && !engine.denied(v)) {
                 spin = Integer.parseInt(v);
                 spinText = v;
             } else {
@@ -199,6 +209,16 @@ public final class Protection {
             kept.keep(spinText, Kind.KEEP_INT.name());
             out.put(spinAt, spinText);
         }
+        if (sidAt >= 0 && !out.containsKey(sidAt)) {
+            // an id this class does not compute: written as the computed algorithm whose digest has the length of
+            // the bytes drawn for the hash below (SHA-512 when there is none or no such algorithm)
+            String sid = sidFor(hashAt < 0 ? null : base64(e.attributes().get(hashAt).value()));
+            kept.keep(sid, Kind.KEEP_INT.name());
+            out.put(sidAt, sid);
+        }
+        if (hashAt < 0 && saltAt < 0) {
+            return;
+        }
         String saltIn = saltAt < 0 ? "" : e.attributes().get(saltAt).value();
         String hashIn = hashAt < 0 ? "" : e.attributes().get(hashAt).value();
         byte[] saltBytesIn = base64(saltIn);
@@ -207,8 +227,11 @@ public final class Protection {
                 : saltBytesIn != null && saltBytesIn.length > 0 && saltBytesIn.length <= 256 ? saltBytesIn.length : 16;
         int hashLength = hashBytesIn != null && hashBytesIn.length > 0 && hashBytesIn.length <= 256
                 ? hashBytesIn.length : 64;
+        if (sidAt >= 0 && algorithm == null) {
+            hashLength = LENGTHS.getOrDefault(Integer.parseInt(out.get(sidAt)), hashLength);
+        }
         if (algorithm == null && !hashIn.isEmpty()) {
-            unknown.run();
+            unknown.regenerated();
         }
         byte[] pw = spec.wordKey() ? wordKey(PASSWORD).getBytes(StandardCharsets.UTF_16LE)
                 : PASSWORD.getBytes(StandardCharsets.UTF_16LE);
@@ -236,6 +259,27 @@ public final class Protection {
         if (hashAt >= 0 && !hashIn.isEmpty()) {
             out.put(hashAt, hash64);
         }
+    }
+
+    /** The digest length of each computed {@code cryptAlgorithmSid}. */
+    static final Map<Integer, Integer> LENGTHS = Map.of(3, 16, 4, 20, 12, 32, 13, 48, 14, 64);
+
+    /** The computed id whose digest is {@code hash}'s length; 14 (SHA-512) when there is none. */
+    static String sidFor(byte[] hash) {
+        if (hash != null) {
+            for (Map.Entry<Integer, Integer> en : new TreeMap<>(LENGTHS).entrySet()) {
+                if (en.getValue() == hash.length) {
+                    return Integer.toString(en.getKey());
+                }
+            }
+        }
+        return "14";
+    }
+
+    /** What a verifier no known password opens means for the run (warning-class, review H-2 finding 3). */
+    @FunctionalInterface
+    public interface Unknown {
+        void regenerated() throws SanitizeException;
     }
 
     private static int index(XmlToken.Start e, String ns, String local) {

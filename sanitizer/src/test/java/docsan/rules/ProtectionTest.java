@@ -167,7 +167,7 @@ public class ProtectionTest {
     @Test
     public void spinCountsOutsideTheBoundAreReplaced() throws Exception {
         int[] unknown = {0};
-        for (String bad : List.of("10000001", "4294967295", "0100", "+5", "many")) {
+        for (String bad : List.of("100001", "10000000", "4294967295", "0100", "+5", "many")) {
             Map<String, String> p = plan(tag(SHEET, "", "algorithmName", "SHA-1", "hashValue", b64(range(0, 20)),
                     "saltValue", IN_SALT, "spinCount", bad), engine(), unknown);
             Check.eq(Protection.DEFAULT_SPIN, p.get("spinCount"), "replaced: " + bad);
@@ -175,8 +175,8 @@ public class ProtectionTest {
                     "verifies with the written count: " + bad);
         }
         Map<String, String> p = plan(tag(SHEET, "", "algorithmName", "SHA-1", "hashValue", b64(range(0, 20)),
-                "saltValue", IN_SALT, "spinCount", "10000000"), engine(), unknown);
-        Check.eq("10000000", p.get("spinCount"), "the bound itself is kept");
+                "saltValue", IN_SALT, "spinCount", "100000"), engine(), unknown);
+        Check.eq("100000", p.get("spinCount"), "the bound itself is kept (review H-2: 100000, not 10,000,000)");
     }
 
     @Test
@@ -259,10 +259,18 @@ public class ProtectionTest {
                 engine(), unknown);
         Check.isTrue(verifies("SHA-512", p.get("salt"), p.get("hash"), 100000,
                 Protection.wordKey(Protection.PASSWORD)), "legacy attributes: SHA-512 by id 14, through the key");
-        p = plan(tag(new QName(Protection.W, "writeProtection"), Protection.W, "algorithmName", "SHA-256",
-                "hashValue", b64(range(0, 32)), "saltValue", IN_SALT, "spinCount", "1000"), engine(), unknown);
+        p = plan(tag(doc, Protection.W, "algorithmName", "SHA-256", "hashValue", b64(range(0, 32)), "saltValue",
+                IN_SALT, "spinCount", "1000"), engine(), unknown);
         Check.isTrue(verifies("SHA-256", p.get("saltValue"), p.get("hashValue"), 1000,
                 Protection.wordKey(Protection.PASSWORD)), "ISO attributes, through the key");
+        // review H-2 finding 2: the password to modify is hashed directly (LibreOffice checks it so)
+        for (String[] set : new String[][] {{"algorithmName", "SHA-256", "hashValue", "saltValue", "spinCount"},
+                {"cryptAlgorithmSid", "12", "hash", "salt", "cryptSpinCount"}}) {
+            p = plan(tag(new QName(Protection.W, "writeProtection"), Protection.W, set[0], set[1], set[2],
+                    b64(range(0, 32)), set[3], IN_SALT, set[4], "1000"), engine(), unknown);
+            Check.isTrue(verifies("SHA-256", p.get(set[3]), p.get(set[2]), 1000, Protection.PASSWORD),
+                    "write protection: the password itself, " + set[2]);
+        }
         // a custom CryptoAPI algorithm: random, and said so; no extension (zero) is kept
         p = plan(tag(doc, Protection.W, "cryptAlgorithmSid", "4", "algIdExt", "0000800C", "cryptSpinCount", "10",
                 "hash", b64(range(0, 20)), "salt", IN_SALT), engine(), unknown);
@@ -289,6 +297,87 @@ public class ProtectionTest {
                 "spinValue", "50"), engine(), unknown);
         Check.isTrue(verifies("SHA-384", p.get("saltValue"), p.get("hashValue"), 50, Protection.PASSWORD),
                 "ISO attributes with spinValue");
+    }
+
+    /** Review H-2 finding 1: the author-chosen numbers of the review's list, planted where H-2 used to keep them. */
+    static final List<String> REVIEW_NUMBERS = List.of("918273645", "1A2B3C4D5E6F", "123456789", "04172736455",
+            "98765432109876543210", "736291845", "111222333", "9999999");
+
+    @Test
+    public void noAuthorChosenNumberSurvives() throws Exception {
+        int[] unknown = {0};
+        ScrambleEngine e = engine();
+        StringBuilder out = new StringBuilder();
+        QName doc = new QName(Protection.W, "documentProtection");
+        QName wp = new QName(Protection.W, "writeProtection");
+        QName mv = new QName(Protection.P, "modifyVerifier");
+        out.append(plan(tag(doc, Protection.W, "cryptAlgorithmSid", "736291845", "cryptSpinCount", "9999999",
+                "hash", b64(range(0, 20)), "salt", IN_SALT), e, unknown));
+        out.append(plan(tag(wp, Protection.W, "cryptAlgorithmSid", "123456789", "cryptSpinCount", "100"), e, unknown));
+        out.append(plan(tag(mv, "", "cryptAlgorithmSid", "736291845", "spinCount", "9999999", "algIdExt",
+                "918273645", "saltData", IN_SALT, "hashData", b64(range(0, 20))), e, unknown));
+        out.append(plan(tag(SHEET, "", "algorithmName", "SHA-1", "hashValue", b64(range(0, 20)), "saltValue",
+                IN_SALT, "spinCount", "9999999"), e, unknown));
+        for (String sd : List.of("O:S-1-918273645-7G:S-1-0x1A2B3C4D5E6F-55D:(A;;CC;;;S-1-918273645-8)",
+                "D:(A;;123456789;;;WD)(A;;04172736455;;;BA)(A;;0x7A3C9E21;;;BU)(A;;98765432109876543210;;;AU)",
+                "D:(A;;111222333;;;WD)")) {
+            String r = docsan.scramble.Sddl.rewrite(sd, e, k -> { });
+            out.append(r == null ? e.text(sd) : r);
+        }
+        String all = out.toString().toUpperCase(java.util.Locale.ROOT);
+        for (String n : REVIEW_NUMBERS) {
+            Check.isFalse(all.contains(n), "survives: " + n + " in " + all);
+        }
+    }
+
+    @Test
+    public void algorithmIdsAndSpinCountsAreBoundedEvenWithoutAHash() throws Exception {
+        int[] unknown = {0};
+        QName doc = new QName(Protection.W, "documentProtection");
+        Map<String, String> p = plan(tag(doc, Protection.W, "cryptAlgorithmSid", "14", "cryptSpinCount", "100000"),
+                engine(), unknown);
+        Check.eq("14", p.get("cryptAlgorithmSid"), "a computed id kept");
+        Check.eq("100000", p.get("cryptSpinCount"), "the bound kept");
+        p = plan(tag(doc, Protection.W, "cryptAlgorithmSid", "2", "cryptSpinCount", "100001"), engine(), unknown);
+        Check.isTrue(Protection.SIDS.containsKey(Integer.parseInt(p.get("cryptAlgorithmSid"))),
+                "an id not computed is rewritten to one that is: " + p.get("cryptAlgorithmSid"));
+        Check.eq("100000", p.get("cryptSpinCount"), "above 100000: 100000");
+        p = plan(tag(SHEET, "", "algorithmName", "SHA-1", "hashValue", b64(range(0, 20)), "saltValue", IN_SALT,
+                "spinCount", "100001"), engine(), unknown);
+        Check.eq("100000", p.get("spinCount"), "a spin count above 100000 is written as 100000");
+        Check.isTrue(verifies("SHA-1", p.get("saltValue"), p.get("hashValue"), 100000, Protection.PASSWORD),
+                "and the hash uses it");
+    }
+
+    /** A presentation part with {@code verifier} through a plain {@link RuleVisitor} under {@code strictness}. */
+    static String presentation(String verifier, docsan.core.Options.Strictness strictness,
+                               List<docsan.report.WarningCode> warnings) throws Exception {
+        String xml = "<p:presentation xmlns:p=\"" + Protection.P + "\">" + verifier + "</p:presentation>";
+        ScrambleEngine e = engine();
+        KeptTokens kept = new KeptTokens();
+        RuleVisitor v = new RuleVisitor(PmlParts.rules(), new ValueRewriter(e, kept), kept,
+                new RuleVisitor.Policy(strictness, 3, warnings::add), null);
+        return new String(docsan.xml.XmlRewriter.rewrite(xml.getBytes(StandardCharsets.UTF_8), v,
+                Budget.unlimited()).bytes(), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    public void aVerifierNoPasswordOpensIsAWarning() throws Exception {
+        // review H-2 finding 3: warning-class (D6), so strict fails (exit 6) and standard reports it
+        String unknown = "<p:modifyVerifier algorithmName=\"WHIRLPOOL\" hashValue=\"" + IN_HASH + "\" saltValue=\""
+                + IN_SALT + "\" spinValue=\"100\"/>";
+        List<docsan.report.WarningCode> warnings = new ArrayList<>();
+        docsan.core.SanitizeException x = Check.fails(docsan.core.SanitizeException.class,
+                () -> presentation(unknown, docsan.core.Options.Strictness.STRICT, warnings), "strict");
+        Check.eq(docsan.core.ExitCode.POLICY_VIOLATION, x.code(), "exit 6");
+        Check.eq(docsan.log.LogCode.PROTECTION_HASH_UNKNOWN, x.reason(), "the reason");
+        String out = presentation(unknown, docsan.core.Options.Strictness.STANDARD, warnings);
+        Check.eq(List.of(docsan.report.WarningCode.UNKNOWN_HASH_TYPE), warnings, "standard: one warning");
+        Check.isFalse(out.contains(IN_HASH) || out.contains(IN_SALT), "regenerated");
+        warnings.clear();
+        presentation("<p:modifyVerifier algorithmName=\"SHA-512\" hashValue=\"" + IN_HASH + "\" saltValue=\""
+                + IN_SALT + "\" spinValue=\"100\"/>", docsan.core.Options.Strictness.STRICT, warnings);
+        Check.eq(List.of(), warnings, "a computed verifier is no warning");
     }
 
     // ---- the specification table and the rule files ----------------------------------------------------------------

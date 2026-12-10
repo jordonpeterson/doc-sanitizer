@@ -24,7 +24,8 @@ import static docsan.ooxml.wml.WmlPartsTest.skeleton;
 /**
  * A protected Word document through the standard registry in strict mode (work item H-2): editing restrictions with
  * the transitional legacy verifier (Word 2007-2013) and write protection with the ISO verifier (Word 2016 on), plus
- * an editable range for a named user. Both verifiers open with the fixed password through Word's legacy key, the
+ * an editable range for a named user. Both verifiers open with the fixed password (editing restrictions through
+ * Word's legacy key, the password to modify directly), the
  * salts are fresh, the input's hashes and salts are gone, the restriction and its enforcement are kept, the user is
  * scrambled, the range's start and end still match, the markup is unchanged and pass 3 passes. Invented content.
  */
@@ -81,9 +82,14 @@ public class WmlProtectionTest {
     }
 
     static boolean opens(String algorithm, String salt, String hash, int spin) throws Exception {
+        return opens(algorithm, salt, hash, spin, WORD_KEY);
+    }
+
+    /** {@code secret}: Word's key for editing restrictions, the password itself for write protection. */
+    static boolean opens(String algorithm, String salt, String hash, int spin, String secret) throws Exception {
         MessageDigest md = MessageDigest.getInstance(algorithm);
         md.update(Base64.getDecoder().decode(salt));
-        byte[] h = md.digest(WORD_KEY.getBytes(StandardCharsets.UTF_16LE));
+        byte[] h = md.digest(secret.getBytes(StandardCharsets.UTF_16LE));
         for (int i = 0; i < spin; i++) {
             md.update(h);
             md.update(new byte[] {(byte) i, (byte) (i >> 8), (byte) (i >> 16), (byte) (i >> 24)});
@@ -100,7 +106,8 @@ public class WmlProtectionTest {
         Check.isTrue(opens("SHA-256", attr(s, "w:documentProtection", "w:salt"),
                 attr(s, "w:documentProtection", "w:hash"), 100000), "editing restrictions (id 12: SHA-256)");
         Check.isTrue(opens("SHA-512", attr(s, "w:writeProtection", "w:saltValue"),
-                attr(s, "w:writeProtection", "w:hashValue"), 100000), "write protection");
+                attr(s, "w:writeProtection", "w:hashValue"), 100000, Protection.PASSWORD),
+                "write protection: the password itself (review H-2 finding 2)");
         Check.eq("readOnly", attr(s, "w:documentProtection", "w:edit"), "the restriction kept");
         Check.eq("1", attr(s, "w:documentProtection", "w:enforcement"), "and enforced");
         Check.eq("SHA-512", attr(s, "w:writeProtection", "w:algorithmName"), "the algorithm's name kept");

@@ -741,18 +741,18 @@ element p:modifyVerifier
 attr p:modifyVerifier algorithmName KEEP_ENUM pml.hash-algorithm   # xsd:string: the hash algorithm of the write-protection password (Part 1, 19.2.1.19 modifyVerifier; the names listed above)
 attr p:modifyVerifier hashValue BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
 attr p:modifyVerifier saltValue BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
-attr p:modifyVerifier spinValue KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier spinValue KEEP_INT 0..4294967295   # xsd:unsignedInt: written by docsan.rules.Protection (at most 100000)
 attr p:modifyVerifier cryptProviderType KEEP_ENUM pml.s.ST_CryptProv   # s:ST_CryptProv
 attr p:modifyVerifier cryptAlgorithmClass KEEP_ENUM pml.s.ST_AlgClass   # s:ST_AlgClass
 attr p:modifyVerifier cryptAlgorithmType KEEP_ENUM pml.s.ST_AlgType   # s:ST_AlgType
-attr p:modifyVerifier cryptAlgorithmSid KEEP_INT 0..4294967295   # xsd:unsignedInt
-attr p:modifyVerifier spinCount KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier cryptAlgorithmSid KEEP_INT 0..4294967295   # xsd:unsignedInt: written by docsan.rules.Protection (one of the ids it computes; review H-2 finding 1)
+attr p:modifyVerifier spinCount KEEP_INT 0..4294967295   # xsd:unsignedInt: written by docsan.rules.Protection (at most 100000)
 attr p:modifyVerifier saltData BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
 attr p:modifyVerifier hashData BASE64 verifier   # xsd:base64Binary: a password verifier's hash or salt, regenerated with its element's other verifier attributes by docsan.rules.Protection (H-2: the fixed password, a fresh salt)
 attr p:modifyVerifier cryptProvider TEXT   # xsd:string
-attr p:modifyVerifier algIdExt KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier algIdExt IDENT uint32   # xsd:unsignedInt: a CryptoAPI algorithm id; zero (none) is kept by docsan.rules.Protection, any other regenerated (review H-2 finding 1, as w:algIdExt)
 attr p:modifyVerifier algIdExtSource TEXT   # xsd:string
-attr p:modifyVerifier cryptProviderTypeExt KEEP_INT 0..4294967295   # xsd:unsignedInt
+attr p:modifyVerifier cryptProviderTypeExt IDENT uint32   # xsd:unsignedInt: a CryptoAPI provider type; regenerated (review H-2 finding 1, as w:cryptProviderTypeExt)
 attr p:modifyVerifier cryptProviderTypeExtSource TEXT   # xsd:string
 
 # p:newsflash: p:CT_Empty

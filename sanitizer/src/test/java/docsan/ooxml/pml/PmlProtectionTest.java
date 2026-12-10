@@ -48,6 +48,24 @@ public class PmlProtectionTest {
     }
 
     @Test
+    public void algorithmExtensionsAreRegenerated() throws Exception {
+        // review H-2 finding 1: author-chosen numbers in the extension attributes never survive
+        String v = "<p:modifyVerifier cryptProviderType=\"custom\" cryptAlgorithmClass=\"hash\""
+                + " cryptAlgorithmType=\"typeAny\" cryptAlgorithmSid=\"4\" spinCount=\"100000\" saltData=\"" + SALT
+                + "\" hashData=\"" + HASH + "\" algIdExt=\"0\" cryptProviderTypeExt=\"111222333\"/>";
+        PmlPartsTest.Run r = run(v);
+        Check.isTrue(r.check().passed(), "pass 3 passes");
+        String p = r.members().get("ppt/presentation.xml");
+        Check.eq(List.of("0"), attrs(p, "p:modifyVerifier", "algIdExt"), "no extension: kept");
+        Check.isFalse(p.contains("111222333"), "the provider extension regenerated");
+        Check.isTrue(opens("SHA-1", attrs(p, "p:modifyVerifier", "saltData").get(0),
+                attrs(p, "p:modifyVerifier", "hashData").get(0), 100000), "still opens");
+        PmlPartsTest.Run custom = PmlPartsTest.run(PmlPartsTest.sample(Map.of("presentation.xml", presentation(
+                v.replace("algIdExt=\"0\"", "algIdExt=\"918273645\"")))), Options.Strictness.STANDARD);
+        Check.isFalse(custom.members().get("ppt/presentation.xml").contains("918273645"), "a custom id regenerated");
+    }
+
+    @Test
     public void legacyAndIsoVerifiersOpenWithTheFixedPassword() throws Exception {
         String legacy = "<p:modifyVerifier cryptProviderType=\"rsaAES\" cryptAlgorithmClass=\"hash\""
                 + " cryptAlgorithmType=\"typeAny\" cryptAlgorithmSid=\"4\" spinCount=\"100000\" saltData=\"" + SALT
