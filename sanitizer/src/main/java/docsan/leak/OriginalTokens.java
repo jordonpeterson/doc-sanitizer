@@ -122,6 +122,26 @@ public final class OriginalTokens implements LayerSink {
         }
     }
 
+    /** Positions that must change, by unit (H-4a): see {@link LayerSink#differ}. */
+    private final java.util.Map<String, java.util.TreeSet<Integer>> differs = new java.util.HashMap<>();
+    private long differCount;
+
+    @Override
+    public void differ(String unit, int offset) {
+        if (differs.computeIfAbsent(unit, u -> new java.util.TreeSet<>()).add(offset) && ++differCount > MAX_CUTS) {
+            throw new TooMany();
+        }
+    }
+
+    /** The positions of every unit that must change, for {@code ScrambleEngine#differs}. */
+    public java.util.Map<String, int[]> differs() {
+        java.util.Map<String, int[]> out = new java.util.HashMap<>();
+        for (java.util.Map.Entry<String, java.util.TreeSet<Integer>> e : differs.entrySet()) {
+            out.put(e.getKey(), e.getValue().stream().mapToInt(Integer::intValue).toArray());
+        }
+        return out;
+    }
+
     /** Most cut points kept (each is a line break inside a word of a wrapped payload); exit 8 beyond. */
     static final long MAX_CUTS = 4L << 20;
 

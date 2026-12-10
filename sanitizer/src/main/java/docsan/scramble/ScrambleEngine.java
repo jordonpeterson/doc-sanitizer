@@ -153,6 +153,45 @@ public final class ScrambleEngine {
         cuts = byUnit;
     }
 
+    /** Positions that must change, by unit (H-4a), code point offsets; see {@link #differs}. */
+    private Map<String, int[]> differs = Map.of();
+    /** The unit being drawn and its positions that must change, or null. */
+    private String unitNow;
+    private int[] differNow;
+
+    /**
+     * Added in H-4a: for a unit that occurs in a text payload of a base64 body a leak checker reads as words, the
+     * code point offsets whose output must differ from the unit's own character. A character that the scramble leaves
+     * as it is, between bytes that stay (the closing {@code "}} of a JSON string, a markup delimiter), writes the
+     * same three-byte group, so the same four base64 characters, and a word they spell is an input word in the output
+     * (CONTRACT 1.7, C1). It is the lowest rule, as the "not the unit itself" rule of short units: a draw that meets
+     * it is preferred, and when none does (a character with no alternative in its pool) the best draw stands.
+     * Called once, after pass 1 and before any draw.
+     */
+    public void differs(Map<String, int[]> byUnit) {
+        if (drawn) {
+            throw new IllegalStateException("differs after the first draw");
+        }
+        differs = byUnit;
+    }
+
+    private boolean differOk(String res) {
+        if (differNow == null) {
+            return true;
+        }
+        int[] a = unitNow.codePoints().toArray();
+        int[] b = res.codePoints().toArray();
+        if (a.length != b.length) {
+            return true;
+        }
+        for (int k : differNow) {
+            if (k < a.length && a[k] == b[k]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Whether a value contains a deny-list entry: a handler must not keep such a value as structural. */
     public boolean denied(CharSequence value) {
         return lists.denied(value);
@@ -310,11 +349,15 @@ public final class ScrambleEngine {
         Predicate<String> soft = injective ? n -> true
                 : n -> !(plan.positions >= 2 && n.equals(self)) && !(unique && used.contains(n));
         cutsNow = cuts.get(unit);
+        differNow = differs.get(unit);
+        unitNow = unit;
         String res;
         try {
             res = solve(plan, new byte[0], utf8(unit), injective || lone, hard, soft);
         } finally {
             cutsNow = null;
+            differNow = null;
+            unitNow = null;
         }
         memo.put(unit, res);
         used.add(Uni.norm(res));
@@ -322,9 +365,44 @@ public final class ScrambleEngine {
         return res;
     }
 
+    /**
+     * Added in H-4a: whether a result with characters beyond ASCII has a token of the input in a single-byte reading of
+     * its UTF-8 bytes. Pass 3 and a leak checker read a layer that is not valid UTF-8 (for example the text of a
+     * document with percent escapes decoded to bytes) as Latin-1 and as windows-1252, and there a character such as
+     * U+1ED1 (bytes E1 BB 91) is the three characters {@code á»‘}: the word it stood in is cut where those letters are
+     * not letters ({@code wf}+U+1ED1+{@code edu} is read as {@code wfá} and {@code edu}), and a piece can be an input
+     * token that the UTF-8 reading, which sees one word, does not hold. An ASCII result reads the same in every
+     * layer; the check costs nothing there, and nothing when the input has no tokens.
+     */
+    private boolean singleByteHit(String res) {
+        if (avoid.size() == 0) {
+            return false;
+        }
+        boolean ascii = true;
+        for (int i = 0; i < res.length() && ascii; i++) {
+            ascii = res.charAt(i) < 0x80;
+        }
+        if (ascii) {
+            return false;
+        }
+        byte[] b = res.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (avoid.hitBy(new String(b, java.nio.charset.StandardCharsets.ISO_8859_1))) {
+            return true;
+        }
+        for (byte x : b) {
+            if ((x & 0xFF) >= 0x80 && (x & 0xFF) <= 0x9F) {
+                return avoid.hitBy(new String(b, WINDOWS_1252));
+            }
+        }
+        return false;
+    }
+
+    private static final java.nio.charset.Charset WINDOWS_1252 = java.nio.charset.Charset.forName("windows-1252");
+
     /** Whether a result breaks a token rule: an input token, a deny-list entry or a URL scheme word. */
     private boolean tokenOk(String res, String normalized) {
-        if (avoid.hitBy(res) || lists.deniedNormalized(normalized) || SCHEMES.contains(normalized)) {
+        if (avoid.hitBy(res) || lists.deniedNormalized(normalized) || SCHEMES.contains(normalized)
+                || singleByteHit(res)) {
             return false;
         }
         if (cutsNow != null) {
@@ -386,7 +464,7 @@ public final class ScrambleEngine {
 
     private int score(String res, Predicate<String> hard, Predicate<String> soft) {
         String n = Uni.norm(res);
-        return (hard.test(n) ? 4 : 0) | (tokenOk(res, n) ? 2 : 0) | (soft.test(n) ? 1 : 0);
+        return (hard.test(n) ? 4 : 0) | (tokenOk(res, n) ? 2 : 0) | (soft.test(n) && differOk(res) ? 1 : 0);
     }
 
     /**
