@@ -3327,11 +3327,11 @@ attr w15:webExtensionCreated w:val KEEP_BOOL   # s:ST_OnOff ([MS-DOCX] 5.2)
 #
 # Kinds. The w14 schema declares attributeFormDefault="qualified", so every attribute of a w14 element is w14:-prefixed.
 # The w14 text effects restate DrawingML types (a:ST_PositiveCoordinate, a:ST_Percentage, a:ST_PositiveFixedAngle,
-# ...): each gets the kind dml.rules gives the same DrawingML type (KEEP_MEASURE, KEEP_INT over the angle's range),
-# so a text effect and a shape effect are kept or scrambled alike. Enumerations are KEEP_ENUM over exactly the values
-# of 5.1 (wml.w14.*). Flags are
-# KEEP_BOOL. Ids Word draws are IDENT, within the bounds [MS-DOCX] requires. Numbers whose type is wider than what Word
-# writes are kept only within five digits (gate-issues/023's precedent).
+# ...): each is kept only within its type's range and with at most five significant digits (review H-1b round 1, F1;
+# see the run-property block below), narrower than dml.rules keeps the same DrawingML types (gate-issues/020).
+# Enumerations are KEEP_ENUM over exactly the values of 5.1 (wml.w14.*). Flags are KEEP_BOOL. Ids Word draws are
+# IDENT, within the bounds [MS-DOCX] requires. Numbers whose type is wider than what Word writes are kept only within
+# five digits (gate-issues/023's precedent).
 
 # w15:restartNumberingAfterBreak ([MS-DOCX] 2.5.2.1, integrated on w:abstractNum by 2.2.10): w12:ST_OnOff
 attr w:abstractNum w15:restartNumberingAfterBreak KEEP_BOOL   # s:ST_OnOff, [MS-DOCX] 2.5.2.1
@@ -3359,6 +3359,12 @@ element w14:entityPicker   # w:CT_Empty
 # kept within five digits
 element w15:footnoteColumns   # w12:CT_DecimalNumber, [MS-DOCX] 2.5.1.8
 attr w15:footnoteColumns w:val KEEP_INT 0..99999   # w:ST_DecimalNumber
+# w:uiCompat97To2003 (review H-1b round 1): "Disable UI Functionality Not Compatible with Word97-2003", a child of
+# w:settings of type CT_OnOff in ECMA-376 1st edition (2006) Part 4, WordprocessingML settings (2.15; settings is
+# 2.15.1.78). Word 2007 writes it; ISO/IEC 29500-4:2016's schema, from which the rest of this file is built, no
+# longer has it. A flag.
+element w:settings/w:uiCompat97To2003   # w:CT_OnOff (ECMA-376 1st edition, Part 4, 2.15)
+attr w:settings/w:uiCompat97To2003 w:val KEEP_BOOL   # s:ST_OnOff
 # w15:collapsed ([MS-DOCX] 5.2: w12:CT_OnOff; [OBS] in w:pPr, a collapsed heading)
 element w15:collapsed   # w12:CT_OnOff
 attr w15:collapsed w:val KEEP_BOOL   # s:ST_OnOff
@@ -3381,134 +3387,186 @@ vocab wml.w14.ST_PresetLineDashVal solid dot sysDot dash sysDash lgDash dashDot 
 vocab wml.w14.ST_SchemeColorVal bg1 tx1 bg2 tx2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink dk1 lt1 dk2 lt2 phClr   # w14:ST_SchemeColorVal ([MS-DOCX] 5.1)
 vocab wml.w14.ST_RectAlignment none tl t tr l ctr r bl b br   # w14:ST_RectAlignment ([MS-DOCX] 5.1)
 vocab wml.w14.ST_PresetMaterialType legacyMatte legacyPlastic legacyMetal legacyWireframe matte plastic metal warmMatte translucentPowder powder dkEdge softEdge clear flat softmetal none   # w14:ST_PresetMaterialType ([MS-DOCX] 5.1)
-# w14:ligatures (2.6.1.17: CT_Ligatures), w14:numForm (2.6.1.18: CT_NumForm), w14:numSpacing (2.6.1.19: CT_NumSpacing)
-element w14:ligatures   # w14:CT_Ligatures, [MS-DOCX] 2.6.1.17
-attr w14:ligatures w14:val KEEP_ENUM wml.w14.ST_Ligatures   # w14:ST_Ligatures (2.6.4.3)
-element w14:numForm   # w14:CT_NumForm, [MS-DOCX] 2.6.1.18
-attr w14:numForm w14:val KEEP_ENUM wml.w14.ST_NumForm   # w14:ST_NumForm
-element w14:numSpacing   # w14:CT_NumSpacing, [MS-DOCX] 2.6.1.19
-attr w14:numSpacing w14:val KEEP_ENUM wml.w14.ST_NumSpacing   # w14:ST_NumSpacing
-# w14:stylisticSets (2.6.1.24: CT_StylisticSets) and w14:styleSet (CT_StyleSet): an OpenType stylistic set number
-# (w:ST_UnsignedDecimalNumber; OpenType has ss01 to ss20), kept within five digits, and a flag
-element w14:stylisticSets   # w14:CT_StylisticSets, [MS-DOCX] 2.6.1.24
-element w14:styleSet   # w14:CT_StyleSet
-attr w14:styleSet w14:id KEEP_INT 0..99999   # w:ST_UnsignedDecimalNumber
-attr w14:styleSet w14:val KEEP_BOOL   # w14:ST_OnOff
-# w14:cntxtAlts (2.6.1.2: w14:CT_OnOff)
-element w14:cntxtAlts   # w14:CT_OnOff, [MS-DOCX] 2.6.1.2
-attr w14:cntxtAlts w14:val KEEP_BOOL   # w14:ST_OnOff
+# Each element is declared under the parent its schema type gives it (review H-1b round 1): the twelve run-property
+# extensions under w:rPr (2.2.1: every rPr of ISO/IEC 29500-1 17.3.2.28, so a run's, a paragraph mark's, a style's,
+# a numbering level's and the default run properties), every child under the complex type of 5.1 that holds it. The
+# same element under another parent (a text effect in w:pPr, a colour directly in w:rPr) has no rule there: exit 6.
+#
+# Numbers (review H-1b round 1, F1). The types are DrawingML's, but no value is kept beyond what the type allows:
+#   a:ST_PositiveFixedPercentage                      KEEP_INT 0..100000 (1000ths of a percent, at most 100%)
+#   a:ST_Percentage, a:ST_PositivePercentage, a:ST_PositiveCoordinate, a:ST_PositiveFixedAngle, a:ST_FixedAngle,
+#   a:ST_LineWidth                                    KEEP_INT over the type's range, sig5: at most five significant
+#                                                     digits (Keep.significant). Word writes these as a few digits
+#                                                     and zeros (2700000 is 45 degrees, 50800 is 4 pt, 175000 is
+#                                                     175%); a value of six or more significant digits is one an
+#                                                     author or a generator chose and is scrambled digit by digit,
+#                                                     as gate-issues/023 proposes for diagrams.
+# No unit suffix and no fraction is kept (ECMA-376 Part 4's transitional types are integers).
 # w14:glow (2.6.1.16: CT_Glow)
-element w14:glow   # w14:CT_Glow, [MS-DOCX] 2.6.1.16
-attr w14:glow w14:rad KEEP_MEASURE   # a:ST_PositiveCoordinate
+element w:rPr/w14:glow   # w14:CT_Glow, [MS-DOCX] 2.6.1.16
+attr w:rPr/w14:glow w14:rad KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+element w14:glow/w14:srgbClr   # w14:CT_SRgbColor
+attr w14:glow/w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB (kept as DrawingML's a:srgbClr is: gate-issues/020, 026)
+element w14:srgbClr/w14:tint   # w14:CT_PositiveFixedPercentage
+attr w14:srgbClr/w14:tint w14:val KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+element w14:srgbClr/w14:shade   # w14:CT_PositiveFixedPercentage
+attr w14:srgbClr/w14:shade w14:val KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+element w14:srgbClr/w14:alpha   # w14:CT_PositiveFixedPercentage
+attr w14:srgbClr/w14:alpha w14:val KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+element w14:srgbClr/w14:hueMod   # w14:CT_PositivePercentage
+attr w14:srgbClr/w14:hueMod w14:val KEEP_INT 0..2147483647 sig5   # a:ST_PositivePercentage (xsd:int, 0 or more)
+element w14:srgbClr/w14:sat   # w14:CT_Percentage
+attr w14:srgbClr/w14:sat w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:srgbClr/w14:satOff   # w14:CT_Percentage
+attr w14:srgbClr/w14:satOff w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:srgbClr/w14:satMod   # w14:CT_Percentage
+attr w14:srgbClr/w14:satMod w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:srgbClr/w14:lum   # w14:CT_Percentage
+attr w14:srgbClr/w14:lum w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:srgbClr/w14:lumOff   # w14:CT_Percentage
+attr w14:srgbClr/w14:lumOff w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:srgbClr/w14:lumMod   # w14:CT_Percentage
+attr w14:srgbClr/w14:lumMod w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:glow/w14:schemeClr   # w14:CT_SchemeColor
+attr w14:glow/w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
+element w14:schemeClr/w14:tint   # w14:CT_PositiveFixedPercentage
+attr w14:schemeClr/w14:tint w14:val KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+element w14:schemeClr/w14:shade   # w14:CT_PositiveFixedPercentage
+attr w14:schemeClr/w14:shade w14:val KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+element w14:schemeClr/w14:alpha   # w14:CT_PositiveFixedPercentage
+attr w14:schemeClr/w14:alpha w14:val KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+element w14:schemeClr/w14:hueMod   # w14:CT_PositivePercentage
+attr w14:schemeClr/w14:hueMod w14:val KEEP_INT 0..2147483647 sig5   # a:ST_PositivePercentage (xsd:int, 0 or more)
+element w14:schemeClr/w14:sat   # w14:CT_Percentage
+attr w14:schemeClr/w14:sat w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:schemeClr/w14:satOff   # w14:CT_Percentage
+attr w14:schemeClr/w14:satOff w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:schemeClr/w14:satMod   # w14:CT_Percentage
+attr w14:schemeClr/w14:satMod w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:schemeClr/w14:lum   # w14:CT_Percentage
+attr w14:schemeClr/w14:lum w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:schemeClr/w14:lumOff   # w14:CT_Percentage
+attr w14:schemeClr/w14:lumOff w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:schemeClr/w14:lumMod   # w14:CT_Percentage
+attr w14:schemeClr/w14:lumMod w14:val KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
 # w14:shadow (2.6.1.23: CT_Shadow)
-element w14:shadow   # w14:CT_Shadow, [MS-DOCX] 2.6.1.23
-attr w14:shadow w14:blurRad KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:shadow w14:dist KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:shadow w14:dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
-attr w14:shadow w14:sx KEEP_MEASURE   # a:ST_Percentage
-attr w14:shadow w14:sy KEEP_MEASURE   # a:ST_Percentage
-attr w14:shadow w14:kx KEEP_INT -5399999..5399999   # a:ST_FixedAngle
-attr w14:shadow w14:ky KEEP_INT -5399999..5399999   # a:ST_FixedAngle
-attr w14:shadow w14:algn KEEP_ENUM wml.w14.ST_RectAlignment   # w14:ST_RectAlignment
+element w:rPr/w14:shadow   # w14:CT_Shadow, [MS-DOCX] 2.6.1.23
+attr w:rPr/w14:shadow w14:blurRad KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w:rPr/w14:shadow w14:dist KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w:rPr/w14:shadow w14:dir KEEP_INT 0..21599999 sig5   # a:ST_PositiveFixedAngle (0 to less than 21600000)
+attr w:rPr/w14:shadow w14:sx KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+attr w:rPr/w14:shadow w14:sy KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+attr w:rPr/w14:shadow w14:kx KEEP_INT -5399999..5399999 sig5   # a:ST_FixedAngle (more than -5400000, less than 5400000)
+attr w:rPr/w14:shadow w14:ky KEEP_INT -5399999..5399999 sig5   # a:ST_FixedAngle (more than -5400000, less than 5400000)
+attr w:rPr/w14:shadow w14:algn KEEP_ENUM wml.w14.ST_RectAlignment   # w14:ST_RectAlignment
+element w14:shadow/w14:srgbClr   # w14:CT_SRgbColor
+attr w14:shadow/w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB (kept as DrawingML's a:srgbClr is: gate-issues/020, 026)
+element w14:shadow/w14:schemeClr   # w14:CT_SchemeColor
+attr w14:shadow/w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
 # w14:reflection (2.6.1.21: CT_Reflection)
-element w14:reflection   # w14:CT_Reflection, [MS-DOCX] 2.6.1.21
-attr w14:reflection w14:blurRad KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:reflection w14:stA KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-attr w14:reflection w14:stPos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-attr w14:reflection w14:endA KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-attr w14:reflection w14:endPos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-attr w14:reflection w14:dist KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:reflection w14:dir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
-attr w14:reflection w14:fadeDir KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
-attr w14:reflection w14:sx KEEP_MEASURE   # a:ST_Percentage
-attr w14:reflection w14:sy KEEP_MEASURE   # a:ST_Percentage
-attr w14:reflection w14:kx KEEP_INT -5399999..5399999   # a:ST_FixedAngle
-attr w14:reflection w14:ky KEEP_INT -5399999..5399999   # a:ST_FixedAngle
-attr w14:reflection w14:algn KEEP_ENUM wml.w14.ST_RectAlignment   # w14:ST_RectAlignment
+element w:rPr/w14:reflection   # w14:CT_Reflection, [MS-DOCX] 2.6.1.21
+attr w:rPr/w14:reflection w14:blurRad KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w:rPr/w14:reflection w14:stA KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+attr w:rPr/w14:reflection w14:stPos KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+attr w:rPr/w14:reflection w14:endA KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+attr w:rPr/w14:reflection w14:endPos KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+attr w:rPr/w14:reflection w14:dist KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w:rPr/w14:reflection w14:dir KEEP_INT 0..21599999 sig5   # a:ST_PositiveFixedAngle (0 to less than 21600000)
+attr w:rPr/w14:reflection w14:fadeDir KEEP_INT 0..21599999 sig5   # a:ST_PositiveFixedAngle (0 to less than 21600000)
+attr w:rPr/w14:reflection w14:sx KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+attr w:rPr/w14:reflection w14:sy KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+attr w:rPr/w14:reflection w14:kx KEEP_INT -5399999..5399999 sig5   # a:ST_FixedAngle (more than -5400000, less than 5400000)
+attr w:rPr/w14:reflection w14:ky KEEP_INT -5399999..5399999 sig5   # a:ST_FixedAngle (more than -5400000, less than 5400000)
+attr w:rPr/w14:reflection w14:algn KEEP_ENUM wml.w14.ST_RectAlignment   # w14:ST_RectAlignment
 # w14:textOutline (2.6.1.26: CT_TextOutlineEffect)
-element w14:textOutline   # w14:CT_TextOutlineEffect, [MS-DOCX] 2.6.1.26
-attr w14:textOutline w14:w KEEP_INT 0..20116800   # a:ST_LineWidth
-attr w14:textOutline w14:cap KEEP_ENUM wml.w14.ST_LineCap   # w14:ST_LineCap
-attr w14:textOutline w14:cmpd KEEP_ENUM wml.w14.ST_CompoundLine   # w14:ST_CompoundLine
-attr w14:textOutline w14:algn KEEP_ENUM wml.w14.ST_PenAlignment   # w14:ST_PenAlignment
+element w:rPr/w14:textOutline   # w14:CT_TextOutlineEffect, [MS-DOCX] 2.6.1.26
+attr w:rPr/w14:textOutline w14:w KEEP_INT 0..20116800 sig5   # a:ST_LineWidth (0 to 20116800)
+attr w:rPr/w14:textOutline w14:cap KEEP_ENUM wml.w14.ST_LineCap   # w14:ST_LineCap
+attr w:rPr/w14:textOutline w14:cmpd KEEP_ENUM wml.w14.ST_CompoundLine   # w14:ST_CompoundLine
+attr w:rPr/w14:textOutline w14:algn KEEP_ENUM wml.w14.ST_PenAlignment   # w14:ST_PenAlignment
+element w14:textOutline/w14:noFill   # w14:CT_Empty
+element w14:textOutline/w14:solidFill   # w14:CT_SolidColorFillProperties
+element w14:solidFill/w14:srgbClr   # w14:CT_SRgbColor
+attr w14:solidFill/w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB (kept as DrawingML's a:srgbClr is: gate-issues/020, 026)
+element w14:solidFill/w14:schemeClr   # w14:CT_SchemeColor
+attr w14:solidFill/w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
+element w14:textOutline/w14:gradFill   # w14:CT_GradientFillProperties
+element w14:gradFill/w14:gsLst   # w14:CT_GradientStopList
+element w14:gsLst/w14:gs   # w14:CT_GradientStop
+attr w14:gsLst/w14:gs w14:pos KEEP_INT 0..100000   # a:ST_PositiveFixedPercentage (0 to 100000)
+element w14:gs/w14:srgbClr   # w14:CT_SRgbColor
+attr w14:gs/w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB (kept as DrawingML's a:srgbClr is: gate-issues/020, 026)
+element w14:gs/w14:schemeClr   # w14:CT_SchemeColor
+attr w14:gs/w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
+element w14:gradFill/w14:lin   # w14:CT_LinearShadeProperties
+attr w14:gradFill/w14:lin w14:ang KEEP_INT 0..21599999 sig5   # a:ST_PositiveFixedAngle (0 to less than 21600000)
+attr w14:gradFill/w14:lin w14:scaled KEEP_BOOL   # w14:ST_OnOff
+element w14:gradFill/w14:path   # w14:CT_PathShadeProperties
+attr w14:gradFill/w14:path w14:path KEEP_ENUM wml.w14.ST_PathShadeType   # w14:ST_PathShadeType
+element w14:path/w14:fillToRect   # w14:CT_RelativeRect
+attr w14:path/w14:fillToRect w14:l KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+attr w14:path/w14:fillToRect w14:t KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+attr w14:path/w14:fillToRect w14:r KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+attr w14:path/w14:fillToRect w14:b KEEP_INT -2147483648..2147483647 sig5   # a:ST_Percentage (xsd:int)
+element w14:textOutline/w14:prstDash   # w14:CT_PresetLineDashProperties
+attr w14:textOutline/w14:prstDash w14:val KEEP_ENUM wml.w14.ST_PresetLineDashVal   # w14:ST_PresetLineDashVal
+element w14:textOutline/w14:round   # w14:CT_Empty
+element w14:textOutline/w14:bevel   # w14:CT_Empty
+element w14:textOutline/w14:miter   # w14:CT_LineJoinMiterProperties
+attr w14:textOutline/w14:miter w14:lim KEEP_INT 0..2147483647 sig5   # a:ST_PositivePercentage (xsd:int, 0 or more)
 # w14:textFill (2.6.1.25: CT_FillTextEffect)
-element w14:textFill   # w14:CT_FillTextEffect, [MS-DOCX] 2.6.1.25
-# w14:scene3d (2.6.1.22: CT_Scene3D) with w14:camera (CT_Camera), w14:lightRig (CT_LightRig), w14:rot (CT_SphereCoords)
-element w14:scene3d   # w14:CT_Scene3D, [MS-DOCX] 2.6.1.22
-element w14:camera   # w14:CT_Camera
-attr w14:camera w14:prst KEEP_ENUM wml.w14.ST_PresetCameraType   # w14:ST_PresetCameraType
-element w14:lightRig   # w14:CT_LightRig
-attr w14:lightRig w14:rig KEEP_ENUM wml.w14.ST_LightRigType   # w14:ST_LightRigType
-attr w14:lightRig w14:dir KEEP_ENUM wml.w14.ST_LightRigDirection   # w14:ST_LightRigDirection
-element w14:rot   # w14:CT_SphereCoords
-attr w14:rot w14:lat KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
-attr w14:rot w14:lon KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
-attr w14:rot w14:rev KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
-# w14:props3d (2.6.1.20: CT_Props3D) with w14:bevelT, w14:bevelB (CT_Bevel), w14:extrusionClr, w14:contourClr (CT_Color)
-element w14:props3d   # w14:CT_Props3D, [MS-DOCX] 2.6.1.20
-attr w14:props3d w14:extrusionH KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:props3d w14:contourW KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:props3d w14:prstMaterial KEEP_ENUM wml.w14.ST_PresetMaterialType   # w14:ST_PresetMaterialType
-element w14:bevelT   # w14:CT_Bevel
-attr w14:bevelT w14:w KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:bevelT w14:h KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:bevelT w14:prst KEEP_ENUM wml.w14.ST_BevelPresetType   # w14:ST_BevelPresetType
-element w14:bevelB   # w14:CT_Bevel
-attr w14:bevelB w14:w KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:bevelB w14:h KEEP_MEASURE   # a:ST_PositiveCoordinate
-attr w14:bevelB w14:prst KEEP_ENUM wml.w14.ST_BevelPresetType   # w14:ST_BevelPresetType
-element w14:extrusionClr   # w14:CT_Color
-element w14:contourClr   # w14:CT_Color
-# Fills (EG_FillProperties): w14:noFill (w:CT_Empty), w14:solidFill (CT_SolidColorFillProperties), w14:gradFill
-# (CT_GradientFillProperties) with w14:gsLst (CT_GradientStopList), w14:gs (CT_GradientStop), w14:lin
-# (CT_LinearShadeProperties), w14:path (CT_PathShadeProperties) and w14:fillToRect (CT_RelativeRect)
-element w14:noFill   # w:CT_Empty
-element w14:solidFill   # w14:CT_SolidColorFillProperties
-element w14:gradFill   # w14:CT_GradientFillProperties
-element w14:gsLst   # w14:CT_GradientStopList
-element w14:gs   # w14:CT_GradientStop
-attr w14:gs w14:pos KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-element w14:lin   # w14:CT_LinearShadeProperties
-attr w14:lin w14:ang KEEP_INT 0..21599999   # a:ST_PositiveFixedAngle
-attr w14:lin w14:scaled KEEP_BOOL   # w14:ST_OnOff
-element w14:path   # w14:CT_PathShadeProperties
-attr w14:path w14:path KEEP_ENUM wml.w14.ST_PathShadeType   # w14:ST_PathShadeType
-element w14:fillToRect   # w14:CT_RelativeRect
-attr w14:fillToRect w14:l KEEP_MEASURE   # a:ST_Percentage
-attr w14:fillToRect w14:t KEEP_MEASURE   # a:ST_Percentage
-attr w14:fillToRect w14:r KEEP_MEASURE   # a:ST_Percentage
-attr w14:fillToRect w14:b KEEP_MEASURE   # a:ST_Percentage
-# Line dash and join (EG_LineDashProperties, EG_LineJoinProperties): w14:prstDash (CT_PresetLineDashProperties),
-# w14:round, w14:bevel (w:CT_Empty), w14:miter (CT_LineJoinMiterProperties)
-element w14:prstDash   # w14:CT_PresetLineDashProperties
-attr w14:prstDash w14:val KEEP_ENUM wml.w14.ST_PresetLineDashVal   # w14:ST_PresetLineDashVal
-element w14:round   # w:CT_Empty
-element w14:bevel   # w:CT_Empty
-element w14:miter   # w14:CT_LineJoinMiterProperties
-attr w14:miter w14:lim KEEP_MEASURE   # a:ST_PositivePercentage
-# Colours (EG_ColorChoice): w14:srgbClr (CT_SRgbColor: w:ST_HexColorRGB), w14:schemeClr (CT_SchemeColor), and the
-# transforms of EG_ColorTransform (CT_PositiveFixedPercentage, CT_PositivePercentage, CT_Percentage)
-element w14:srgbClr   # w14:CT_SRgbColor
-attr w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB
-element w14:schemeClr   # w14:CT_SchemeColor
-attr w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
-element w14:tint   # w14:CT_PositiveFixedPercentage
-attr w14:tint w14:val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-element w14:shade   # w14:CT_PositiveFixedPercentage
-attr w14:shade w14:val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-element w14:alpha   # w14:CT_PositiveFixedPercentage
-attr w14:alpha w14:val KEEP_MEASURE   # a:ST_PositiveFixedPercentage
-element w14:hueMod   # w14:CT_PositivePercentage
-attr w14:hueMod w14:val KEEP_MEASURE   # a:ST_PositivePercentage
-element w14:sat   # w14:CT_Percentage
-attr w14:sat w14:val KEEP_MEASURE   # a:ST_Percentage
-element w14:satOff   # w14:CT_Percentage
-attr w14:satOff w14:val KEEP_MEASURE   # a:ST_Percentage
-element w14:satMod   # w14:CT_Percentage
-attr w14:satMod w14:val KEEP_MEASURE   # a:ST_Percentage
-element w14:lum   # w14:CT_Percentage
-attr w14:lum w14:val KEEP_MEASURE   # a:ST_Percentage
-element w14:lumOff   # w14:CT_Percentage
-attr w14:lumOff w14:val KEEP_MEASURE   # a:ST_Percentage
-element w14:lumMod   # w14:CT_Percentage
-attr w14:lumMod w14:val KEEP_MEASURE   # a:ST_Percentage
+element w:rPr/w14:textFill   # w14:CT_FillTextEffect, [MS-DOCX] 2.6.1.25
+element w14:textFill/w14:noFill   # w14:CT_Empty
+element w14:textFill/w14:solidFill   # w14:CT_SolidColorFillProperties
+element w14:textFill/w14:gradFill   # w14:CT_GradientFillProperties
+# w14:scene3d (2.6.1.22: CT_Scene3D)
+element w:rPr/w14:scene3d   # w14:CT_Scene3D, [MS-DOCX] 2.6.1.22
+element w14:scene3d/w14:camera   # w14:CT_Camera
+attr w14:scene3d/w14:camera w14:prst KEEP_ENUM wml.w14.ST_PresetCameraType   # w14:ST_PresetCameraType
+element w14:scene3d/w14:lightRig   # w14:CT_LightRig
+attr w14:scene3d/w14:lightRig w14:rig KEEP_ENUM wml.w14.ST_LightRigType   # w14:ST_LightRigType
+attr w14:scene3d/w14:lightRig w14:dir KEEP_ENUM wml.w14.ST_LightRigDirection   # w14:ST_LightRigDirection
+element w14:lightRig/w14:rot   # w14:CT_SphereCoords
+attr w14:lightRig/w14:rot w14:lat KEEP_INT 0..21599999 sig5   # a:ST_PositiveFixedAngle (0 to less than 21600000)
+attr w14:lightRig/w14:rot w14:lon KEEP_INT 0..21599999 sig5   # a:ST_PositiveFixedAngle (0 to less than 21600000)
+attr w14:lightRig/w14:rot w14:rev KEEP_INT 0..21599999 sig5   # a:ST_PositiveFixedAngle (0 to less than 21600000)
+# w14:props3d (2.6.1.20: CT_Props3D)
+element w:rPr/w14:props3d   # w14:CT_Props3D, [MS-DOCX] 2.6.1.20
+attr w:rPr/w14:props3d w14:extrusionH KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w:rPr/w14:props3d w14:contourW KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w:rPr/w14:props3d w14:prstMaterial KEEP_ENUM wml.w14.ST_PresetMaterialType   # w14:ST_PresetMaterialType
+element w14:props3d/w14:bevelT   # w14:CT_Bevel
+attr w14:props3d/w14:bevelT w14:w KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w14:props3d/w14:bevelT w14:h KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w14:props3d/w14:bevelT w14:prst KEEP_ENUM wml.w14.ST_BevelPresetType   # w14:ST_BevelPresetType
+element w14:props3d/w14:bevelB   # w14:CT_Bevel
+attr w14:props3d/w14:bevelB w14:w KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w14:props3d/w14:bevelB w14:h KEEP_INT 0..27273042316900 sig5   # a:ST_PositiveCoordinate (xsd:long, 0 to 27273042316900)
+attr w14:props3d/w14:bevelB w14:prst KEEP_ENUM wml.w14.ST_BevelPresetType   # w14:ST_BevelPresetType
+element w14:props3d/w14:extrusionClr   # w14:CT_Color
+element w14:extrusionClr/w14:srgbClr   # w14:CT_SRgbColor
+attr w14:extrusionClr/w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB (kept as DrawingML's a:srgbClr is: gate-issues/020, 026)
+element w14:extrusionClr/w14:schemeClr   # w14:CT_SchemeColor
+attr w14:extrusionClr/w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
+element w14:props3d/w14:contourClr   # w14:CT_Color
+element w14:contourClr/w14:srgbClr   # w14:CT_SRgbColor
+attr w14:contourClr/w14:srgbClr w14:val KEEP_COLOR   # w:ST_HexColorRGB (kept as DrawingML's a:srgbClr is: gate-issues/020, 026)
+element w14:contourClr/w14:schemeClr   # w14:CT_SchemeColor
+attr w14:contourClr/w14:schemeClr w14:val KEEP_ENUM wml.w14.ST_SchemeColorVal   # w14:ST_SchemeColorVal
+# w14:ligatures (2.6.1.17: CT_Ligatures)
+element w:rPr/w14:ligatures   # w14:CT_Ligatures, [MS-DOCX] 2.6.1.17
+attr w:rPr/w14:ligatures w14:val KEEP_ENUM wml.w14.ST_Ligatures   # w14:ST_Ligatures (2.6.4.3)
+# w14:numForm (2.6.1.18: CT_NumForm)
+element w:rPr/w14:numForm   # w14:CT_NumForm, [MS-DOCX] 2.6.1.18
+attr w:rPr/w14:numForm w14:val KEEP_ENUM wml.w14.ST_NumForm   # w14:ST_NumForm
+# w14:numSpacing (2.6.1.19: CT_NumSpacing)
+element w:rPr/w14:numSpacing   # w14:CT_NumSpacing, [MS-DOCX] 2.6.1.19
+attr w:rPr/w14:numSpacing w14:val KEEP_ENUM wml.w14.ST_NumSpacing   # w14:ST_NumSpacing
+# w14:stylisticSets (2.6.1.24: CT_StylisticSets)
+element w:rPr/w14:stylisticSets   # w14:CT_StylisticSets, [MS-DOCX] 2.6.1.24
+element w14:stylisticSets/w14:styleSet   # w14:CT_StyleSet
+attr w14:stylisticSets/w14:styleSet w14:id KEEP_INT 0..99999   # w:ST_UnsignedDecimalNumber: an OpenType stylistic set number (ss01 to ss20), kept within five digits
+attr w14:stylisticSets/w14:styleSet w14:val KEEP_BOOL   # w14:ST_OnOff
+# w14:cntxtAlts (2.6.1.2: CT_OnOff)
+element w:rPr/w14:cntxtAlts   # w14:CT_OnOff, [MS-DOCX] 2.6.1.2
+attr w:rPr/w14:cntxtAlts w14:val KEEP_BOOL   # w14:ST_OnOff

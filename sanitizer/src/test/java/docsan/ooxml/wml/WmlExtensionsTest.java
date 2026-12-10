@@ -118,16 +118,32 @@ public class WmlExtensionsTest {
         Check.isTrue(durable.kind() == Kind.IDENT && durable.shape() == Idents.Shape.INT32, "a list's durable id");
         Rule dpi = r.attrRule(none, q(W14, "defaultImageDpi"), q(W14, "val"));
         Check.isTrue(dpi.kind() == Kind.KEEP_INT && dpi.min() == 0 && dpi.max() == 99999, "dpi: five digits");
-        Rule set = r.attrRule(none, q(W14, "styleSet"), q(W14, "id"));
+        QName rPr = w("rPr");
+        Rule set = r.attrRule(q(W14, "stylisticSets"), q(W14, "styleSet"), q(W14, "id"));
         Check.isTrue(set.kind() == Kind.KEEP_INT && set.max() == 99999, "stylistic set: five digits");
-        Rule dir = r.attrRule(none, q(W14, "shadow"), q(W14, "dir"));
-        Check.isTrue(dir.kind() == Kind.KEEP_INT && dir.min() == 0 && dir.max() == 21599999, "an angle, as DrawingML");
-        Check.eq(Kind.KEEP_MEASURE, r.attrRule(none, q(W14, "shadow"), q(W14, "blurRad")).kind(), "a coordinate");
-        Check.eq(Kind.KEEP_COLOR, r.attrRule(none, q(W14, "srgbClr"), q(W14, "val")).kind(), "an RGB colour");
-        Rule algn = r.attrRule(none, q(W14, "shadow"), q(W14, "algn"));
+        Rule dir = r.attrRule(rPr, q(W14, "shadow"), q(W14, "dir"));
+        Check.isTrue(dir.kind() == Kind.KEEP_INT && dir.min() == 0 && dir.max() == 21599999
+                && dir.args().contains("sig5"), "an angle within ST_PositiveFixedAngle, five significant digits");
+        Rule blur = r.attrRule(rPr, q(W14, "shadow"), q(W14, "blurRad"));
+        Check.isTrue(blur.kind() == Kind.KEEP_INT && blur.min() == 0 && blur.args().contains("sig5"),
+                "a coordinate: an integer, five significant digits");
+        Rule alpha = r.attrRule(q(W14, "srgbClr"), q(W14, "alpha"), q(W14, "val"));
+        Check.isTrue(alpha.kind() == Kind.KEEP_INT && alpha.min() == 0 && alpha.max() == 100000,
+                "ST_PositiveFixedPercentage: 0..100000");
+        Rule srgb = r.attrRule(q(W14, "shadow"), q(W14, "srgbClr"), q(W14, "val"));
+        Rule dml = r.attrRule(null, q("http://schemas.openxmlformats.org/drawingml/2006/main", "srgbClr"),
+                new QName("", "val"));
+        Check.eq(dml.kind(), srgb.kind(), "an RGB colour is kept as DrawingML's a:srgbClr is (gate-issues/026)");
+        Rule algn = r.attrRule(rPr, q(W14, "shadow"), q(W14, "algn"));
         Check.isTrue(algn.vocabulary().contains("none") && algn.vocabulary().size() == 10,
                 "w14:ST_RectAlignment: DrawingML's values and none");
-        Check.eq(16, r.attrRule(none, q(W14, "ligatures"), q(W14, "val")).vocabulary().size(), "ST_Ligatures");
+        Check.eq(16, r.attrRule(rPr, q(W14, "ligatures"), q(W14, "val")).vocabulary().size(), "ST_Ligatures");
+        for (String n : List.of("glow", "shadow", "ligatures", "textFill", "props3d")) {
+            Check.isTrue(r.knows(rPr, q(W14, n)), "w14:" + n + " in w:rPr");
+            Check.isFalse(r.knows(w("pPr"), q(W14, n)), "w14:" + n + " not in w:pPr");
+        }
+        Check.isFalse(r.knows(rPr, q(W14, "srgbClr")), "a colour only inside an effect");
+        Check.isTrue(r.knows(w("settings"), w("uiCompat97To2003")), "the Word 97-2003 interface flag in settings");
         Check.isFalse(DrawingRules.load().knowsName(q(W14, "ligatures")), "the w14 table is Word's only");
     }
 
@@ -155,6 +171,86 @@ public class WmlExtensionsTest {
         String d = v.rewrite(durable, "1234567890", null);
         Check.isTrue(d.matches("\\d{10}") && Long.parseLong(d) <= Integer.MAX_VALUE && !d.equals("1234567890"),
                 "a durable id regenerated within the signed 32-bit range: " + d);
+        for (String wide : List.of("12345678901234", "-98765432109876", "9999999999")) {
+            String o = v.rewrite(durable, wide, null);
+            long n = Long.parseLong(o);
+            Check.isTrue(n >= Integer.MIN_VALUE && n <= Integer.MAX_VALUE && !o.contains(wide.replace("-", "")),
+                    "an out-of-range durable id comes out within the signed 32-bit range: " + wide + " -> " + o);
+            Check.eq(o, v.rewrite(durable, wide, null), "the same original, the same output");
+        }
+        QName rPr = w("rPr");
+        Rule dir = r.attrRule(rPr, q(W14, "shadow"), q(W14, "dir"));
+        for (String kept : List.of("0", "2700000", "5400000", "21540000", "12345")) {
+            Check.eq(kept, v.rewrite(dir, kept, null), "an angle of at most five significant digits: " + kept);
+        }
+        for (String not : List.of("19840512", "21600000", "123456", "-2700000", "2700000f", "918273645")) {
+            Check.isFalse(v.rewrite(dir, not, null).equals(not), "scrambled: " + not);
+        }
+        Rule alpha = r.attrRule(q(W14, "srgbClr"), q(W14, "alpha"), q(W14, "val"));
+        Check.eq("100000", v.rewrite(alpha, "100000", null), "a full percentage kept");
+        Check.eq("60000", v.rewrite(alpha, "60000", null), "a percentage kept");
+        for (String not : List.of("100001", "918273645", "-60000", "918273645emu", "60000fd")) {
+            Check.isFalse(v.rewrite(alpha, not, null).equals(not), "scrambled: " + not);
+        }
+        Rule satMod = r.attrRule(q(W14, "schemeClr"), q(W14, "satMod"), q(W14, "val"));
+        Check.eq("175000", v.rewrite(satMod, "175000", null), "a percentage modulation kept");
+        Check.isFalse(v.rewrite(satMod, "175001", null).equals("175001"), "six significant digits scrambled");
+        Rule kx = r.attrRule(rPr, q(W14, "shadow"), q(W14, "kx"));
+        Check.eq("-1200000", v.rewrite(kx, "-1200000", null), "a skew angle kept");
+        Check.isFalse(v.rewrite(kx, "5400000", null).equals("5400000"), "a skew beyond ST_FixedAngle scrambled");
+        Rule rad = r.attrRule(rPr, q(W14, "glow"), q(W14, "rad"));
+        Check.eq("63500", v.rewrite(rad, "63500", null), "a coordinate kept");
+        Check.isFalse(v.rewrite(rad, "27273042316900", null).equals("27273042316900"), "a long coordinate");
+        Rule width = r.attrRule(rPr, q(W14, "textOutline"), q(W14, "w"));
+        Check.eq("9525", v.rewrite(width, "9525", null), "a line width kept");
+        Check.isFalse(v.rewrite(width, "19840512", null).equals("19840512"), "eight significant digits scrambled");
+    }
+
+    /** Review H-1b-a F1: a nine-digit number, plain or with a unit suffix or sign, in every numeric effect slot. */
+    @Test
+    public void nineDigitNumbersInEveryEffectSlotAreScrambled() throws Exception {
+        String doc = resource("ext-document.xml");
+        java.util.regex.Matcher el = java.util.regex.Pattern.compile("<w14:[A-Za-z0-9]+[^>]*>").matcher(doc);
+        List<String> variants = List.of("918273645", "-918273645", "918273645f", "918273645emu", "918273645fd");
+        StringBuilder out = new StringBuilder();
+        int slots = 0;
+        while (el.find()) {
+            java.util.regex.Matcher a = java.util.regex.Pattern.compile("(w14:[A-Za-z0-9]+=\")-?\\d+(\")")
+                    .matcher(el.group());
+            StringBuilder tag = new StringBuilder();
+            while (a.find()) {
+                a.appendReplacement(tag, a.group(1) + variants.get(slots++ % variants.size()) + a.group(2));
+            }
+            a.appendTail(tag);
+            el.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(tag.toString()));
+        }
+        el.appendTail(out);
+        Check.isTrue(slots >= 40, "every numeric slot planted: " + slots);
+        WmlPartsTest.Run r = WmlPartsTest.run(sample(Map.of("ext-document.xml", out.toString())),
+                Options.Strictness.STRICT);
+        Check.isTrue(r.check().passed(), "pass 3 passes");
+        Check.isFalse(r.part("word/document.xml").contains("918273645"), "no planted number survives");
+    }
+
+    /** Coordinator round 1: the run-property extensions only where the schema puts them. */
+    @Test
+    public void effectsOutsideTheirParentsAreRefused() throws Exception {
+        String doc = resource("ext-document.xml");
+        SanitizeException e = refused("ext-document.xml", doc.replace("<w15:collapsed/>",
+                "<w15:collapsed/><w14:glow w14:rad=\"63500\"/>"));
+        Check.eq(LogCode.MARKUP_NO_RULE, e.reason(), "a text effect in paragraph properties");
+        e = refused("ext-document.xml", doc.replace("<w14:cntxtAlts/>", "<w14:cntxtAlts/><w14:srgbClr w14:val=\"000000\"/>"));
+        Check.eq(LogCode.MARKUP_NO_RULE, e.reason(), "a colour directly in run properties");
+        e = refused("ext-document.xml", doc.replace("<w14:round/>", "<w14:round/><w14:camera w14:prst=\"orthographicFront\"/>"));
+        Check.eq(LogCode.MARKUP_NO_RULE, e.reason(), "a camera in a text outline");
+    }
+
+    /** Coordinator round 1: ECMA-376 1st edition's Word 97-2003 interface flag in settings is kept. */
+    @Test
+    public void theWord97InterfaceFlagIsKept() throws Exception {
+        String settings = resource("ext-settings.xml").replace("<w:zoom ", "<w:uiCompat97To2003 w:val=\"0\"/><w:zoom ");
+        WmlPartsTest.Run r = WmlPartsTest.run(sample(Map.of("ext-settings.xml", settings)), Options.Strictness.STRICT);
+        Check.eq(List.of("0"), attrs(r.part("word/settings.xml"), "w:uiCompat97To2003", "w:val"), "the flag kept");
     }
 
     // ---- a document through the standard registry -------------------------------------------------------------------
