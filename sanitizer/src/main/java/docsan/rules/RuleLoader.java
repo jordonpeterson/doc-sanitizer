@@ -87,7 +87,11 @@ import java.util.regex.Pattern;
  *                                          (Keep.significant), for a slot of a wide numeric type whose values the
  *                                          application writes as a few digits and zeros (angles in 60000ths of a
  *                                          degree, EMU, percentages in 1000ths); a longer one is scrambled
- * KEEP_MEASURE [chars|inches|VOCAB]        chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
+ * KEEP_MEASURE [chars|inches|small|tint|VOCAB]
+ *                                          small, tint (added in review H-1c round 1): a small layout number (at
+ *                                          most 2 integer and 4 fraction digits, Keep.smallNumber), a colour tint
+ *                                          (-1 to 1, at most 5 significant digits, Keep.tint);
+ *                                          chars (added in M4-1): a SpreadsheetML column width, 0 to 255 with up
  *                                          to ten decimals (Keep.columnWidth); inches (added in review M4-5-a): a
  *                                          page margin in inches, below 100 with up to 17 decimals
  *                                          (Keep.inches; LibreOffice writes 14); VOCAB (added in M5-3): words a
@@ -378,13 +382,13 @@ public final class RuleLoader {
                     // added in M5-3 (review M5-3-a F1): 'short' first keeps only short numbers
                     boolean isShort = !args.isEmpty() && args.get(0).equals("short");
                     int rest = isShort ? 1 : 0;
-                    String usage = "KEEP_MEASURE [chars|inches|[short] [VOCAB]]";
+                    String usage = "KEEP_MEASURE [chars|inches|small|tint|[short] [VOCAB]]";
                     if (args.size() - rest > 1) {
                         throw new RuleFileException(file, no, usage);
                     }
                     if (args.size() - rest == 1) {
                         String a = args.get(rest);
-                        if (a.equals("chars") || a.equals("inches")) {
+                        if (a.equals("chars") || a.equals("inches") || a.equals("small") || a.equals("tint")) {
                             if (isShort) {
                                 throw new RuleFileException(file, no, usage);
                             }

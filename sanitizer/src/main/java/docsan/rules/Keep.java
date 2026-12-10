@@ -186,6 +186,37 @@ public final class Keep {
         return digits.length() <= 6;
     }
 
+    private static final Pattern SMALL_NUMBER = Pattern.compile("-?\\d{1,2}(?:\\.\\d{1,4})?");
+
+    /**
+     * A small layout number (added in review H-1c round 1; rule argument {@code small} of {@code KEEP_MEASURE}): an
+     * optional minus, at most two integer digits and at most four fraction digits, no exponent. For slots whose
+     * schema type is an unbounded {@code xsd:double} but whose values are a few pixels or points: the descent Excel
+     * writes on rows ({@code x14ac:dyDescent}, 0.25, 0.2, 0.3) and a sparkline's line weight (0.75, 1.25).
+     */
+    public static boolean smallNumber(String v) {
+        return SMALL_NUMBER.matcher(v).matches();
+    }
+
+    private static final Pattern TINT = Pattern.compile("-?(?:0|1)(?:\\.\\d+)?|-?\\.\\d+");
+
+    /**
+     * A SpreadsheetML colour tint (added in review H-1c round 1; rule argument {@code tint} of {@code KEEP_MEASURE}):
+     * ECMA-376 Part 1, 18.3.1.15 (color/@tint): a number from -1.0 to 1.0. Kept only within that range and with at
+     * most five significant digits, so Excel's 17-digit tints ({@code 0.39997558519241921}) are scrambled.
+     */
+    public static boolean tint(String v) {
+        if (!TINT.matcher(v).matches()) {
+            return false;
+        }
+        java.math.BigDecimal d = new java.math.BigDecimal(v);
+        if (d.abs().compareTo(java.math.BigDecimal.ONE) > 0) {
+            return false;
+        }
+        String digits = v.replace("-", "").replace(".", "").replaceFirst("^0+", "").replaceFirst("0+$", "");
+        return digits.length() <= 5;
+    }
+
     private static final Pattern WIDTH =Pattern.compile("(\\d{1,3})(?:\\.(\\d{1,10}))?");
 
     /**

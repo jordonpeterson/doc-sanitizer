@@ -580,6 +580,19 @@ public class ChartPartsTest {
     // ---- a Word document whose chart reads an embedded workbook -----------------------------------------------------
 
     static byte[] embedded() {
+        return embedded(false);
+    }
+
+    /**
+     * The embedded workbook; with {@code excel365} (work item H-1c) as Excel 365 writes it: revision uids and pointer,
+     * the absolute path, descent and known-fonts flags, a workbook extension.
+     */
+    static byte[] embedded(boolean excel365) {
+        String ms = "http://schemas.microsoft.com/office/spreadsheetml/";
+        String ns = excel365 ? " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" "
+                + "mc:Ignorable=\"x14ac xr xr6 xr10 xr2\" xmlns:x14ac=\"" + ms + "2009/9/ac\" xmlns:x15=\"" + ms
+                + "2010/11/main\" xmlns:xr=\"" + ms + "2014/revision\" xmlns:xr2=\"" + ms + "2015/revision2\" "
+                + "xmlns:xr6=\"" + ms + "2016/revision6\" xmlns:xr10=\"" + ms + "2016/revision10\"" : "";
         ZipMaker z = new ZipMaker();
         z.add("[Content_Types].xml", "<Types xmlns=\"" + CT_NS + "\">"
                 + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
@@ -589,18 +602,29 @@ public class ChartPartsTest {
                 + over("/xl/sharedStrings.xml", SML + "sharedStrings+xml")
                 + over("/xl/styles.xml", SML + "styles+xml") + "</Types>");
         z.add("_rels/.rels", rels(rel("rId1", "officeDocument", "xl/workbook.xml")));
-        z.add("xl/workbook.xml", "<workbook xmlns=\"" + X + "\" xmlns:r=\"" + R + "\"><workbookPr date1904=\"1\"/>"
-                + "<sheets><sheet name=\"Quillbrook Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+        z.add("xl/workbook.xml", "<workbook xmlns=\"" + X + "\" xmlns:r=\"" + R + "\"" + ns + "><workbookPr "
+                + "date1904=\"1\"/>" + (excel365 ? "<mc:AlternateContent><mc:Choice Requires=\"x15\"><x15ac:absPath "
+                + "url=\"\\\\Wexmoor\\Shared\\Quillbrook\\\" xmlns:x15ac=\"" + ms + "2010/11/ac\"/></mc:Choice>"
+                + "</mc:AlternateContent><xr:revisionPtr revIDLastSave=\"0\" documentId=\"8_{6A1F3C2B-7D4E-4A5B-9C8D-"
+                + "0E1F2A3B4C5D}\" xr6:coauthVersionLast=\"47\" xr6:coauthVersionMax=\"47\" xr10:uidLastSave=\"{"
+                + "5D4C3B2A-1F0E-4D9C-8B7A-6E5D4C3B2A1F}\"/><bookViews><workbookView xr2:uid=\"{0A9B8C7D-6E5F-4A3B-"
+                + "8C1D-2E3F4A5B6C7D}\"/></bookViews>" : "")
+                + "<sheets><sheet name=\"Quillbrook Data\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" + (excel365
+                ? "<extLst><ext uri=\"{140A7094-0E35-4892-8432-C4D2E57EDEB5}\"><x15:workbookPr chartTrackingRefBase="
+                + "\"1\"/></ext></extLst>" : "") + "</workbook>");
         z.add("xl/_rels/workbook.xml.rels", rels(rel("rId1", "worksheet", "worksheets/sheet1.xml"),
                 rel("rId2", "sharedStrings", "sharedStrings.xml"), rel("rId3", "styles", "styles.xml")));
-        z.add("xl/worksheets/sheet1.xml", "<worksheet xmlns=\"" + X + "\"><sheetData>"
+        z.add("xl/worksheets/sheet1.xml", "<worksheet xmlns=\"" + X + "\"" + ns + (excel365 ? " xr:uid=\"{"
+                + "7B6A5F4E-3D2C-4B1A-9F8E-7D6C5B4A3F2E}\"><sheetFormatPr defaultRowHeight=\"15\" x14ac:dyDescent="
+                + "\"0.25\"/>" : ">") + "<sheetData>"
                 + "<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row>"
                 + "<row r=\"2\"><c r=\"A2\" s=\"1\"><v>42005</v></c><c r=\"B2\"><v>602481</v></c></row>"
                 + "<row r=\"3\"><c r=\"A3\" s=\"1\"><v>42370</v></c><c r=\"B3\"><v>17.25</v></c></row>"
                 + "</sheetData></worksheet>");
         z.add("xl/sharedStrings.xml", "<sst xmlns=\"" + X + "\" count=\"2\" uniqueCount=\"2\">"
                 + "<si><t>Orrin Season</t></si><si><t>Larkspen Count</t></si></sst>");
-        z.add("xl/styles.xml", "<styleSheet xmlns=\"" + X + "\"><fonts count=\"1\"><font><sz val=\"11\"/></font>"
+        z.add("xl/styles.xml", "<styleSheet xmlns=\"" + X + "\"" + ns + "><fonts count=\"1\"" + (excel365
+                ? " x14ac:knownFonts=\"1\"" : "") + "><font><sz val=\"11\"/></font>"
                 + "</fonts><fills count=\"1\"><fill><patternFill patternType=\"none\"/></fill></fills>"
                 + "<borders count=\"1\"><border/></borders><cellXfs count=\"2\"><xf numFmtId=\"0\"/>"
                 + "<xf numFmtId=\"14\" applyNumberFormat=\"1\"/></cellXfs></styleSheet>");
@@ -608,6 +632,11 @@ public class ChartPartsTest {
     }
 
     static byte[] document() {
+        return document(false);
+    }
+
+    /** The Word document; with {@code excel365} its embedded workbook is as Excel 365 writes it (H-1c). */
+    static byte[] document(boolean excel365) {
         String q = "'Quillbrook Data'";
         ZipMaker z = new ZipMaker();
         z.add("[Content_Types].xml", "<Types xmlns=\"" + CT_NS + "\">"
@@ -643,7 +672,7 @@ public class ChartPartsTest {
                 + "<c:externalData r:id=\"rId1\"><c:autoUpdate val=\"0\"/></c:externalData></c:chartSpace>");
         z.add("word/charts/_rels/chart1.xml.rels", rels(rel("rId1", "package",
                 "../embeddings/Microsoft_Excel_Worksheet.xlsx")));
-        z.add("word/embeddings/Microsoft_Excel_Worksheet.xlsx", embedded());
+        z.add("word/embeddings/Microsoft_Excel_Worksheet.xlsx", embedded(excel365));
         return z.bytes();
     }
 
@@ -677,6 +706,34 @@ public class ChartPartsTest {
         Check.isTrue(chart.contains("<c:externalData r:id=\"rId1\"><c:autoUpdate val=\"0\"/></c:externalData>"),
                 "external data still points at the embedding, autoUpdate kept");
         Check.isTrue(r.part("word/document.xml").contains("<c:chart r:id=\"rId1\"/>"), "the inline chart's id");
+    }
+
+    /**
+     * Work item H-1c: the embedded workbook of a document chart as Excel 365 writes it (revision uids, pointer and
+     * absolute path, descent and known-fonts flags, a workbook extension) goes through; the path and every original
+     * GUID are gone, and the chart still matches its workbook.
+     */
+    @Test
+    public void anExcel365EmbeddedWorkbookGoesThrough() throws Exception {
+        Run r = run(document(true), "docx");
+        Check.isTrue(r.check().passed(), "pass 3 passes");
+        noWords(r.members(), "");
+        String target = one(r.part("word/charts/_rels/chart1.xml.rels"), "Target=\"\\.\\./(embeddings/[^\"]*)\"");
+        Map<String, byte[]> inner = members(r.members().get("word/" + target));
+        String book = str(inner.get("xl/workbook.xml"));
+        String sheet = str(inner.get("xl/worksheets/sheet1.xml"));
+        for (String gone : List.of("Wexmoor", "Shared", "6A1F3C2B", "5D4C3B2A", "0A9B8C7D", "7B6A5F4E", "0E1F2A3B4C5D")) {
+            for (Map.Entry<String, byte[]> e : inner.entrySet()) {
+                Check.isFalse(str(e.getValue()).contains(gone), "original in " + e.getKey() + ": " + gone);
+            }
+        }
+        Check.isTrue(book.contains("x15:workbookPr chartTrackingRefBase=\"1\"")
+                && book.contains("{140A7094-0E35-4892-8432-C4D2E57EDEB5}"), "a published extension kept");
+        Check.isTrue(sheet.contains("x14ac:dyDescent=\"0.25\""), "the descent kept");
+        Check.isTrue(str(inner.get("xl/styles.xml")).contains("x14ac:knownFonts=\"1\""), "the flag kept");
+        String sheetName = one(book, "<sheet name=\"([^\"]*)\"");
+        Check.eq(List.of("'" + sheetName + "'!$B$1", "'" + sheetName + "'!$A$2:$A$3", "'" + sheetName + "'!$B$2:$B$3"),
+                all(r.part("word/charts/chart1.xml"), "<c:f>([^<]*)</c:f>"), "the chart still names the sheet");
     }
 
     // ---- the tables -------------------------------------------------------------------------------------------------
