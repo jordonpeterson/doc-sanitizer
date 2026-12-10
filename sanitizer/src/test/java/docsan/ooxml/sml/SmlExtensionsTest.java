@@ -116,7 +116,7 @@ public class SmlExtensionsTest {
         // x14:protectedRanges left this list in H-2, which admits it (SmlProtectionTest)
         for (QName n : List.of(q(X14, "ignoredErrors"), q(X14, "pivotEdits"),
                 q(X14, "pivotChanges"), q(X14, "iconFilter"), q(X15, "dataModel"),
-                q("http://schemas.microsoft.com/office/mac/excel/2008/main", "ArchID"),
+                q("http://schemas.microsoft.com/office/mac/excel/2008/main", "Foo"),   // H-3a admits ArchID and PLV
                 q(MS + "2017/revision16", "uid"), q(LOEXT, "extCalcPrX"))) {
             Check.isFalse(r.knowsName(n), n + " is not admitted");
         }
@@ -172,8 +172,12 @@ public class SmlExtensionsTest {
         Check.isTrue(uris.contains("{504A1905-F514-4F6F-8877-14C23A59335A}")
                 && uris.contains("{504A1906-F514-4F6F-8877-14C23A59335A}"),
                 "the table extension URI Excel writes and the one [MS-XLSX] 2.2.4.10 prints");
-        Check.isFalse(uris.stream().anyMatch(u -> u.toUpperCase(Locale.ROOT).startsWith("{7523E5D3")),
-                "no URI of an extension not admitted (Office for Mac)");
+        // H-3a: Office for Mac's two extension URIs and the mx namespace URI are the only others (MacExcelExtensionsTest)
+        Check.isTrue(uris.containsAll(Set.of("{7523E5D3-25F3-A5E0-1632-64F254C22452}",
+                "{64002731-A6B0-56B0-2670-7721B7C09600}", "http://schemas.microsoft.com/office/mac/excel/2008/main")),
+                "the URIs of the two Office for Mac elements");
+        Check.isFalse(uris.stream().anyMatch(u -> u.toUpperCase(Locale.ROOT).startsWith("{7523E5D4")),
+                "and not a neighbour of one");
     }
 
     @Test
@@ -421,8 +425,9 @@ public class SmlExtensionsTest {
         Check.eq(LogCode.MARKUP_FOREIGN_NAME, e.reason(), "a foreign name");
         e = refused("workbook.xml", book.replace("</extLst>", "<ext uri=\"{7523E5D3-25F3-A5E0-1632-"
                 + "64F254C22452}\" xmlns:mx=\"http://schemas.microsoft.com/office/mac/excel/2008/main\">"
-                + "<mx:ArchID Flags=\"2\"/></ext></extLst>"));
-        Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "Office for Mac's markup is not published, so not admitted");
+                + "<mx:Unlisted Flags=\"2\"/></ext></extLst>"));
+        Check.eq(ExitCode.POLICY_VIOLATION, e.code(),
+                "Office for Mac's other markup is not admitted (H-3a admits mx:ArchID and mx:PLV only)");
         e = refused("workbook.xml", book.replace("chartTrackingRefBase=\"1\"",
                 "chartTrackingRefBase=\"1\" thrushleigh=\"1\""));
         Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "an attribute the schema does not give x15:workbookPr");

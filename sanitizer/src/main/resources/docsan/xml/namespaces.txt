@@ -152,6 +152,9 @@ http://schemas.microsoft.com/office/2019/extlst
 http://schemas.microsoft.com/office/mac/office/2008/main
 urn:schemas-microsoft-com:mac:vml
 http://schemas.libreoffice.org/
+# Office for Mac's Excel namespace (work item H-3a; manager decision, owner approved 2026-12-10): in no published
+# specification, observed in Excel-written workbooks. Only the two elements sml.rules admits have rules.
+http://schemas.microsoft.com/office/mac/excel/2008/main
 # [OBS] PowerPoint 2007 to 365 (work item H-1a): the ActiveX activation namespace the root of every VML drawing part
 # of a presentation declares, unused. Declared only; its names have no rules.
 urn:schemas-microsoft-com:office:activation
