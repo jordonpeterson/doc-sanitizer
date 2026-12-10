@@ -285,9 +285,10 @@ vocab sml.ext-uri {79F54976-1DA5-4618-B147-4CDE4B953A38} {140A7094-0E35-4892-843
 # x14:conditionalFormattings, {CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF} x14:dataValidations,
 # {05C60535-1F16-4FD2-B633-F4F36F0B64E0} x14:sparklineGroups, and the conditional-format rule's
 # {B025F937-C7B1-47D3-B67F-A62EFF666E3E} x14:id; the table's {504A1906-F514-4F6F-8877-14C23A59335A} x14:table
-# (2.2.4.10); the pivot table's {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} x14:pivotTableDefinition and
+# (2.2.4.10, as its table prints it; Excel writes {504A1905-F514-4F6F-8877-14C23A59335A}, which is kept too: review
+# H-1c round 1, the URI the application reads by); the pivot table's {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} x14:pivotTableDefinition and
 # {747A6164-185A-40DC-8AA5-F01512510D54} xpdl:pivotTableDefinition16 (2.2.4.5).
-vocab sml.ext-uri {78C0D931-6437-407D-A8EE-F0AAD7539E65} {CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF} {05C60535-1F16-4FD2-B633-F4F36F0B64E0} {B025F937-C7B1-47D3-B67F-A62EFF666E3E} {504A1906-F514-4F6F-8877-14C23A59335A} {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} {747A6164-185A-40DC-8AA5-F01512510D54}
+vocab sml.ext-uri {78C0D931-6437-407D-A8EE-F0AAD7539E65} {CCE6A557-97BC-4B89-ADB6-D9C93CAAB3DF} {05C60535-1F16-4FD2-B633-F4F36F0B64E0} {B025F937-C7B1-47D3-B67F-A62EFF666E3E} {504A1906-F514-4F6F-8877-14C23A59335A} {504A1905-F514-4F6F-8877-14C23A59335A} {962EF5D1-5CA2-4C93-8EF4-DBF5C05439D2} {747A6164-185A-40DC-8AA5-F01512510D54}
 
 # ---- elements --------------------------------------------------------------------------------------------------------
 
@@ -3127,8 +3128,8 @@ vocab sml.loext.string-ref-syntax CalcA1 ExcelA1 ExcelR1C1 Unspecified
 
 # x14ac:dyDescent ([MS-XLSX] 2.5.3, 5.5: xsd:double, pixels from the bottom of the row to the baseline), on x:row and
 # x:sheetFormatPr (2.2.4.12)
-attr x:row x14ac:dyDescent KEEP_MEASURE short   # xsd:double: a short layout number; a longer one is scrambled
-attr x:sheetFormatPr x14ac:dyDescent KEEP_MEASURE short   # xsd:double: a short layout number; a longer one is scrambled
+attr x:row x14ac:dyDescent KEEP_MEASURE small   # xsd:double: at most 2 integer and 4 fraction digits (review H-1c round 1), else scrambled
+attr x:sheetFormatPr x14ac:dyDescent KEEP_MEASURE small   # xsd:double: at most 2 integer and 4 fraction digits (review H-1c round 1), else scrambled
 # x14ac:knownFonts ([MS-XLSX] 2.5.5, 5.5: xsd:boolean), on the styles part's x:fonts (2.2.4.9; the attribute is written
 # on the font collection)
 attr x:fonts x14ac:knownFonts KEEP_BOOL   # xsd:boolean
@@ -3248,10 +3249,10 @@ element x14:cfRule/x14:dxf
 element x14:cfRule/x14:colorScale
 element x14:colorScale/x14:color
 attr x14:colorScale/x14:color auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:colorScale/x14:color indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:colorScale/x14:color indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:colorScale/x14:color rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:colorScale/x14:color theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:colorScale/x14:color tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:colorScale/x14:color theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:colorScale/x14:color tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 # x14:dataBar: x14:CT_DataBar
 element x14:cfRule/x14:dataBar
 attr x14:cfRule/x14:dataBar minLength KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
@@ -3266,34 +3267,34 @@ attr x14:cfRule/x14:dataBar axisPosition KEEP_ENUM sml.x14.ST_DataBarAxisPositio
 # the data bar's colours (x:CT_Color)
 element x14:dataBar/x14:fillColor
 attr x14:dataBar/x14:fillColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:dataBar/x14:fillColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:fillColor indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:dataBar/x14:fillColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:dataBar/x14:fillColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:dataBar/x14:fillColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:dataBar/x14:fillColor theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:dataBar/x14:fillColor tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:dataBar/x14:borderColor   # x:CT_Color
 attr x14:dataBar/x14:borderColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:dataBar/x14:borderColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:borderColor indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:dataBar/x14:borderColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:dataBar/x14:borderColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:dataBar/x14:borderColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:dataBar/x14:borderColor theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:dataBar/x14:borderColor tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:dataBar/x14:negativeFillColor   # x:CT_Color
 attr x14:dataBar/x14:negativeFillColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:dataBar/x14:negativeFillColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:negativeFillColor indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:dataBar/x14:negativeFillColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:dataBar/x14:negativeFillColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:dataBar/x14:negativeFillColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:dataBar/x14:negativeFillColor theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:dataBar/x14:negativeFillColor tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:dataBar/x14:negativeBorderColor   # x:CT_Color
 attr x14:dataBar/x14:negativeBorderColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:dataBar/x14:negativeBorderColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:negativeBorderColor indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:dataBar/x14:negativeBorderColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:dataBar/x14:negativeBorderColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:dataBar/x14:negativeBorderColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:dataBar/x14:negativeBorderColor theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:dataBar/x14:negativeBorderColor tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:dataBar/x14:axisColor   # x:CT_Color
 attr x14:dataBar/x14:axisColor auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:dataBar/x14:axisColor indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:dataBar/x14:axisColor indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:dataBar/x14:axisColor rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:dataBar/x14:axisColor theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:dataBar/x14:axisColor tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:dataBar/x14:axisColor theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:dataBar/x14:axisColor tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 # x14:iconSet: x14:CT_IconSet
 element x14:cfRule/x14:iconSet
 attr x14:cfRule/x14:iconSet iconSet KEEP_ENUM sml.x14.ST_IconSetType   # x14:ST_IconSetType
@@ -3305,10 +3306,16 @@ attr x14:cfRule/x14:iconSet custom KEEP_BOOL   # xsd:boolean
 element x14:iconSet/x14:cfIcon
 attr x14:iconSet/x14:cfIcon iconSet KEEP_ENUM sml.x14.ST_IconSetType   # x14:ST_IconSetType
 attr x14:iconSet/x14:cfIcon iconId KEEP_INT 0..99999   # xsd:unsignedInt: kept within five digits
-# x14:cfvo: x14:CT_Cfvo, in a colour scale, a data bar or an icon set; its threshold is an xm:f
-element x14:cfvo
-attr x14:cfvo type KEEP_ENUM sml.x14.ST_CfvoType   # x14:ST_CfvoType
-attr x14:cfvo gte KEEP_BOOL   # xsd:boolean
+# x14:cfvo: x14:CT_Cfvo, only in a colour scale, a data bar or an icon set (review H-1c round 1); its threshold is an xm:f
+element x14:colorScale/x14:cfvo   # x14:CT_Cfvo
+attr x14:colorScale/x14:cfvo type KEEP_ENUM sml.x14.ST_CfvoType   # x14:ST_CfvoType
+attr x14:colorScale/x14:cfvo gte KEEP_BOOL   # xsd:boolean
+element x14:dataBar/x14:cfvo   # x14:CT_Cfvo
+attr x14:dataBar/x14:cfvo type KEEP_ENUM sml.x14.ST_CfvoType   # x14:ST_CfvoType
+attr x14:dataBar/x14:cfvo gte KEEP_BOOL   # xsd:boolean
+element x14:iconSet/x14:cfvo   # x14:CT_Cfvo
+attr x14:iconSet/x14:cfvo type KEEP_ENUM sml.x14.ST_CfvoType   # x14:ST_CfvoType
+attr x14:iconSet/x14:cfvo gte KEEP_BOOL   # xsd:boolean
 element x14:cfvo/xm:f FORMULA   # x:ST_Formula (xm, 5.1): a number or a formula, as x:cfvo/@val
 # x14:id (2.4.28: x:ST_Guid), in the extension list of the worksheet's x:cfRule (2.2.4.12): the x14:cfRule it extends
 element x:ext/x14:id IDENT guid   # x:ST_Guid: regenerated as x14:cfRule/@id is, so the two still match
@@ -3350,7 +3357,7 @@ element x:ext/x14:sparklineGroups
 element x14:sparklineGroups/x14:sparklineGroup
 attr x14:sparklineGroups/x14:sparklineGroup manualMax NUMBER_DATA   # xsd:double: a bound on the data's scale
 attr x14:sparklineGroups/x14:sparklineGroup manualMin NUMBER_DATA   # xsd:double: a bound on the data's scale
-attr x14:sparklineGroups/x14:sparklineGroup lineWeight KEEP_MEASURE short   # xsd:double: points
+attr x14:sparklineGroups/x14:sparklineGroup lineWeight KEEP_MEASURE small   # xsd:double: points; at most 2 integer and 4 fraction digits (review H-1c round 1)
 attr x14:sparklineGroups/x14:sparklineGroup type KEEP_ENUM sml.x14.ST_SparklineType   # x14:ST_SparklineType
 attr x14:sparklineGroups/x14:sparklineGroup dateAxis KEEP_BOOL   # xsd:boolean
 attr x14:sparklineGroups/x14:sparklineGroup displayEmptyCellsAs KEEP_ENUM sml.x14.ST_DispBlanksAs   # x14:ST_DispBlanksAs
@@ -3368,52 +3375,52 @@ attr x14:sparklineGroups/x14:sparklineGroup rightToLeft KEEP_BOOL   # xsd:boolea
 # the group's colours (x:CT_Color)
 element x14:sparklineGroup/x14:colorSeries
 attr x14:sparklineGroup/x14:colorSeries auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorSeries indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorSeries indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorSeries rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorSeries theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorSeries tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorSeries theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorSeries tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/x14:colorNegative   # x:CT_Color
 attr x14:sparklineGroup/x14:colorNegative auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorNegative indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorNegative indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorNegative rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorNegative theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorNegative tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorNegative theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorNegative tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/x14:colorAxis   # x:CT_Color
 attr x14:sparklineGroup/x14:colorAxis auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorAxis indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorAxis indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorAxis rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorAxis theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorAxis tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorAxis theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorAxis tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/x14:colorMarkers   # x:CT_Color
 attr x14:sparklineGroup/x14:colorMarkers auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorMarkers indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorMarkers indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorMarkers rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorMarkers theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorMarkers tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorMarkers theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorMarkers tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/x14:colorFirst   # x:CT_Color
 attr x14:sparklineGroup/x14:colorFirst auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorFirst indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorFirst indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorFirst rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorFirst theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorFirst tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorFirst theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorFirst tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/x14:colorLast   # x:CT_Color
 attr x14:sparklineGroup/x14:colorLast auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorLast indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLast indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorLast rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorLast theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorLast tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLast theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorLast tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/x14:colorHigh   # x:CT_Color
 attr x14:sparklineGroup/x14:colorHigh auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorHigh indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorHigh indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorHigh rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorHigh theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorHigh tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorHigh theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorHigh tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/x14:colorLow   # x:CT_Color
 attr x14:sparklineGroup/x14:colorLow auto KEEP_BOOL   # xsd:boolean (x:CT_Color)
-attr x14:sparklineGroup/x14:colorLow indexed KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLow indexed KEEP_INT 0..65   # xsd:unsignedInt (x:CT_Color): an index into the 64 indexed colours and the system foreground and background (Part 1, 18.8.27); review H-1c round 1
 attr x14:sparklineGroup/x14:colorLow rgb KEEP_COLOR   # x:ST_UnsignedIntHex (x:CT_Color)
-attr x14:sparklineGroup/x14:colorLow theme KEEP_INT 0..4294967295   # xsd:unsignedInt (x:CT_Color)
-attr x14:sparklineGroup/x14:colorLow tint KEEP_MEASURE   # xsd:double (x:CT_Color)
+attr x14:sparklineGroup/x14:colorLow theme KEEP_INT 0..11   # xsd:unsignedInt (x:CT_Color): an index into the theme colour scheme\'s 12 colours (Part 1, 20.1.6.2); review H-1c round 1
+attr x14:sparklineGroup/x14:colorLow tint KEEP_MEASURE tint   # xsd:double (x:CT_Color): -1 to 1 (Part 1, 18.3.1.15), at most five significant digits; review H-1c round 1
 element x14:sparklineGroup/xm:f FORMULA   # x:ST_Formula (xm, 5.1): the date axis range
 # x14:sparklines: x14:CT_Sparklines; x14:sparkline: x14:CT_Sparkline (a data range and the cell it is drawn in)
 element x14:sparklineGroup/x14:sparklines

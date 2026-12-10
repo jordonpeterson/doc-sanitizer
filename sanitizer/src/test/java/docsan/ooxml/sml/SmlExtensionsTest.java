@@ -168,6 +168,9 @@ public class SmlExtensionsTest {
         Check.isTrue(legacy.kind() == Kind.KEEP_INT && legacy.max() == 99999, "a legacy colour index ([MS-ODRAWXML])");
         Set<String> uris = r.attrRule(none, ext, a("uri")).vocabulary();
         Check.isTrue(uris.containsAll(NEW_URIS), "the published workbook extension URIs");
+        Check.isTrue(uris.contains("{504A1905-F514-4F6F-8877-14C23A59335A}")
+                && uris.contains("{504A1906-F514-4F6F-8877-14C23A59335A}"),
+                "the table extension URI Excel writes and the one [MS-XLSX] 2.2.4.10 prints");
         Check.isFalse(uris.stream().anyMatch(u -> u.toUpperCase(Locale.ROOT).startsWith("{7523E5D3")),
                 "no URI of an extension not admitted (Office for Mac)");
     }
@@ -197,6 +200,53 @@ public class SmlExtensionsTest {
                 && !drawn.contains("1123581A"), "a uid is regenerated in shape: " + drawn);
         Check.eq(drawn, v.rewrite(r.attrRule(null, q(X, "cellStyle"), q(XR, "uid")),
                 "{1123581A-3213-4455-8914-1618033988AB}", null), "the same GUID, the same output");
+    }
+
+    /**
+     * Review H-1c round 1 (1, 4): the descent, a sparkline's line weight and the x14 colour slots keep only what Excel
+     * writes: a descent or weight of at most two integer and four fraction digits; an indexed colour 0 to 65, a theme
+     * colour 0 to 11, a tint from -1 to 1 with at most five significant digits. Anything else is scrambled digit by
+     * digit, so no run of six digits or more survives.
+     */
+    @Test
+    public void layoutNumbersAndX14ColoursAreBounded() throws Exception {
+        RuleSet r = SmlParts.rules();
+        ValueRewriter v = new ValueRewriter(new ScrambleEngine(RunKey.fromSeed(new byte[] {11}),
+                AvoidSet.ofText("Fallowcrest")), new KeptTokens());
+        List<Rule> layout = List.of(r.attrRule(null, q(X, "row"), q(X14AC, "dyDescent")),
+                r.attrRule(null, q(X, "sheetFormatPr"), q(X14AC, "dyDescent")),
+                r.attrRule(q(X14, "sparklineGroups"), q(X14, "sparklineGroup"), a("lineWeight")));
+        for (Rule k : layout) {
+            for (String kept : List.of("0.25", "0.2", "0", "1.25", "12.5", "0.75")) {
+                Check.eq(kept, v.rewrite(k, kept, null), "a layout number Excel writes: " + kept);
+            }
+            for (String big : List.of("918273", "0.918273", "-918273", "123456789", "0.123456789", "12.34567",
+                    "123.5")) {
+                String out = v.rewrite(k, big, null);
+                Check.isFalse(out.equals(big), "beyond two integer and four fraction digits: " + big);
+                Check.eq(big.length(), out.length(), "scrambled in shape: " + big + " -> " + out);
+            }
+        }
+        QName indexed = a("indexed");
+        QName theme = a("theme");
+        QName tint = a("tint");
+        for (QName[] slot : new QName[][] {{q(X14, "colorScale"), q(X14, "color")},
+                {q(X14, "dataBar"), q(X14, "fillColor")}, {q(X14, "dataBar"), q(X14, "axisColor")},
+                {q(X14, "sparklineGroup"), q(X14, "colorSeries")}, {q(X14, "sparklineGroup"), q(X14, "colorLow")}}) {
+            Rule ix = r.attrRule(slot[0], slot[1], indexed);
+            Check.isTrue(ix.kind() == Kind.KEEP_INT && ix.min() == 0 && ix.max() == 65, slot[1] + " indexed 0..65");
+            Rule th = r.attrRule(slot[0], slot[1], theme);
+            Check.isTrue(th.kind() == Kind.KEEP_INT && th.min() == 0 && th.max() == 11, slot[1] + " theme 0..11");
+            Rule ti = r.attrRule(slot[0], slot[1], tint);
+            for (String kept : List.of("0", "-0.5", "0.39998", "1", "-1", "-0.24998")) {
+                Check.eq(kept, v.rewrite(ti, kept, null), "a tint within -1 to 1, five significant digits: " + kept);
+            }
+            for (String big : List.of("0.39997558519241921", "-0.249977", "1.5", "918273", "0.918273")) {
+                Check.isFalse(v.rewrite(ti, big, null).equals(big), "a tint beyond the bounds is scrambled: " + big);
+            }
+        }
+        Check.eq(Long.valueOf(4294967295L), r.attrRule(null, q(X, "color"), indexed).max(),
+                "the main namespace's x:color keeps its schema range (gate-issues/020)");
     }
 
     // ---- a workbook through the standard registry -------------------------------------------------------------------
@@ -321,6 +371,40 @@ public class SmlExtensionsTest {
                 "no warning-class event in the sample");
     }
 
+    /**
+     * Review H-1c round 1 (2): each extension element is admitted only in the part and under the path [MS-XLSX] gives
+     * it; the same element in another part or under another parent is refused (exit 6).
+     */
+    @Test
+    public void extensionsOutOfPlaceAreRefused() throws Exception {
+        String cf = "<ext uri=\"{78C0D931-6437-407D-A8EE-F0AAD7539E65}\" xmlns:x14=\"" + X14 + "\"><x14:"
+                + "conditionalFormattings/></ext>";
+        String book = resource("ext-workbook.xml");
+        String sheet = resource("ext-sheet1.xml");
+        String styles = resource("ext-styles.xml");
+        Map<String, String> wrong = new java.util.LinkedHashMap<>();
+        wrong.put("workbook.xml", book.replace("</extLst></workbook>", cf + "</extLst></workbook>"));
+        wrong.put("styles.xml", styles.replace("</extLst></styleSheet>", "<ext uri=\"{CCE6A557-97BC-4B89-ADB6-"
+                + "D9C93CAAB3DF}\" xmlns:x14=\"" + X14 + "\"><x14:dataValidations count=\"0\"/></ext></extLst>"
+                + "</styleSheet>"));
+        wrong.put("sheet1.xml", sheet.replace("<extLst><ext uri=\"{78C0D931", "<extLst><ext uri=\"{B025F937-C7B1-"
+                + "47D3-B67F-A62EFF666E3E}\" xmlns:x14=\"" + X14 + "\"><x14:id>{6E5D4C3B-2A19-4F08-8E7D-"
+                + "6C5B4A392817}</x14:id></ext><ext uri=\"{78C0D931"));
+        for (Map.Entry<String, String> e : wrong.entrySet()) {
+            Check.isFalse(e.getValue().equals(resource("ext-" + e.getKey())), "the sample changed: " + e.getKey());
+            SanitizeException x = refused(e.getKey(), e.getValue());
+            Check.eq(ExitCode.POLICY_VIOLATION, x.code(), "out of place in " + e.getKey());
+        }
+        String path = "<mc:AlternateContent xmlns:mc=\"" + MC + "\"><mc:Choice Requires=\"x15\"><x15ac:absPath "
+                + "url=\"C:\\Merrowdale\\\" xmlns:x15ac=\"" + X15AC + "\"/></mc:Choice></mc:AlternateContent>";
+        SanitizeException x = refused("sheet1.xml", sheet.replace("<dimension ref=\"A1:F4\"/>",
+                "<dimension ref=\"A1:F4\"/>" + path));
+        Check.eq(ExitCode.POLICY_VIOLATION, x.code(), "the workbook's path in a worksheet");
+        x = refused("sheet1.xml", sheet.replace("<x14:dataValidation type=\"date\" operator=\"between\">", "<x14:dataValidation "
+                + "type=\"date\" operator=\"between\"><x14:cfvo type=\"num\"/>"));
+        Check.eq(ExitCode.POLICY_VIOLATION, x.code(), "a threshold outside a colour scale, data bar or icon set");
+    }
+
     static SanitizeException refused(String part, String content) throws Exception {
         Map<String, String> p = parts();
         p.put(part, content);
@@ -343,7 +427,8 @@ public class SmlExtensionsTest {
         Check.eq(ExitCode.POLICY_VIOLATION, e.code(), "an attribute the schema does not give x15:workbookPr");
         e = refused("workbook.xml", book.replace("<calcPr calcId=\"191029\"/>", "<calcPr calcId=\"191029\"/>"
                 + "<x15:workbookPr chartTrackingRefBase=\"1\"/>"));
-        Check.eq(LogCode.MARKUP_NO_RULE, e.reason(), "an extension element outside an extension: no rule expects it");
+        Check.eq(LogCode.MARKUP_FOREIGN_NAME, e.reason(),
+                "an extension element outside an extension: refused as misplaced (review H-1c round 1)");
         e = refused("sheet1.xml", resource("ext-sheet1.xml").replace("<dimension ref=\"A1:F4\"/>",
                 "<dimension ref=\"A1:F4\" xr16:uid=\"{0B9D4F26-8C41-4E71-A5D5-E2B9F4A03E7A}\" xmlns:xr16=\""
                         + MS + "2017/revision16\"/>"));

@@ -17,6 +17,7 @@ import docsan.xml.XmlToken;
 
 import javax.xml.namespace.QName;
 import java.util.List;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
@@ -43,6 +44,46 @@ class SmlVisitor extends RuleVisitor {
     /** A legacy comment's author that names a threaded comment ([MS-XLSX]: {@code tc=} and the thread's id). */
     private static final Pattern THREAD_AUTHOR = Pattern.compile(
             "tc=\\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}}");
+
+    /**
+     * Review H-1c round 1 (2): the full path from the part's root at which [MS-XLSX] puts each extension element
+     * H-1c admits (2.2.4.5, 2.2.4.10, 2.2.4.11, 2.2.4.12; the workbook's absolute path in its mc:AlternateContent).
+     * A rule line names only the direct parent ({@code x:ext}, {@code mc:Choice}), which every part has; anywhere
+     * else, in another part or under another parent, the element is refused (exit 6, {@code MARKUP_FOREIGN_NAME}).
+     */
+    private static final Map<QName, List<List<QName>>> EXTENSION_HOMES = homes();
+
+    private static Map<QName, List<List<QName>>> homes() {
+        String x = WorkbookIndex.X;
+        String ms = "http://schemas.microsoft.com/office/spreadsheetml/";
+        String x14 = ms + "2009/9/main";
+        QName ext = new QName(x, "ext");
+        QName extLst = new QName(x, "extLst");
+        List<QName> workbookExt = List.of(new QName(x, "workbook"), extLst, ext);
+        List<QName> sheetExt = List.of(new QName(x, "worksheet"), extLst, ext);
+        List<QName> cfRuleExt = List.of(new QName(x, "worksheet"), new QName(x, "conditionalFormatting"),
+                new QName(x, "cfRule"), extLst, ext);
+        List<QName> tableExt = List.of(new QName(x, "table"), extLst, ext);
+        List<QName> pivotExt = List.of(new QName(x, "pivotTableDefinition"), extLst, ext);
+        String mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        List<QName> workbookChoice = List.of(new QName(x, "workbook"), new QName(mc, "AlternateContent"),
+                new QName(mc, "Choice"));
+        Map<QName, List<List<QName>>> m = new java.util.HashMap<>();
+        m.put(new QName(ms + "2010/11/ac", "absPath"), List.of(workbookChoice));
+        m.put(new QName(ms + "2014/revision", "revisionPtr"), List.of(List.of(new QName(x, "workbook"))));
+        m.put(new QName(x14, "workbookPr"), List.of(workbookExt));
+        m.put(new QName(ms + "2010/11/main", "workbookPr"), List.of(workbookExt));
+        m.put(new QName(ms + "2018/calcfeatures", "calcFeatures"), List.of(workbookExt));
+        m.put(new QName("http://schemas.libreoffice.org/", "extCalcPr"), List.of(workbookExt));
+        m.put(new QName(x14, "conditionalFormattings"), List.of(sheetExt));
+        m.put(new QName(x14, "dataValidations"), List.of(sheetExt));
+        m.put(new QName(x14, "sparklineGroups"), List.of(sheetExt));
+        m.put(new QName(x14, "id"), List.of(cfRuleExt));
+        m.put(new QName(x14, "table"), List.of(tableExt));
+        m.put(new QName(x14, "pivotTableDefinition"), List.of(pivotExt));
+        m.put(new QName(ms + "2016/pivotdefaultlayout", "pivotTableDefinition16"), List.of(pivotExt));
+        return Map.copyOf(m);
+    }
 
     private final FormulaRewriter formulas;
     private final ValueRewriter values;
@@ -156,6 +197,13 @@ class SmlVisitor extends RuleVisitor {
      */
     @Override
     public void start(XmlToken.Start e, ElementPath path, XmlEdit edit) throws SanitizeException {
+        List<List<QName>> homes = EXTENSION_HOMES.get(e.name());
+        if (homes != null) {
+            List<QName> at = path.snapshot();
+            if (!homes.contains(at.subList(0, at.size() - 1))) {
+                throw misplaced();
+            }
+        }
         super.start(e, path, edit);
         if (!e.name().equals(DATE_GROUP_ITEM)) {
             return;
