@@ -208,7 +208,8 @@ public enum LogCode {
      * rule tables do not know (in any namespace), a processing instruction whose target has no rule, or a namespace
      * prefix that is neither conventional nor a machine form ({@code docsan.rules.Prefixes}). Names are never
      * rewritten (F4), so such a name could carry content into the output: refused in every strictness. Numbers: the
-     * part's index, what it is (1 element, 2 attribute, 4 instruction, 5 prefix).
+     * part's index, what it is (1 element, 2 attribute, 4 instruction, 5 prefix, 7 a namespace declaration that mixes
+     * strict and transitional markup in one part, H-3c).
      */
     MARKUP_FOREIGN_NAME(611),
     /**

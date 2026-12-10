@@ -135,6 +135,8 @@ public final class PartNames {
                         stems(TRANSITIONAL + f[1], f);
                         stems(STRICT + f[1], f);
                     }
+                    case "transitional" -> stems(TRANSITIONAL + f[1], f);
+                    case "strict" -> stems(STRICT + f[1], f);
                     case "type" -> stems(f[1], f);
                     default -> throw new IllegalStateException("bad part-name rule");
                 }
