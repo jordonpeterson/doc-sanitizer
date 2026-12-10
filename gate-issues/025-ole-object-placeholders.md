@@ -1,0 +1,26 @@
+# 025: embedded objects that are not Office packages are replaced by placeholders, not refused
+
+**Fixture and check:** none yet. No fixture embeds an OLE object, a legacy Office file or a PDF inside a package (`docx/D14` and `pptx/P13` embed OOXML workbooks, which stay recursive). Checks that would apply: L-01, S-01, S-02, V-02. Real documents (corpus T2 in `docs/checks.md`) carry them often: Word's `w:object`, PowerPoint's `p:oleObj` and Excel's `oleObject` point at `embeddings/oleObject*.bin`, at `.doc`/`.xls`/`.ppt` files, and Office for Mac places PDFs as pictures.
+
+**Observed.** Until work item H-1d these parts were unclaimed and the run ended with exit 6 (`E0601`; PLAN decision D4, gate-issues/004 row 3). On the owner's decision of 2026-12-09 the sanitizer now replaces each with a content-free placeholder of the same kind (`sanitizer/src/main/java/docsan/ooxml/common/EmbeddedObjects.java`):
+
+| Input part | Placeholder | What is read of the input |
+|---|---|---|
+| OLE compound file behind the OLE object or embedded-package relationship (`application/vnd.openxmlformats-officedocument.oleObject`, `application/msword`, `application/vnd.ms-excel`, `application/vnd.ms-powerpoint`, `application/octet-stream`) | A 2560-byte [MS-CFB] version 3 file with only `\1Ole` ([MS-OLEDS] 2.3.3, embedded) and `\1CompObj` (2.3.8). Its class is the object's own when the root CLSID is one of ten classes whose ProgID is on the sanitizer's `ole.progid` list (Excel.Sheet.5/8, Excel.Chart.8, Word.Document.6/8, Word.Picture.8, PowerPoint.Show.8/Slide.8, MSGraph.Chart.8, Equation.3); otherwise the OLE Package class. | The signature and the root entry's CLSID only. Never decrypted. |
+| PDF behind those relationships, or behind an image relationship (`application/pdf`, `application/octet-stream`) | One blank US Letter page, constant bytes. | The `%PDF-` signature only. |
+| Anything else behind those relationships | Exit 6 `E0617`. | |
+
+The part keeps its relationships, its content type (from a closed list in `docsan/opc/content-types.rules`, each with its IANA or ECMA-376 source) and an extension listed for that type; its name is scrambled as any part name. Preview pictures (EMF, WMF, PNG behind `v:imagedata` or `p:pic`) already got image placeholders (M3-4). The report lists each replaced part with handler `file` and action `replaced`, as image placeholders and zeroed printer settings. Members of a plain zip are not embedded objects: an unknown `.bin` there is still refused (`t3/zip-unknown-member`).
+
+**Question for the owner.** Confirm the reading. CONTRACT 1.8 says "Nothing else may be removed", and C7 says "embedded objects sanitized recursively or the run fails". A placeholder removes nothing: the part, its relationships and its content type stay, and all of its content is replaced. This is the reading that already admits image placeholders (C6) and zeroed printer settings (C4), neither of which is "sanitized recursively". An OLE object's content (native data, presentation stream, property sets, the embedded file of a Package object with its original path) is not sanitized at all; it is dropped. Recursion into an OLE object's own document (a `.doc` inside a CFB) is not attempted: the legacy formats are unsupported (CONTRACT 1.2).
+
+**Proposed change.**
+
+1. CONTRACT C7: "Active content neutralized: VBA removed, HTML script bodies and `on*` handlers scrambled or removed, embedded Office packages sanitized recursively; other embedded objects (OLE objects, legacy Office files, PDFs) replaced by a content-free placeholder of the same kind, or the run fails."
+2. CONTRACT 1.8, a new bullet: "**Placeholder parts** (content replaced whole, reported as `replaced`): images (C6), printer settings (C4), and embedded objects that are not Office packages (C7). The part, its relationships and its content type stay; no byte of its content does. The placeholder may contain only constants of its format."
+3. `gate/allowlists/structural.json` or the leak check: an OLE placeholder holds the printable runs `Root Entry`, `\1CompObj`, the class's ProgID (`Package`, `Excel.Sheet.8`, ...), and a PDF placeholder `Catalog`, `MediaBox`, `startxref`, `trailer` and ten-digit cross-reference offsets. A real input holds the same words in its own objects, so L-01 would flag them on a corpus run. The sanitizer's own check keeps them only inside the placeholder (as for image constants, M3-4). The gate would need either these format constants allowlisted for binary members or a placeholder-aware reading of such members.
+4. A fixture per format with an OLE object (CFB with canaries in its native stream and its `\1CompObj` user type), a legacy `.xls` and a PDF picture, so S-01/S-02 (part kept, relationship kept) and L-01 (no canary survives in any byte layer, including OLE streams) cover it.
+
+**Not covered.** `image/vnd.ms-photo` (HD Photo / JPEG XR, `.wdp`, behind the `hdphoto` relationship of `a14:imgLayer`): the JDK has no writer, and a hand-written JPEG XR encoder is not small; still exit 6. ActiveX control binaries (`activeX*.bin`) are not OLE object parts and stay refused.
+
+**Related:** gate-issues/004 (row 3 is superseded by this reading if the owner accepts it), gate-issues/019 and 020 (kept constants vs L-01).

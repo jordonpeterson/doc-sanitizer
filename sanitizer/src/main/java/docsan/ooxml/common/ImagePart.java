@@ -20,13 +20,17 @@ import java.util.Set;
  * format is the one the bytes have; a part of type {@code image/svg+xml} without a raster signature is read as SVG.
  * The part's name is the package plan's business (C5, PLAN.md 2.6).
  *
+ * <p>{@code image/jpg} (H-1d) is not a registered type but a label some producers write for JPEG parts; it is
+ * listed in {@code content-types.rules} as an alias and claimed like {@code image/jpeg}: the placeholder's format is
+ * the one the bytes have, and the label is written back as the input had it.
+ *
  * <p>Claimed: the image types of {@code docsan/opc/content-types.rules} the tool writes placeholders for. Any other
  * image type there ({@code image/vnd.ms-photo}, {@code image/x-icon}) stays unclaimed, so a package holding one is
  * exit 6 (C2).
  */
 public final class ImagePart implements PartHandler {
     static final String SVG = "image/svg+xml";
-    static final Set<String> TYPES = Set.of("image/png", "image/jpeg", "image/gif", "image/bmp", "image/tiff",
+    static final Set<String> TYPES = Set.of("image/png", "image/jpeg", "image/jpg", "image/gif", "image/bmp", "image/tiff",
             "image/x-emf", "image/x-wmf", SVG);
 
     @Override

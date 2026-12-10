@@ -162,6 +162,9 @@ application/vnd.ms-powerpoint.template.macroEnabled.12 potm
 # [P1] 15.2 Image, Audio, Video, Font and Alternative Format Import parts [IANA].
 image/png png
 image/jpeg jpeg jpg jpe jfif
+# Work item H-1d: not registered at IANA (RFC 2046 and the registry name image/jpeg only), but written for JPEG parts
+# by some producers and read by Office and LibreOffice. An alias: the part is still a JPEG by its bytes (ImagePart).
+image/jpg jpg jpeg jpe jfif
 image/gif gif
 image/bmp bmp dib
 image/tiff tiff tif
@@ -187,3 +190,20 @@ application/xhtml+xml xhtml
 text/plain txt
 application/rtf rtf
 message/rfc822 mht mhtml
+
+# Work item H-1d: embedded objects that are not Office packages, replaced by placeholders of the same kind
+# (docsan.ooxml.common.EmbeddedObjects). Sources:
+#   application/pdf                     [IANA] RFC 8118 (pdf).
+#   application/msword                  [IANA] registration (doc dot); [MS-OI29500] / Office writes it for an embedded
+#                                       Word 97-2003 document behind an OLE object relationship.
+#   application/vnd.ms-excel            [IANA] registration (xls xlt xla); Office writes it for an embedded Excel
+#                                       97-2003 workbook.
+#   application/vnd.ms-powerpoint       [IANA] registration (ppt pot pps); Office writes it for an embedded
+#                                       PowerPoint 97-2003 presentation.
+#   application/octet-stream            [IANA] RFC 2046, 4.5.1 (any binary data; bin).
+#   (application/vnd.openxmlformats-officedocument.oleObject is listed above, [P1] 15.2 Embedded Object Part.)
+application/pdf pdf
+application/msword doc dot
+application/vnd.ms-excel xls xlt xla
+application/vnd.ms-powerpoint ppt pot pps
+application/octet-stream bin
