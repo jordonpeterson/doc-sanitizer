@@ -311,3 +311,11 @@ M3 is not ticked: `docx/D14` closes with M4-1, `docx/D21` and `docx/all.docx` wi
 - Result: **pptx 52/95** (was 14); docx and xlsx tallies and every gate fixture byte-identical. `make verify` passes, baseline empty; 942 unit tests.
 - Reviews: leak review on all 52 real outputs found no author text and every regenerated id distinct from its input; structure review found every output opens in LibreOffice and python-pptx with the same slide and shape counts. One fix: legacy comment numbers kept 9-digit values (now bounded to 5 digits, regenerated consistently).
 - Remaining pptx refusals: 8 embedded chart workbooks with Excel extensions (H-1c); 13 embedded OLE/PDF/.xls/.wdp parts (E0601, policy decision for the owner); 2 change-information parts, 1 Mac `ma`/`com` markup, `a14:imgProps`; 3 embedded font/media (D4); corrupt files exit 5.
+
+### H-1b Word extension markup — `f319cca`, fixes `5cc0113`
+
+- Built: w14 text effects and OpenType features, w14/w15/w16cid settings, numbering and content-control extensions, `w14:anchorId` on VML shapes, each cited to [MS-DOCX]/[MS-ODRAWXML]. Ids regenerated below 0x80000000 where the spec says so (docId, anchorId, editId).
+- Result: **docx 96/130** on the POI corpus (main before H-1: 86). pptx and xlsx corpus outputs byte-identical with main.
+- Reviews: no author text on 93 real outputs; 35 default-deny probes exit 6; LibreOffice page counts and python-docx counts unchanged. Round 1 fixed: w14 effect numbers kept up to 14 digits (now schema ranges, 5 significant digits), element parents not checked, long durable ids kept their digit count; `w:uiCompat97To2003` admitted (3 files).
+- Interface additions: `KEEP_INT ... sig5`, `ValueRewriter.wideInt32`. gate-issues/026 (hex colours keep words like `FACADE` and 8-digit ARGB, consistent with `a:srgbClr`).
+- Remaining docx refusals: embedded objects and `image/jpg` (H-1d), x14 in embedded workbooks (H-1c), duplicate zip names, embedded font; protected documents exit 70 (protection hashes, BASE64 not built: next item).
