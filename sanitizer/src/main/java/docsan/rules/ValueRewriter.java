@@ -227,9 +227,33 @@ public final class ValueRewriter {
             return v >= rule.min() && v <= rule.max() ? kept(true, n, Kind.IDENT)
                     : engine.ident(Idents.Shape.UINT32, n);
         }
+        if (rule.shape() == Idents.Shape.INT32 && LONG_INTEGER.matcher(value).matches()
+                && !Idents.form(Idents.Shape.INT32, value) && !listed(rule, value)) {
+            return wideInt32(value);
+        }
         return listed(rule, value) ? kept(true, value, Kind.IDENT)
                 : shaped(rule.shape(), value) ? engine.ident(Idents.drawn(rule.shape(), value), value)
                 : engine.text(value);
+    }
+
+    private static final Pattern LONG_INTEGER = Pattern.compile("[+-]?[0-9]{11,}");
+
+    /**
+     * Added in review H-1b round 1: an {@code IDENT int32} whose value is a decimal integer of more than ten digits
+     * (outside every 32-bit value, so not of the shape) is still an id of a type the application reads as a signed
+     * 32-bit integer ({@code w16cid:durableId} on {@code w:num}, content-control and division ids). It comes out as
+     * a regenerated id of nine digits with the same sign, never with its own digit count, the same original giving the
+     * same output: the original's digits are first redrawn as a {@code decimal} identifier (consistent per original),
+     * and the last nine digits of that draw, with a non-zero first digit, are regenerated as {@code int32}.
+     */
+    private String wideInt32(String value) {
+        String sign = value.startsWith("-") ? "-" : "";
+        String digits = engine.ident(Idents.Shape.DECIMAL, value).replaceAll("[^0-9]", "");
+        String nine = digits.substring(digits.length() - 9);
+        if (nine.charAt(0) == '0') {
+            nine = "1" + nine.substring(1);
+        }
+        return engine.ident(Idents.Shape.INT32, sign + nine);
     }
 
     /**
@@ -322,6 +346,8 @@ public final class ValueRewriter {
             case KEEP_BOOL -> Keep.bool(value);
             case KEEP_INT -> rule.args().contains("hex4") ? Keep.shortHex(value, rule.min(), rule.max())
                     : rule.list() ? Keep.integers(value, rule.min(), rule.max())
+                    : rule.args().contains("sig5") ? Keep.integer(value, rule.min(), rule.max())
+                            && Keep.significant(value) <= 5
                     : Keep.integer(value, rule.min(), rule.max())
                     || rule.vocabulary() != null && Keep.enumValue(value, rule.vocabulary(), false);
             case KEEP_MEASURE -> rule.args().contains("chars") ? Keep.columnWidth(value)

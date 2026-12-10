@@ -1605,3 +1605,20 @@ attr v:rect ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
 attr v:roundrect ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
 attr v:shape ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
 attr v:shapetype ID NAME dml-shape   # [OBS] LibreOffice: the shape's name
+
+# Work item H-1b: w14:anchorId ([MS-DOCX] 2.6.2.1: w:ST_LongHexNumber, a value greater than 0 and less than
+# 0x80000000; integrated on w:object and w:pict by [MS-DOCX] 2.2.6, see wml.rules). [OBS] Word 2010 and later write it
+# on the VML element a w:pict or w:object holds, so it is declared on the shape elements of ECMA-376 Part 4, 14.1;
+# regenerated within its bounds (IDENT hex31), never kept. Only Word writes it; in another format it is regenerated alike.
+ns w14 http://schemas.microsoft.com/office/word/2010/wordml
+attr v:shape w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:shapetype w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:group w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:rect w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:roundrect w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:oval w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:line w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:polyline w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:arc w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:curve w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
+attr v:image w14:anchorId IDENT hex31   # w:ST_LongHexNumber, [MS-DOCX] 2.6.2.1 ([OBS] placement)
