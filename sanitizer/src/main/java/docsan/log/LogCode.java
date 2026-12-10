@@ -241,6 +241,12 @@ public enum LogCode {
      * is no plain archive or Office package.
      */
     DATA_URI_UNSUPPORTED(616),
+    /**
+     * An embedded object the tool cannot write a placeholder for (H-1d, PLAN.md 2.2 "As built (H-1d)"): a part behind
+     * an OLE object, embedded-package or image relationship with a listed object content type whose bytes are neither
+     * an OLE compound file nor a PDF (number 1), or whose bytes are not of the kind its content type names (number 2).
+     */
+    EMBEDDED_OBJECT_UNSUPPORTED(617),
 
     // 7xx: self-leak check, exit 7 (PLAN.md 2.8).
     /**

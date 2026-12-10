@@ -75,18 +75,10 @@ public final class ImageHandler implements Handler {
         }
         // Only the strings the tool writes as constants are kept (review M3-4-a finding 1), each read the way pass 3
         // will read this member; sizes, resolutions and compressed pixels must pass pass 3 on their own.
-        MemberReading r = ctx.archives().placedReading(ctx.path());
-        LayerWalker walker = new LayerWalker(r != null && r.html()).pinnedTo(r == null ? null : r.encoding());
         if (info instanceof ImageInfo.Svg) {
             ctx.kept().keep(Placeholders.SVG_MARKUP, KEPT_KIND);
         } else {
-            // Both single-byte readings of the constants, whatever readings the whole file gets: a trailing NUL,
-            // a lone 0x80 (no UTF-8, a C1 byte) and a NUL add no token of their own.
-            byte[] c = Placeholders.constants(info, written);
-            byte[] readable = java.util.Arrays.copyOf(c, c.length + 3);
-            readable[c.length + 1] = (byte) 0x80;
-            ctx.kept().keepGenerated(Blob.of(readable), walker, new Rereading(ctx.budget()), KEPT_KIND);
-            ctx.kept().generated(out);
+            keepGenerated(ctx, Placeholders.constants(info, written), out, KEPT_KIND);
         }
         PartRecord rec = ctx.record();
         if (rec != null && info.pixelWidth() >= 0 && info.pixelWidth() <= 99999 && info.pixelHeight() <= 99999) {
@@ -94,5 +86,23 @@ public final class ImageHandler implements Handler {
         }
         ctx.budget().tick();
         return out;
+    }
+
+    /**
+     * Records {@code out} as a binary placeholder the tool generated ({@code KeptTokens#generated}) and the tokens of
+     * {@code constants}, the bytes in it the tool writes as constants, as kept inside such placeholders only
+     * ({@code KeptTokens#keepGenerated}), each read the way pass 3 will read this member. Shared with the embedded
+     * object placeholders (H-1d), whose bytes are all constants.
+     */
+    public static void keepGenerated(HandlerContext ctx, byte[] constants, Blob out, String kind)
+            throws SanitizeException, IOException {
+        MemberReading r = ctx.archives().placedReading(ctx.path());
+        LayerWalker walker = new LayerWalker(r != null && r.html()).pinnedTo(r == null ? null : r.encoding());
+        // Both single-byte readings of the constants, whatever readings the whole file gets: a trailing NUL,
+        // a lone 0x80 (no UTF-8, a C1 byte) and a NUL add no token of their own.
+        byte[] readable = java.util.Arrays.copyOf(constants, constants.length + 3);
+        readable[constants.length + 1] = (byte) 0x80;
+        ctx.kept().keepGenerated(Blob.of(readable), walker, new Rereading(ctx.budget()), kind);
+        ctx.kept().generated(out);
     }
 }
