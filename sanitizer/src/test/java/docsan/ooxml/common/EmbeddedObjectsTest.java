@@ -369,6 +369,28 @@ public class EmbeddedObjectsTest {
         Check.eq(617, LogCode.EMBEDDED_OBJECT_UNSUPPORTED.number(), "E0617");
     }
 
+    /**
+     * Review H-1d: an encrypted Office package in a compound file (MS-OFFCRYPTO 2.3.4.1: {@code EncryptionInfo} and
+     * {@code EncryptedPackage} at the root) is refused with exit 4 behind an OLE object relationship too, as it is as
+     * the input or behind an embedded-package relationship (CONTRACT 1.2). Only directory names are read.
+     */
+    @Test
+    public void anEncryptedPackageEmbeddedAsAnObjectIsRefused() throws Exception {
+        byte[] enc = new CfbMaker().stream("EncryptionInfo").stream("EncryptedPackage")
+                .data("Quorrelby Vantage".getBytes(StandardCharsets.US_ASCII)).bytes();
+        byte[] cfb = object(new byte[16]);
+        byte[] pdf = pdf("Quorrelby");
+        for (byte[][] c : new byte[][][] {{enc, cfb}, {cfb, enc}}) {        // as oleObject.bin, as a legacy .doc
+            SanitizeException x = PresentationGraphicsTest.refused(deck(c[0], c[1], pdf, pdf));
+            Check.eq(ExitCode.ENCRYPTED_OR_PROTECTED, x.code(), "exit 4");
+            Check.eq(LogCode.ENCRYPTED_OLE, x.reason(), "E0401");
+        }
+        // a compound file with only one of the two streams is not an encrypted package: a placeholder
+        byte[] half = new CfbMaker().stream("EncryptedPackage").bytes();
+        Check.isTrue(Arrays.equals(OlePlaceholder.write(OlePlaceholder.PACKAGE), ChartPartsTest.run(
+                deck(half, cfb, pdf, pdf), "pptx").members().get("ppt/embeddings/oleObject1.bin")), "not refused");
+    }
+
     @Test
     public void anUnlistedTypeBehindAnObjectRelationshipIsStillRefused() {
         byte[] d = PresentationGraphicsTest.deck(oleFrame(5, "rId3", "Package"),

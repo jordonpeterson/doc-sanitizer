@@ -28,7 +28,10 @@ import java.util.Set;
  * <ul>
  *   <li>A compound file ([MS-CFB] signature) becomes {@link OlePlaceholder}: {@code \1Ole} and {@code \1CompObj} only,
  *       naming the object's class when its root CLSID is one of {@link OlePlaceholder#CLASSES}, else the Package
- *       class. Nothing of the input is read beyond the signature and that CLSID; it is never decrypted.</li>
+ *       class. Nothing of the input is read beyond the signature, that CLSID and the root's stream names; it is never
+ *       decrypted. A compound file holding an encrypted Office package ({@code EncryptionInfo} and
+ *       {@code EncryptedPackage} at the root, {@code docsan.detect.Ole#encryptedPackage}) is exit 4
+ *       ({@link LogCode#ENCRYPTED_OLE}), as it is as the input or behind an embedded-package relationship.</li>
  *   <li>A PDF ({@code %PDF-} at offset 0) becomes {@link PdfPlaceholder}, one blank page.</li>
  *   <li>Anything else, or bytes that are not the kind the content type names, is exit 6
  *       ({@link LogCode#EMBEDDED_OBJECT_UNSUPPORTED}).</li>
@@ -116,6 +119,11 @@ public final class EmbeddedObjects implements PartHandler {
         if (OlePlaceholder.isCompoundFile(head)) {
             if (!COMPOUND_TYPES.contains(type)) {
                 throw new SanitizeException(ExitCode.POLICY_VIOLATION, LogCode.EMBEDDED_OBJECT_UNSUPPORTED, 2);
+            }
+            // Review H-1d: an encrypted Office package (MS-OFFCRYPTO 2.3.4.1) is refused as it is as the input or behind
+            // an embedded-package relationship (CONTRACT 1.2, exit 4); only directory names are read, never decrypted.
+            if (docsan.detect.Ole.encryptedPackage(in)) {
+                throw new SanitizeException(ExitCode.ENCRYPTED_OR_PROTECTED, LogCode.ENCRYPTED_OLE);
             }
             out = OlePlaceholder.write(OlePlaceholder.classOf(in));
         } else if (PdfPlaceholder.isPdf(head)) {
