@@ -1,0 +1,239 @@
+format 1
+# XML Schema rules (work item H-3b): the XML Schema documents an Excel XML map embeds (SpreadsheetML MapInfo/Schema,
+# ECMA-376 Part 1, 18.4.2 and 12.3.19). Loaded after sml.rules by docsan.ooxml.sml.SmlParts; the elements stand only
+# in the XML maps part, each only under the parents docsan.ooxml.sml.XmlMapVisitor lists (a test keeps the two in step).
+#
+# Source: the schema for schemas of XML Schema 1.0 (W3C Recommendation, 28 October 2004, Part 1 "Structures", Appendix A
+# "Schema for Schemas", and 3 "Schema Component Details" for the meaning of each attribute); Part 2 "Datatypes" for the
+# built-in datatype names (docsan.ooxml.sml.XmlMapNames.XSD_TYPES). Every element and attribute of the schema for schemas
+# has a rule here except those listed as refused (below); nothing is taken from the gate's allowlist or written for a
+# fixture.
+#
+# The embedded schema is the author's: its names (element, attribute, type, group, key names), the namespaces it
+# declares and targets, its documentation, default and fixed values, enumerations and patterns are author text, and
+# only the vocabulary of XML Schema is structure. So:
+#   name, ref, type, base, itemType, substitutionGroup, memberTypes, refer       XPATH ncname | qname | qnames: names of
+#                                       the scope the map's XPaths use (docsan.ooxml.sml.XmlMapNames); a built-in
+#                                       datatype of the XML Schema namespace is kept
+#   targetNamespace, import/@namespace  KEEP_NS uri: scrambled as a namespace declaration is, so both stay equal
+#   schemaLocation, documentation/@source URL
+#   id                                  NAME xsd-id (xs:ID)
+#   documentation text                  TEXT
+#   default, fixed (of element and attribute), enumeration and limit facets (min/maxInclusive/Exclusive)
+#                                       XPATH typed: kept a valid value of the declared built-in datatype
+#                                       (docsan.ooxml.sml.XsdValues; the datatype is the element's or attribute's
+#                                       type, or the base of the restriction the facet is in; TEXT for any other)
+#   pattern value                       XPATH pattern: a valid XML Schema regular expression, literals scrambled
+#   length, minLength, maxLength, totalDigits, fractionDigits   XPATH count: at most five digits, else 99999
+#   minOccurs, maxOccurs                KEEP_INT within 0..99999 (a longer value is scrambled as text: still digits)
+#   xs:selector and xs:field xpath      XPATH: a restricted XPath (Part 1, 3.11.6), read as one
+#   booleans, enumerations of the schema (form, use, processContents, whiteSpace, derivation lists)   KEEP_BOOL, KEEP_ENUM
+# Refused (exit 6, no rule): xs:appinfo (its content is any markup), xs:notation, the XML Schema 1.1 elements and
+# attributes, and every attribute of another namespace (xsi:, the Office extension attributes). A derivation list
+# (block, final) and a wildcard's namespace list are read by docsan.ooxml.sml.XmlMapNames (XPATH derivation and
+# XPATH nslist: a rule file's vocabulary cannot hold '#'): the words of the schema for schemas are kept, anything
+# else (a namespace URI) is scrambled as text.
+
+ns xs http://www.w3.org/2001/XMLSchema
+
+vocab xsd.bool true false 1 0
+vocab xsd.form qualified unqualified
+vocab xsd.use optional prohibited required
+vocab xsd.process strict lax skip
+vocab xsd.occurs unbounded
+vocab xsd.whitespace preserve replace collapse
+
+# xs:schema (Part 1, 3.15.2)
+element xs:schema
+attr xs:schema id NAME xsd-id
+attr xs:schema targetNamespace KEEP_NS uri
+attr xs:schema version TEXT
+attr xs:schema elementFormDefault KEEP_ENUM xsd.form
+attr xs:schema attributeFormDefault KEEP_ENUM xsd.form
+attr xs:schema blockDefault XPATH derivation
+attr xs:schema finalDefault XPATH derivation
+
+# xs:annotation, xs:documentation (3.13.2); xs:appinfo is refused
+element xs:annotation
+attr xs:annotation id NAME xsd-id
+element xs:documentation TEXT
+attr xs:documentation source URL
+
+# xs:import, xs:include, xs:redefine (3.15.2)
+element xs:import
+attr xs:import id NAME xsd-id
+attr xs:import namespace KEEP_NS uri
+attr xs:import schemaLocation URL
+element xs:include
+attr xs:include id NAME xsd-id
+attr xs:include schemaLocation URL
+element xs:redefine
+attr xs:redefine id NAME xsd-id
+attr xs:redefine schemaLocation URL
+
+# xs:element (3.3.2)
+element xs:element
+attr xs:element id NAME xsd-id
+attr xs:element name XPATH ncname
+attr xs:element ref XPATH qname
+attr xs:element type XPATH qname
+attr xs:element substitutionGroup XPATH qname
+attr xs:element minOccurs KEEP_INT 0..99999
+attr xs:element maxOccurs KEEP_INT 0..99999 xsd.occurs
+attr xs:element default XPATH typed
+attr xs:element fixed XPATH typed
+attr xs:element nillable KEEP_ENUM xsd.bool
+attr xs:element abstract KEEP_ENUM xsd.bool
+attr xs:element block XPATH derivation
+attr xs:element final XPATH derivation
+attr xs:element form KEEP_ENUM xsd.form
+
+# xs:attribute (3.2.2)
+element xs:attribute
+attr xs:attribute id NAME xsd-id
+attr xs:attribute name XPATH ncname
+attr xs:attribute ref XPATH qname
+attr xs:attribute type XPATH qname
+attr xs:attribute use KEEP_ENUM xsd.use
+attr xs:attribute default XPATH typed
+attr xs:attribute fixed XPATH typed
+attr xs:attribute form KEEP_ENUM xsd.form
+
+# xs:complexType (3.4.2), xs:simpleType (3.14.2)
+element xs:complexType
+attr xs:complexType id NAME xsd-id
+attr xs:complexType name XPATH ncname
+attr xs:complexType mixed KEEP_ENUM xsd.bool
+attr xs:complexType abstract KEEP_ENUM xsd.bool
+attr xs:complexType block XPATH derivation
+attr xs:complexType final XPATH derivation
+element xs:simpleType
+attr xs:simpleType id NAME xsd-id
+attr xs:simpleType name XPATH ncname
+attr xs:simpleType final XPATH derivation
+
+# xs:sequence, xs:choice, xs:all (3.8.2)
+element xs:sequence
+attr xs:sequence id NAME xsd-id
+attr xs:sequence minOccurs KEEP_INT 0..99999
+attr xs:sequence maxOccurs KEEP_INT 0..99999 xsd.occurs
+element xs:choice
+attr xs:choice id NAME xsd-id
+attr xs:choice minOccurs KEEP_INT 0..99999
+attr xs:choice maxOccurs KEEP_INT 0..99999 xsd.occurs
+element xs:all
+attr xs:all id NAME xsd-id
+attr xs:all minOccurs KEEP_INT 0..99999
+attr xs:all maxOccurs KEEP_INT 0..99999 xsd.occurs
+
+# xs:group (3.7.2), xs:attributeGroup (3.6.2)
+element xs:group
+attr xs:group id NAME xsd-id
+attr xs:group name XPATH ncname
+attr xs:group ref XPATH qname
+attr xs:group minOccurs KEEP_INT 0..99999
+attr xs:group maxOccurs KEEP_INT 0..99999 xsd.occurs
+element xs:attributeGroup
+attr xs:attributeGroup id NAME xsd-id
+attr xs:attributeGroup name XPATH ncname
+attr xs:attributeGroup ref XPATH qname
+
+# xs:complexContent, xs:simpleContent, xs:extension, xs:restriction (3.4.2, 3.14.2)
+element xs:complexContent
+attr xs:complexContent id NAME xsd-id
+attr xs:complexContent mixed KEEP_ENUM xsd.bool
+element xs:simpleContent
+attr xs:simpleContent id NAME xsd-id
+element xs:extension
+attr xs:extension id NAME xsd-id
+attr xs:extension base XPATH qname
+element xs:restriction
+attr xs:restriction id NAME xsd-id
+attr xs:restriction base XPATH qname
+
+# xs:list, xs:union (3.14.2)
+element xs:list
+attr xs:list id NAME xsd-id
+attr xs:list itemType XPATH qname
+element xs:union
+attr xs:union id NAME xsd-id
+attr xs:union memberTypes XPATH qnames
+
+# xs:any, xs:anyAttribute (3.10.2, 3.2.2)
+element xs:any
+attr xs:any id NAME xsd-id
+attr xs:any namespace XPATH nslist
+attr xs:any processContents KEEP_ENUM xsd.process
+attr xs:any minOccurs KEEP_INT 0..99999
+attr xs:any maxOccurs KEEP_INT 0..99999 xsd.occurs
+element xs:anyAttribute
+attr xs:anyAttribute id NAME xsd-id
+attr xs:anyAttribute namespace XPATH nslist
+attr xs:anyAttribute processContents KEEP_ENUM xsd.process
+
+# identity constraints (3.11.2)
+element xs:unique
+attr xs:unique id NAME xsd-id
+attr xs:unique name XPATH ncname
+element xs:key
+attr xs:key id NAME xsd-id
+attr xs:key name XPATH ncname
+element xs:keyref
+attr xs:keyref id NAME xsd-id
+attr xs:keyref name XPATH ncname
+attr xs:keyref refer XPATH qname
+element xs:selector
+attr xs:selector id NAME xsd-id
+attr xs:selector xpath XPATH
+element xs:field
+attr xs:field id NAME xsd-id
+attr xs:field xpath XPATH
+
+# facets (4.3): the value of enumeration and pattern is the author's, the others are limits
+element xs:enumeration
+attr xs:enumeration id NAME xsd-id
+attr xs:enumeration value XPATH typed
+element xs:pattern
+attr xs:pattern id NAME xsd-id
+attr xs:pattern value XPATH pattern
+
+element xs:length
+attr xs:length id NAME xsd-id
+attr xs:length value XPATH count
+attr xs:length fixed KEEP_ENUM xsd.bool
+element xs:minLength
+attr xs:minLength id NAME xsd-id
+attr xs:minLength value XPATH count
+attr xs:minLength fixed KEEP_ENUM xsd.bool
+element xs:maxLength
+attr xs:maxLength id NAME xsd-id
+attr xs:maxLength value XPATH count
+attr xs:maxLength fixed KEEP_ENUM xsd.bool
+element xs:totalDigits
+attr xs:totalDigits id NAME xsd-id
+attr xs:totalDigits value XPATH count
+attr xs:totalDigits fixed KEEP_ENUM xsd.bool
+element xs:fractionDigits
+attr xs:fractionDigits id NAME xsd-id
+attr xs:fractionDigits value XPATH count
+attr xs:fractionDigits fixed KEEP_ENUM xsd.bool
+element xs:minInclusive
+attr xs:minInclusive id NAME xsd-id
+attr xs:minInclusive value XPATH typed
+attr xs:minInclusive fixed KEEP_ENUM xsd.bool
+element xs:maxInclusive
+attr xs:maxInclusive id NAME xsd-id
+attr xs:maxInclusive value XPATH typed
+attr xs:maxInclusive fixed KEEP_ENUM xsd.bool
+element xs:minExclusive
+attr xs:minExclusive id NAME xsd-id
+attr xs:minExclusive value XPATH typed
+attr xs:minExclusive fixed KEEP_ENUM xsd.bool
+element xs:maxExclusive
+attr xs:maxExclusive id NAME xsd-id
+attr xs:maxExclusive value XPATH typed
+attr xs:maxExclusive fixed KEEP_ENUM xsd.bool
+element xs:whiteSpace
+attr xs:whiteSpace id NAME xsd-id
+attr xs:whiteSpace value KEEP_ENUM xsd.whitespace
+attr xs:whiteSpace fixed KEEP_ENUM xsd.bool

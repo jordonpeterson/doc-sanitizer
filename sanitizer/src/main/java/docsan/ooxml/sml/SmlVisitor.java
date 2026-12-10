@@ -98,6 +98,16 @@ class SmlVisitor extends RuleVisitor {
         m.put(new QName(x14, "table"), List.of(tableExt));
         m.put(new QName(x14, "pivotTableDefinition"), List.of(pivotExt));
         m.put(new QName(ms + "2016/pivotdefaultlayout", "pivotTableDefinition16"), List.of(pivotExt));
+        // H-3b: the XML-map elements of tables and single-cell tables (ECMA-376 Part 1, 18.17.2, 18.5.1.1, 18.5.1.4)
+        QName cells = new QName(x, "singleXmlCells");
+        QName cell = new QName(x, "singleXmlCell");
+        QName cellPr = new QName(x, "xmlCellPr");
+        m.put(cells, List.of(List.of()));
+        m.put(cell, List.of(List.of(cells)));
+        m.put(cellPr, List.of(List.of(cells, cell)));
+        m.put(new QName(x, "xmlPr"), List.of(List.of(cells, cell, cellPr)));
+        m.put(new QName(x, "xmlColumnPr"),
+                List.of(List.of(new QName(x, "table"), new QName(x, "tableColumns"), new QName(x, "tableColumn"))));
         return Map.copyOf(m);
     }
 
@@ -214,6 +224,9 @@ class SmlVisitor extends RuleVisitor {
     @Override
     public void start(XmlToken.Start e, ElementPath path, XmlEdit edit) throws SanitizeException {
         List<List<QName>> homes = EXTENSION_HOMES.get(e.name());
+        if (XmlMapVisitor.mapName(e.name()) && !(this instanceof XmlMapVisitor)) {
+            throw misplaced();   // H-3b: the XML map part's markup stands only in that part
+        }
         if (homes != null) {
             List<QName> at = path.snapshot();
             if (!homes.contains(at.subList(0, at.size() - 1))) {
